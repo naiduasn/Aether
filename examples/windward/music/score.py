@@ -276,10 +276,12 @@ def timeline(folder, expected=None, reviewed=None):
     return dict(jobs["resonance"], revision=report["revision"], warnings=report["warnings"])
 
 
-def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timeline=None):
+def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timeline=None, spatial=None):
     """Render the score. Returns the buses, the pre-master mix, the master, the room impulse response and the
     automation knots. tap(event_id, bus, first_sample, pair, send), if given, sees every contribution exactly
-    as summed. timeline, from timeline(), places linked events and knots at Director's integer samples."""
+    as summed. timeline, from timeline(), places linked events and knots at Director's integer samples.
+    spatial(event_id, start, mono), if given, places each tower pass along exported paths: it returns
+    (first_sample, stereo) with distance, Doppler, delay and panning inside, or None to keep the authored pass."""
     if streams not in ("v1", "legacy"):
         raise ValueError(f"streams must be 'v1' or 'legacy', not {streams!r}")
     ids = set()
@@ -633,7 +635,15 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
                 0.4 * np.sin(ph * 440) + 0.26 * np.sin(ph * 660) + 0.11 * np.sin(ph * 1320)
             )
         x = low + 0.72 * tone
-        add(at - (width * 2 + 1.05), x, g * field, pan, 0.34, fx)
+        placed = None
+        if spatial and not gate:  # the same tower sound, its phase law without the authored Doppler
+            steady = np.cumsum(np.ones_like(t)) * 2 * pi / R
+            still = 0.9 * np.sin(steady * fp) + 0.31 * np.sin(steady * fp * 3)
+            placed = spatial(eid, at - (width * 2 + 1.05), (low + 0.72 * still) * g * env(t, 0.47, 0.54))
+        if placed:  # the tower stands still: the path supplies the field, Doppler, delay and side
+            add(At(placed[0]), placed[1], 1, 0, 0.34, fx)
+        else:
+            add(at - (width * 2 + 1.05), x, g * field, pan, 0.34, fx)
         air(
             eid + ".wake",
             at - width * 0.42,

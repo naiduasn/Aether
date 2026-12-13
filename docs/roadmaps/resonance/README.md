@@ -8,7 +8,11 @@
 
 **R0.4 Foley and ambience**
 
-[foley.py](../../../resonance/src/resonance/foley.py) synthesizes droplet impacts on a leaf or water, leaf rustle, rain, a flowing stream, wind and thunder, with intensity, surface and duration controls and a random stream per event. [The Last Drop opening](../../../examples/lastdrop/foley.md) times a quiet leaf, the falling bead and its stream impact from the Cinema export, without music, and renders separate effects and ambience stems. Milestones after R0.4 are planned. Keep audio rendering independent of Metal.
+[foley.py](../../../resonance/src/resonance/foley.py) synthesizes droplet impacts on a leaf or water, leaf rustle, rain, a flowing stream, wind and thunder, with intensity, surface and duration controls and a random stream per event. [The Last Drop opening](../../../examples/lastdrop/foley.md) times a quiet leaf, the falling bead and its stream impact from the Cinema export, without music, and renders separate effects and ambience stems. R0.4 merged in #14.
+
+**R0.5 Spatial audio**
+
+[spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. Director refuses a new CPU export of the film's own camera, because its passes land 61 and 77 ms late. That export is rendered for review only. Milestones after R0.5 are planned. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -26,7 +30,7 @@ Build an offline Python package with a command-line entry point. Keep a film's s
 
 ## How the tracks connect
 
-[Director](../director/README.md) owns duration, sample rate and integer cue positions. Resonance owns musical offsets, propagation and mastering. Use local fixtures until Director's exports and [Aether's CPU motion paths](../aether/README.md) are available.
+[Director](../director/README.md) owns duration, sample rate and integer cue positions. Resonance owns musical offsets, propagation and mastering. Use local fixtures until Director's exports and [Aether's CPU motion paths](../aether/README.md) are available. As of R0.5, Resonance reads Director D0.3 paths and Aether knots only by linear interpolation. Aether evaluates curves and supplies the listener's right axis, and Director validates the paths and owns the clock.
 
 Use exact signed offsets, with ties rounded to the even sample. Apply acoustic delay once and report it separately. Distinguish scheduled time from measured audible onset because attacks can be gradual.
 
@@ -111,15 +115,25 @@ Build procedural rain, droplet impacts, stream noise, wind and thunder for *The 
 - The impact's first nonzero sample is 518,000 with seeds 1 and 2. It reaches −20 dB of its peak within 6 samples. Decoded from 24-bit WAV and from AAC, it crosses a quarter of its peak at 518,002, as in the float64 stem. The leaf sounds from 384,001.
 - Raising the impact's intensity from 0.6 to 1.0 changes only samples 518,000–532,399. The other five events, the ambience stem and the rest of the mix are bit-identical. The splash rises about 9 dB in 6–16 kHz.
 - Repeat renders are identical, and seed 2 changes all six events without moving a cue. The stream and breeze are unlooped. Their largest autocorrelation from 0.1 s to 7.2 s of lag is at most 0.019, while a 4 s loop control scores 0.72. Float32 stems recombine within 6.15 × 10⁻⁹. No sample reaches full scale.
-- Added to Leaf seed 1 at film level, the impact raises the 2–16 kHz level from −52.7 to −32.7 dBFS in the 50 ms after contact. The measurement filters the full track before taking the window RMS. The Foley stays 31 dB below the music from 200 Hz to 5 kHz as it lands. Loudness, true peak and stereo balance change by at most 0.1 dB.
+- Added to Leaf seed 1 at film level, the impact raises the 2–16 kHz level from −52.7 to −32.7 dBFS in the 50 ms after contact. The measurement filters the full track before taking the window RMS. The approximately 20 dB rise depends on that filter's skirts. Run forward and backward, the order-6 Butterworth band is 6.02 dB down at 2 and 16 kHz and still passes −40.8 dB at 1,414 Hz, so another band filter would report a different rise. The Foley stays 31 dB below the music from 200 Hz to 5 kHz as it lands. Loudness, true peak and stereo balance change by at most 0.1 dB.
 
-**Limits.** The cues are provisional. The fall eases to a stop and the first visible ring trails the splash by six frames. The effects use fixed panning without reverb. A 16 kHz mono model [audition](../../../examples/lastdrop/foley.md#listening) found the impact distinct from the piano and no audible loop boundary. Stereo playback review remains open for the film. Rain, wind and thunder are heard in a separate palette because they would crowd the quiet opening.
+**Limits.** The cues are provisional. The fall eases to a stop and the first visible ring trails the splash by six frames. The effects use fixed panning without reverb. A 16 kHz mono model [audition](../../../examples/lastdrop/foley.md#listening) found the impact distinct from the piano and no audible loop boundary. That audition could not judge stereo balance or the exposed splash energy above 8 kHz. Stereo playback review remains open for the film. The contact and first-ring timing carry forward as provisional into R0.5. Rain, wind and thunder are heard in a separate palette because they would crowd the quiet opening.
 
 ### R0.5 · Spatial audio
 
 Use listener and source motion for stereo placement, distance attenuation, Doppler shift and propagation delay. Add underwater filtering and environment-specific reflections.
 
 **Proof** — Reproduce *Windward's* right, left and right passes at 8, 11 and 14 seconds from a fixture, then repeat with Aether 0.4 paths validated by Director D0.3. Test a lightning cue at a specified distance and measure thunder delay in the waveform.
+
+**Result.** Before this phase a pass was a drawn pan, level and pitch curve, and nothing knew where the camera or tower was. Now `place(x, start, source, listener)` solves each output sample's retarded time, τ = t − |S(τ) − L(t)| / c. The delay is applied there once, and Doppler follows from it for a moving source, listener or both. Gain is 1/r from a reference distance. Pan projects onto the listener's right axis with Mixer's constant-power law. Reflections are image sources through the same solver. A still source gets a whole-sample delay rounded once, ties to even. See [Hear the towers pass](../../../examples/windward/music/README.md#hear-the-towers-pass).
+
+- **Fixture.** `score.render(spatial=...)` reads Director D0.3's export through Director's own reader. Measured right minus left at each cue is +9.17, −9.28 and +9.17 dB against +9.18, −9.29 and +9.18 dB from the pan law. A 1 kHz reference through the same paths reads 1020.414 and 979.593 Hz 1 s either side of the first pass, against 1020.412 and 979.588 Hz. Its pitch crosses 1 kHz within 12 samples of 384,000, 528,000 and 672,000. Level rises within 0.03 dB of 1/r. All 757 other contributions, keyed by event, bus and first sample, are bit-identical. Repeats are identical. Without `spatial` all four reference hashes are unchanged.
+- **Aether.** [paths.cpp](../../../examples/windward/paths.cpp) evaluates the shader's camera and towers on the CPU with `engine/cinema.hpp` and pins the three shader files. Director's unchanged `director.motion` accepts pass 1, then refuses pass 2 with `camera at z=-213 expected at 11 s, got no knot`. The camera is level with the towers at 8.0078, 11.0613 and 14.0768 s, and closest to them at 8.227, 11.265 and 14.250 s. **This repeat is not validated.** Its clip is a review render that exposes a disagreement between picture and score. Doppler on the reference matches within 0.15 Hz at 23–25 m/s.
+- **Lightning.** A click 42.88571875 m away, scheduled on Director's flash sample 240,002, first sounds at 246,004, which is Director's `arrival_sample`. Rounding the summed time would give 246,003. Applying the delay twice would give 252,006. Thunder first sounds one sample later, at its own first nonzero sample.
+- **Media and limits of speed.** Under water sound travels at 1,481 m/s. The surface reflects with inverted sign, the bottom softly, and a 1 kHz low-pass serves as a film convention. R0.4's contact arrives after 19 samples instead of 82, and its centroid falls from 3,400 to 898 Hz. Paths faster than half the medium's speed of sound are refused. The Last Drop's orbital camera, at 8.9 × 10⁶ m/s, never reaches the Doppler model.
+- Clips fold to mono within 0.4–0.7 dB, no sample reaches full scale and AAC true peaks are −0.9 dBTP or lower.
+
+**Limits.** These are modeled approximations: point sources, 1/r with a chosen unity distance, no air absorption, level-only panning without interaural delay or front/back cues, first-order planes with assumed coefficients and a still medium. The fixture is illustrative. The real export's pass times disagree with Director's pins, and this phase does not decide whether picture or score moves. The Last Drop opening keeps its fixed pans, and its contact and ring timing are still provisional. Nobody has listened yet. The clips were checked by measurement only, and human review on headphones and speakers remains open.
 
 ### R0.6 · Conductor
 

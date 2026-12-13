@@ -29,6 +29,7 @@ The film checker verifies video timestamps, frame count, changes between frames 
 - [paper.metal](paper.metal) intersects the folded triangles and shades the fibre grain and foil markings.
 - [world.metal](world.metal) builds the sea, ridges, towers, rings and particles.
 - [light.metal](light.metal), [sky.metal](sky.metal) and [vapor.metal](vapor.metal) control the sunrise, planet and cloud layer.
+- [paths.cpp](paths.cpp) and [paths.py](paths.py) evaluate the camera and the three scored towers on the CPU, without Metal, for [spatial audio](music/README.md#hear-the-towers-pass).
 - [The music project](music) contains the composition and sound design.
 
 For a single frame of the gateway, use the following commands.

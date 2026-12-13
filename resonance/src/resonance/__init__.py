@@ -4,6 +4,7 @@ Randomness comes only from the numpy Generator a caller passes in. stream() deri
 Generator per stable event ID and purpose, so an edit to one event cannot change another's draws.
 composer keeps a locked motif apart from harmony, tempo, phrasing and instruments.
 foley synthesizes droplet impacts, rustle, rain, a stream, wind and thunder.
+spatial places a source along exported paths: panning, distance, Doppler, delay and reflections.
 """
 
 from .composer import Arrangement, Harmony, Motif, Note, Phrasing, Tempo, Voice, bass, broken, drops, pad
@@ -13,6 +14,7 @@ from .master import master, pcm_sha256, write
 from .mixer import At, Mixer
 from .reverb import hall, hall_ir, reverberate
 from .sampler import Bank, pitch_of
+from .spatial import AIR, OPEN, SEA, WATER, Environment, Path, Plane, delay_samples, place, underwater
 from .streams import STREAM_VERSION, stream, stream_digest
 
 __all__ = [
@@ -20,4 +22,5 @@ __all__ = [
     "Voice", "bass", "broken", "drops", "pad", "clip", "drift", "env", "filt", "freq", "hall", "hall_ir",
     "master", "noise", "norm", "partials", "pcm_sha256", "pi", "pitch_of", "reverberate", "rms", "stream", "stream_digest",
     "time", "write", "bubble", "flow", "impact", "rain", "rustle", "thunder", "wind",
+    "AIR", "OPEN", "SEA", "WATER", "Environment", "Path", "Plane", "delay_samples", "place", "underwater",
 ]
