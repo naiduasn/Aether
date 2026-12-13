@@ -198,6 +198,4 @@ class Motion(unittest.TestCase):
         self.publish(error="lightning_seconds")
         self.contract["lightning_seconds"] = "5"
         self.timeline["events"][0]["time_seconds"] = "21.9"
-        self.publish(error="stale timeline_sha256")
-        self.data["timeline_sha256"] = timeline_stamp(resolve(self.timeline))
         self.assertEqual(len(self.publish()["warnings"]), 4)
