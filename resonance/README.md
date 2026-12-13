@@ -10,6 +10,7 @@ Offline audio for Aether films. A score is a Python program that imports this pa
 | [reverb.py](src/resonance/reverb.py) | `hall_ir`: separate stereo noise impulse responses with band-dependent decay and early reflections. `reverberate` applies them, and `hall` does both |
 | [streams.py](src/resonance/streams.py) | `stream`, `stream_digest`: stream contract v1 |
 | [composer.py](src/resonance/composer.py) | `Motif` with a SHA-256 `lock`, `Harmony`, `Tempo` mapping exact beats to an `At` cue, `Phrasing`, `Voice` instrument assignments, accompaniment patterns (`pad`, `broken`, `bass`, `drops`) and `Arrangement`, which composes notes by seed and performs them into a `Mixer` |
+| [foley.py](src/resonance/foley.py) | `impact` on a leaf or water, `bubble`, `rustle`, `rain`, `flow`, `wind` and `thunder`, each controlled by intensity and, where it applies, surface and seconds. Sustained sounds are synthesized whole, never looped |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
 
 The master applies linked compression above an absolute input RMS of 0.58 before normalizing the mix. A quieter cue like *Lantern* stays below this threshold, so its slow gain is constant. The final soft clipper and sample-peak limiter still run. Check encoded true peaks separately with FFmpeg.
@@ -43,4 +44,4 @@ uv run --frozen --project resonance resonance hash examples/windward/music/score
 
 The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
-Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern) and the [Last Drop water crossing](../examples/lastdrop/music.md), which uses the composer.
+Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern), the [Last Drop water crossing](../examples/lastdrop/music.md), which uses the composer, and its [opening Foley](../examples/lastdrop/foley.md).
