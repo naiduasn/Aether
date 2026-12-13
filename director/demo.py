@@ -27,7 +27,9 @@ def compare(root, name, source, *edit):
         "--delay-seconds", "0.12503125", "--export", cut, *edit)
     work = root / "work"
     before = snapshot(work)
-    review = ["--review"] if edit else []
+    # Pin the documented comparison independently of the generated export.
+    reviewed = "aa27147fb833e17447b4df863004ecf6e93b5b35bfa002ec66bb7a30bc6b8d23"
+    review = ["--review", "--expected-revision", reviewed] if edit else []
     result = run("sync", cut, work, *review)
     after = snapshot(work)
     fresh = root / f"{name}-fresh"
