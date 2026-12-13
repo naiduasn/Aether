@@ -2,7 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**D0.4 is standalone.** [Export and synchronize the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. Motion uses illustrative paths until the CPU exporter is available. The original picture, score and export scripts still use their own timing. Later milestones are planned.
+**D0.4 is standalone.** [Export and synchronize the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. Motion uses illustrative paths until the CPU exporter is available. The original picture, score and export scripts still use their own timing. [D1.0 verification](../../../director/handoff.md) is available for lossless review masters. Final-film acceptance remains open.
 
 ## Technology choices
 
