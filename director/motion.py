@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from .revision import digest, stamp
 from .timeline import Clock, export, fields, pair, resolve, seconds, show_warnings, unique_object
 
 
@@ -15,11 +16,11 @@ FRAME = "windward.demo.x-right.y-up.z-forward"
 
 
 def timeline_stamp(result):
-    # Conservative fixture binding. No edit history or filesystem identity.
-    inputs = {key: result[key] for key in
-              ("project", "duration_seconds", "fps", "sample_rate_hz", "cues")}
-    return sha256(json.dumps(inputs, sort_keys=True, separators=(",", ":"),
-                             ensure_ascii=False).encode()).hexdigest()
+    # Only the Windward flight, observers and pass timings govern these paths.
+    cues = {name: cue for name, cue in result["cues"].items()
+            if name in TOWERS or name.startswith(("camera.", "glider."))}
+    return digest(dict(project=result["project"], duration_seconds=result["duration_seconds"],
+                       fps=result["fps"], sample_rate_hz=result["sample_rate_hz"], cues=cues))
 
 
 def timestamp(value, field):
@@ -148,13 +149,15 @@ def main():
     parser.add_argument("paths", type=Path)
     parser.add_argument("contract", type=Path)
     parser.add_argument("--delay-seconds", required=True)
+    parser.add_argument("--set", nargs=2, metavar=("EVENT", "SECONDS"))
     parser.add_argument("--export", type=Path)
     args = parser.parse_args()
     try:
         result = resolve(json.loads(args.timeline.read_text(encoding="utf-8"),
-                                    object_pairs_hook=unique_object), source=args.timeline.name)
+                                    object_pairs_hook=unique_object), args.set, source=args.timeline.name)
         contract = json.loads(args.contract.read_text(encoding="utf-8"), object_pairs_hook=unique_object)
         result["motion"] = handoff(result, args.paths.read_bytes(), contract, args.delay_seconds)
+        stamp(result)
         if args.export:
             export(result, args.export)
     except (ValueError, OSError) as error:

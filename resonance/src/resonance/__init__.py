@@ -1,15 +1,18 @@
 """Resonance: offline audio for Aether films. Sample playback, synthesis, mixing, reverb and WAV export.
 
-Randomness comes only from the numpy Generator a caller passes in, so a score controls draw order.
+Randomness comes only from the numpy Generator a caller passes in. stream() derives an independent
+Generator per stable event ID and purpose, so an edit to one event cannot change another's draws.
 """
 
 from .dsp import RATE, clip, drift, env, filt, freq, noise, norm, partials, pi, rms, time
 from .master import master, pcm_sha256, write
 from .mixer import Mixer
-from .reverb import hall
+from .reverb import hall, hall_ir, reverberate
 from .sampler import Bank, pitch_of
+from .streams import STREAM_VERSION, stream, stream_digest
 
 __all__ = [
-    "RATE", "Bank", "Mixer", "clip", "drift", "env", "filt", "freq", "hall", "master",
-    "noise", "norm", "partials", "pcm_sha256", "pi", "pitch_of", "rms", "time", "write",
+    "RATE", "STREAM_VERSION", "Bank", "Mixer", "clip", "drift", "env", "filt", "freq", "hall", "hall_ir",
+    "master", "noise", "norm", "partials", "pcm_sha256", "pi", "pitch_of", "reverberate", "rms", "stream", "stream_digest",
+    "time", "write",
 ]

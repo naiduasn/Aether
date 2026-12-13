@@ -5,12 +5,19 @@ import csv
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
 from fractions import Fraction
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
 import re
 import sys
 from tempfile import TemporaryDirectory
+
+
+if __package__:
+    from .revision import stamp
+else:  # Also support python director/timeline.py.
+    from revision import stamp
 
 
 def seconds(value):
@@ -137,11 +144,19 @@ def resolve(data, edit=None, *, source=None):
                 else math.ceil(Fraction(*last["seconds"]) * clock.fps))
         cue["frame_range"] = [first["frame"], stop]
     warnings = validate(data["checks"], cues, clock) if version == 2 else []
-    return {"export_version": 1, "source_timeline": source, "source_version": version,
-            "edit": change, "warnings": warnings, "project": data["project"],
-            "duration_seconds": pair(clock.duration),
-            "fps": pair(clock.fps), "sample_rate_hz": clock.rate,
-            "frames": clock.frames, "samples_per_channel": clock.samples, "cues": cues}
+    result = {
+        "export_version": 1, "source_timeline": source, "source_version": version,
+        "edit": change, "warnings": warnings, "project": data["project"],
+        "duration_seconds": pair(clock.duration), "fps": pair(clock.fps),
+        "sample_rate_hz": clock.rate, "frames": clock.frames,
+        "samples_per_channel": clock.samples, "cues": cues,
+    }
+    if version == 2:
+        result["checks"] = dict(data["checks"], grids=[
+            dict(rule, step_seconds=pair(seconds(rule["step_seconds"])))
+            for rule in data["checks"]["grids"]])
+        stamp(result)
+    return result
 
 
 def binding(row, anchors, clock, version):
@@ -303,6 +318,8 @@ def export(result, directory):
             selected = {name: cue for name, cue in result["cues"].items()
                         if track == "report" or cue["owner"] in ("director", track)}
             payload = dict(result, track=track, cues=selected)
+            if track != "report":
+                del payload["checks"]
             (Path(stage) / f"{track}.json").write_text(
                 json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         with (Path(stage) / "cues.csv").open("w", encoding="utf-8", newline="") as stream:
@@ -317,6 +334,10 @@ def export(result, directory):
                                         point.get("frame", point.get("frame_end_exclusive")),
                                         point.get("cue_sample", point.get("sample_end_exclusive")),
                                         "frame_end_exclusive" in point, point.get("muted", "")))
+        files = {p.name: sha256(p.read_bytes()).hexdigest() for p in Path(stage).iterdir()}
+        manifest = dict(manifest_version=1, revision=result["revision"], files=files)
+        (Path(stage) / "manifest.json").write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         Path(stage).rename(directory)
 
 

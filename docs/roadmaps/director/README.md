@@ -2,7 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**D0.3 is standalone.** [Validate and export the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. Motion uses illustrative paths until the CPU exporter is available. The original picture, score and export scripts still use their own timing. Later milestones are planned.
+**D0.4 is standalone.** [Export and synchronize the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. Motion uses illustrative paths until the CPU exporter is available. The original picture, score and export scripts still use their own timing. Later milestones are planned.
 
 ## Technology choices
 
@@ -58,11 +58,11 @@ The [standalone fixture](../../../director/windward.json) implements these bindi
 | [Sun direction and daylight](../../../examples/windward/light.metal#L3-L4) | Sun 17–27, main daylight 19.90–22.85 | **Linked** from −4.40 to +5.60 and −1.50 to +1.45 respectively. Keep the early 3–16 ramp fixed. |
 | [Flight and roll](../../../examples/windward/world.metal#L1-L13), [camera](../../../examples/windward/flight.metal#L52-L76) and [fleet](../../../examples/windward/flock.h) | Climb and launch at 21, fleet visibility at 22.70 | **Fixed**. Compare transforms at identical shutter times. |
 | [Gate light and sparks](../../../examples/windward/flight.metal#L84-L88), [embers](../../../examples/windward/world.metal#L259) and [cloud fade](../../../examples/windward/vapor.metal#L13) | Gate fades through 21.70, cloud fade 22.80–28 | **Fixed** to the flight. Reflected sunlight still follows the sun. |
-| [Orchestral entry](../../../examples/windward/music/score.py#L323), melody, drum, cymbal and [bass release](../../../examples/windward/music/score.py#L646) | 21.40 | **Linked** at zero offset. Preserve phrasing within each event. |
-| [Rhythmic grid](../../../examples/windward/music/score.py#L374-L397), [crash and gong](../../../examples/windward/music/score.py#L523-L524) | 21.375 and 21.39 | **Linked** at −0.025 and −0.010. Use event IDs for phrase selection. Keep the earlier gate mute fixed. |
-| [Air layers](../../../examples/windward/music/score.py#L542-L543) and [swells](../../../examples/windward/music/score.py#L642-L659) | 21.34, 20.97 and 20.99 | **Linked** at −0.06, −0.43 and −0.41 respectively. |
-| [Music, reverb and mix automation](../../../examples/windward/music/score.py#L693-L702) | Music 21.27, 21.40. Reverb 21.35, 21.80. Mix 21.08, 21.36, 22.67. | **Linked** at −0.13, 0 for music, −0.05, +0.40 for reverb, −0.32, −0.04, +1.27 for mix. Keep the gate hush and ending fixed. |
-| [Passes](../../../examples/windward/music/score.py#L612-L641) and [paper flutter](../../../examples/windward/music/score.py#L570) | Towers 8, 11, 14, gate 19–20.31, flutter 21.02 | **Fixed** to physical motion. |
+| [Orchestral entry](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L323), melody, drum, cymbal and [bass release](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L646) | 21.40 | **Linked** at zero offset. Preserve phrasing within each event. |
+| [Rhythmic grid](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L374-L397), [crash and gong](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L523-L524) | 21.375 and 21.39 | **Linked** at −0.025 and −0.010. Use event IDs for phrase selection. Keep the earlier gate mute fixed. |
+| [Air layers](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L542-L543) and [swells](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L642-L659) | 21.34, 20.97 and 20.99 | **Linked** at −0.06, −0.43 and −0.41 respectively. |
+| [Music, reverb and mix automation](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L693-L702) | Music 21.27, 21.40. Reverb 21.35, 21.80. Mix 21.08, 21.36, 22.67. | **Linked** at −0.13, 0 for music, −0.05, +0.40 for reverb, −0.32, −0.04, +1.27 for mix. Keep the gate hush and ending fixed. |
+| [Passes](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L612-L641) and [paper flutter](https://github.com/naiduasn/Aether/blob/6aafd275a99b208b51cbfae4be7b46d2c388598f/examples/windward/music/score.py#L570) | Towers 8, 11, 14, gate 19–20.31, flutter 21.02 | **Fixed** to physical motion. |
 
 Keep unlisted events fixed for this test. Check the transition into the next phrase after retiming and report unintended overlaps. Compare unaffected sounds before master processing.
 

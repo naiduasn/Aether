@@ -5,7 +5,7 @@
 *.rgba
 *.mp4
 *.wav
-examples/windward/music/instruments/
+examples/windward/music/instruments
 __pycache__/
 .venv/
 

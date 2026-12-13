@@ -1,4 +1,74 @@
-# Director D0.3 · Check motion and markers offline
+# Director D0.4 · Synchronize Windward schedules offline
+
+A mix edit can now leave the entire picture schedule untouched. A sunrise
+edit can reuse the reviewed camera, listener and tower evidence. The
+[fixture consumer](sync.py) builds indices from exported JSON. No shader,
+score, frame cache or audio stem runs here.
+
+## Reproduce the comparison
+
+Run from the repository root with Python 3.12 and the standard library.
+Replace `python3.12` with `uv run --python 3.12.9 python` if needed.
+Read the [four overlap and grid warnings](#d02--review-and-hand-off-a-sunrise-edit)
+before opting into the two retimed examples with `--review`.
+
+```sh
+mkdir -p output
+python3.12 -S -m director.demo output/d04 --review > output/director-results.json
+diff -u director/results.json output/director-results.json
+python3.12 -S -m unittest discover -s tests -p 'test_director*.py' -v
+```
+
+Use a new directory. The [comparison](demo.py) runs each row against the
+previous row's schedules in `work/` and against an empty `<cut>-fresh/`.
+It checks byte equality against the fresh build and unchanged inode, mtime
+and content on every reuse. [Results](results.json) give each full revision,
+input digest, action and output SHA-256. These are file sizes in bytes.
+
+| Cut | Schedules written | Fresh | Incremental | Export |
+| --- | --- | ---: | ---: | ---: |
+| Baseline | All three | 52,233 | 52,233 | 79,552 |
+| Mix attack starts at −0.30 instead of −0.32 relative to sunrise | Sound | 52,233 | 8,822 | 79,536 |
+| Keep that mix and move sunrise from 21.40 to 21.90 | Picture and sound | 52,263 | 50,313 | 82,726 |
+| Repeat with 21.9 | None | 52,263 | 0 | 82,726 |
+
+The mix knot moves from sample 1,011,840 to 1,012,800. Inspect
+`mix-fresh/resonance.schedule.json` at `schedule.by_sample["1012800"]`.
+Compare `mix/aether.json` and `sunrise/aether.json` for daylight, and
+the matching sound files for orchestra entry at samples 1,027,200 and
+1,051,200. All passes remain fixed. Each cut still writes a complete
+export and sync reads and hashes the export and existing schedules.
+These counts exclude stdout, filesystem overhead and the extra control
+build. They measure schedule writes only.
+
+## Export and sync one edit
+
+```sh
+python3.12 -S -m director.motion director/windward.json director/paths.json director/contract.json \
+  --delay-seconds 0.12503125 --export output/original > /dev/null
+python3.12 -S -m director.sync output/original output/schedules
+python3.12 -S -m director.motion director/windward.json director/paths.json director/contract.json \
+  --delay-seconds 0.12503125 --set sunrise 21.90 --export output/edited > /dev/null
+python3.12 -S -m director.sync output/edited output/schedules --review > output/sync.json
+python3.12 -S -m director.sync output/edited output/schedules --review --check
+```
+
+Sync refuses warnings even on a cache hit unless explicitly reviewed.
+Use `--expected-revision SHA256` with a previously recorded full revision
+to reject a different complete export. Otherwise the supplied cut is
+authoritative. `--check` writes nothing and exits 1 for schedule mismatches.
+Normal sync replaces only missing, corrupt, swapped or stale schedules.
+The JSON report on stdout names each file, expected digest, action and
+reason. Invalid exports fail with status 2 before schedule writes.
+Use a dedicated single-writer folder. Replacement is atomic per file.
+After interruption rerun sync before consuming the set.
+
+- [Revision](revision.py) hashes compact sorted UTF-8 JSON over the resolved project, clock, cues by ID, validation rules in authored order and optional motion, including delay. Exact times and fps use reduced integer pairs. Source basename, edit history, warning messages and raw file pins stay outside that identity.
+- `input_sha256` selects resolved owner bindings, including event IDs and offsets. Unused Director events and validation metadata do not enter schedules. Picture uses exact time, fps, frame positions, camera, towers and flash. Sound uses exact time, sample positions and rate, listener, towers, flash and delay. The optional motion schedule holds the validated paths and pass evidence with their clock and timing stamp. Cue-only exports use two schedules.
+- `by_frame` indexes binding ranges, while `by_sample` indexes playable points and unmuted ticks. Each schedule carries its inputs and a checksum covering its track, input digest and payload. Bump `input_version` if interpretation changes. Consumers still own all actual rendering and scoring decisions.
+- The manifest protects the exact published files against accidental changes. Keep it with the original export. A new export can have different file hashes and the same revision. Checksums assume trusted local producers and storage. They cannot authenticate a rewritten manifest or a deliberately forged schedule.
+
+## D0.3 · Check motion and markers offline
 
 Run from the repository root with Python 3.12 and its standard library.
 The [paths](paths.json) are **illustrative** until Aether 0.4 can export motion
@@ -53,7 +123,7 @@ own frame. It does not reproduce the shader's track, camera or tower positions.
 
 - Each path declares metres and the same named frame (+x right, +y up, +z forward). Rows are `[start_seconds, end_seconds, from_xyz, to_xyz]` with decimal strings and integer triples. Ordered intervals must tile [0, duration) on the camera grid. Adjacent endpoints must agree exactly in time and position. The final position closes coverage.
 - Each source is stationary. Both observers advance strictly in z. Locate the unique supplied knot where observer z equals tower z. Check its exact time against the fixed timeline point and score reference, then derive side from the signed x difference for each observer. No interpolation, velocity checks, coordinate conversion or inference about motion between knots.
-- The path header pins the resolved project, duration, fps, sample rate and all cues via [timeline_stamp](motion.py) (SHA-256 of compact sorted UTF-8 JSON). Even a sunrise retime requires new evidence. The independently reviewed contract pins the exact path file bytes, including whitespace. Check both stamps after structural validation so broken intervals get local diagnostics. To replace the fixture, regenerate the header from the resolved timeline, review the new evidence and update the contract with `shasum -a 256 director/paths.json`. These checks assume a trusted contract. They cannot detect unreported renderer changes or authenticate the producer.
+- The path header pins the resolved project, duration, fps, sample rate and the camera, glider and three tower bindings via [timeline_stamp](motion.py). These are the timing dependencies of the illustrative paths. Sunrise, mix, visibility and other sound cues can change independently. The independently reviewed contract pins the exact path file bytes, including whitespace. Check both stamps after structural validation so broken intervals get local diagnostics. To replace the fixture, regenerate the header from the resolved timeline, review the new evidence and update the contract with `shasum -a 256 director/paths.json`. These checks assume a trusted contract. They cannot detect unreported renderer changes or authenticate the producer.
 
 Try two failures in a temporary directory. The first removes listener
 coverage from 8 to 11. The second keeps coverage continuous but moves a

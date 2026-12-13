@@ -25,6 +25,7 @@ class Mixer:
         self.n = round(seconds * rate)
         self.dry = self.bus()
         self.send = self.bus()
+        self.tap = None  # optional tap(bus, first_sample, pair, send): each contribution exactly as summed
 
     def bus(self):
         return np.zeros((self.n, 2))
@@ -54,6 +55,8 @@ class Mixer:
         if isinstance(g, np.ndarray):
             g = g[i:j, None]
         pair = x * g * np.sqrt(1 + np.array([-1.0, 1.0]) * pan)
+        if self.tap:
+            self.tap(bus, a, pair, send)
         bus[a : a + len(pair)] += pair
         if send:
             self.send[a : a + len(pair)] += pair * send
