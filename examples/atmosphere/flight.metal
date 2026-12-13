@@ -39,6 +39,18 @@ float2 shell(float3 o, float3 d, float radius) {
     return det > 0. ? max(float2(0), b + float2(-1, 1) * sqrt(det)) : float2(0);
 }
 
+// First visible shell segment, clipped by terrain. Below the base we must
+// leave the inner sphere before integrating. Inside, a downward ray stops
+// where it enters that sphere. A tangent that misses it runs to the top.
+float2 cloudInterval(float3 o, float3 d, float limit) {
+    float2 outer = shell(o, d, planet + 3550.);
+    float2 inner = shell(o, d, planet + 1350.);
+    bool below = length(o) < planet + 1350.;
+    float start = below ? inner.y : outer.x;
+    float stop = !below && inner.y > 0. ? inner.x : outer.y;
+    return float2(start, min(limit, stop));
+}
+
 float3 sampleFlight(constant Params& p, texture3d<float> tex, float2 uv) {
     float3 f = p.forward.xyz, x = normalize(float3(f.z, 0, -f.x));
     float3 d = normalize(p.water.w * f + uv.x * x - uv.y * cross(f, x));
@@ -50,8 +62,14 @@ float3 sampleFlight(constant Params& p, texture3d<float> tex, float2 uv) {
     float3 col = float3(.00055, .0011, .0036);
     if (dot(d, sun) >= diskCos)
         col = solar / (2. * M_PI_F * (1. - diskCos));
+    float3 n = normalize(o + end * d);
+#ifdef WORLD
+    // Retain the sphere normal for the 0.5 projected shadow during the handoff.
+    float join = smoothstep(41.6, 42.333333, p.source.w);
+    if (join > 0. && end > 0.) {
+#else
     if (end > 0.) {
-        float3 n = normalize(o + end * d);
+#endif
         col = atlas(n, focus, d);
         // Cool the distant palette and hold detail in sunlit water.
         col *= mix(float3(1), float3(.11, .21, .40), smoothstep(6000., 125000., focus));
@@ -62,18 +80,34 @@ float3 sampleFlight(constant Params& p, texture3d<float> tex, float2 uv) {
             end = mix(distance, end, blend);
             col = mix(local, col, blend);
         }
-        float shadow = cloud(
-            tex, normalize(n * planet + sun * (2100. / max(.16, dot(n, sun)))) * (planet + 2100.),
-            end / 1008.);
+    }
+#ifdef WORLD
+    if (join < 1.) {
+        float localEnd = 0.;
+        float3 localColor = riverValley(eye, d, p.source.w, localEnd);
+        if (localEnd > 0.)
+            col = mix(localColor, col, join);
+        end = mix(localEnd, end, join);
+    }
+#endif
+    if (end > 0.) {
+        float3 projected =
+            normalize(n * planet + sun * (2100. / max(.16, dot(n, sun)))) * (planet + 2100.);
+        float shadow = cloud(tex, projected, end / 1008.);
+#ifdef WORLD
+        float3 up = normalize(o + end * d);
+        float3 localProjected =
+            normalize(up * planet + sun * (2100. / max(.16, dot(up, sun)))) * (planet + 2100.);
+        float soft = cloud(tex, localProjected, max(135., end / 1008.));
+        shadow = mix(.58 * soft, shadow, join);
+#endif
         col *= 1. - .65 * shadow;
     }
     float2 air = shell(o, d, planet + 90000.);
     if (air.y > air.x) {
         float limit = end > 0. ? end : air.y;
-        float2 outer = shell(o, d, planet + 3550.);
-        float2 inner = shell(o, d, planet + 1350.);
-        float start = outer.x;
-        float stop = min(limit, inner.y > 0. ? inner.x : outer.y);
+        float2 interval = cloudInterval(o, d, limit);
+        float start = interval.x, stop = interval.y;
         float3 light = 0.;
         float visibility = 1.;
         float depth = 0.;
@@ -121,6 +155,9 @@ kernel void picture(device uchar4* out [[buffer(0)]], constant Params& p [[buffe
                     texture3d<float> tex [[texture(0)]], uint2 pixel [[thread_position_in_grid]]) {
     float2 uv = (float2(pixel) + .5 - float2(480, 201)) / 960.;
     float spread = smoothstep(50000., 450000., p.eye.w) / 960.;
+#ifdef WORLD
+    spread = max(spread, (1. - smoothstep(39., 42.333333, p.source.w)) / 960.);
+#endif
     float3 c = sampleFlight(p, tex, uv + float2(.125, .375) * spread);
     if (spread > 0.) {
         c += sampleFlight(p, tex, uv + float2(-.125, -.375) * spread);

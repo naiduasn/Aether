@@ -90,13 +90,17 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 **Proof** — [Watch frames 960–1439](../../../examples/atmosphere/proof/flight.mp4). The 20-second segment keeps all 480 poses and timestamps. Paired renders at 37 origin changes differed by at most two 8-bit levels. [Sea-level horizon errors](../../../examples/atmosphere/proof/sky.csv) were 0.185%, 0.467% and 0.566% at 5°, 20° and 60° solar elevation. Separate review probes reached 3.3% on low orbital limb chords.
 
-**Carry forward** — World must handle upward rays below the cloud base and match the valley lighting across frames 959–960. Review the hard ground shadows, distant tint and flat storm core. Integration needs a faster preview and a motion check for the cloud sparkle around 53 s. This silent segment took 26.76 s through mux on M2 after setup, already over the 20 s target for the whole preview with sound. See [assembly limits](../../../examples/atmosphere/#what-remains-before-assembly).
+**Carry forward** — World now covers upward rays below the cloud base and keeps one valley lighting model across frames 959–960. Review the hard ground shadows, distant tint and flat storm core. Integration needs a faster preview and a motion check for the cloud sparkle around 53 s. This silent segment took 26.76 s through mux on M2 after setup, already over the 20 s target for the whole preview with sound. See [assembly limits](../../../examples/atmosphere/#what-remains-before-assembly).
 
 ### 0.6 · World
 
-Build terrain from height fields and render the stream with refraction and absorption under the established sky.
+[From gravel to cloud](../../../examples/world/) takes Cinema frames 432–1031 through a [height field](../../../engine/heightfield.metal) under the 0.5 sky. [Compare clay and World](../../../examples/world/proof/compare.mp4) and [isolate refraction and absorption](../../../examples/world/proof/water.jpg).
 
-**Proof** — Follow the camera from the stream into the valley. Check 48 consecutive frames for terrain shimmer, drifting reflections and visible changes in detail.
+**Proof** — [Watch 25 seconds at 24 fps](../../../examples/world/proof/flight.mp4). All 600 centre poses matched. World carries the river through 959–960 and blends into Atmosphere through thin cloud. Frames 1016–1031 matched Atmosphere before encoding. Eight Metal probes include the corrected upward cloud interval. [The revised forest](../../../examples/world/proof/forest.jpg) separates rooted trunks and clustered crowns from the height field. Over frames 672–719, isolated bright pixels on the right fell from 6.40 to 0.46 per frame. Nine 48-frame inspections still showed ripple sparkle and some repetitive tree shapes.
+
+**Carry forward** — Use World through 1015 and Atmosphere from 1016. Check the ridge softening in cloud and sharp snow shadows again in assembly. Budget roughly twice the original World cost for 0.8. On M2, the full render through mux rose from 101.02 to 214.56 s without contention and from 134.57 to 292.92 s with overlapping verification. Independent 13-pose trials also measured 2.00×. The 20 s whole-preview goal remains open.
+
+Before final assembly, add a depth comparison for reflected rays around frames 552–600. The 120-step cap missed 3,448 of 28,623 bank hits in review. A 600-step probe missed 24 but added about 12% to the water-heavy window. Check the cost and streaks separately from right-bank sparkle. Include the worst camera coverage around frame 576 in the regression checks.
 
 ### 0.7 · Motion
 

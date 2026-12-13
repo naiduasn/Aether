@@ -73,6 +73,6 @@ On an Apple M2 with internal storage, fresh native build and noise setup took 0.
 ## What remains before assembly
 
 - The [flight shader](flight.metal) tints the ground toward a linear RGB multiplier of (0.11, 0.21, 0.40) by 125 km focus before integrating the air. A single cloud probe reduces ground light by up to 65%, producing hard shadow edges at entry. Both choices affect the look independently of the sky calculation.
-- The current cloud interval handles this downward flight. Viewed from below 1,350 m, upward rays miss the cloud layer. World needs the exit distance from the inner sphere as the start for those rays. Test from below, inside and above the layer.
-- The clay shot ends its first 40 seconds with a different sun and grade. Joining clay frame 959 directly to flight frame 960 would show a cut. World needs a matched overlap through the valley. Check that join again in the full preview.
+- [World](../world/) corrected the upward interval below 1,350 m and tests it on Metal from below, inside and above. The downward flight reproduced byte for byte.
+- The clay shot ends its first 40 seconds with a different sun and grade. Joining clay frame 959 directly to flight frame 960 would show a cut. World now spans that boundary and matches raw flight frames 1016–1031. Check that join again in the full preview.
 - Measure a faster preview with cached constant sky values. Test shutter sampling on the fast pullback and compare consecutive cloud crops as well as whole-frame changes.
