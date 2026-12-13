@@ -2,6 +2,8 @@
 
 [Watch the continuous move](proof/journey.mp4) · 60 seconds · 24 fps · 960 × 402 · silent H.264 · 6.1 MiB
 
+[Hear the same opening with piano or horn](music.md) · [Leaf](proof/leaf.mp4) · [Stream](proof/stream.mp4)
+
 ![A bead slides off a leaf, rings spread, stones and trees give way to a winding valley, clouds clear and a blue planet fills the bead’s place.](proof/sequence.png)
 
 The camera follows the bead until its centre reaches the water at 11 s. It pulls back past the same leaf,

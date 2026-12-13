@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — R0.2 cue playback.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. `score.py --timeline` now plays a verified Director D0.4 export: moving sunrise to 21.90 moves every linked sound and automation knot by exactly 24,000 samples and preserves the other isolated performances and the room impulse response. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement still lives in each example. Milestones after R0.2 are planned.
+**R0.3 Composer** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream. `--streams legacy` still reproduces the original PCM. `score.py --timeline` plays a verified Director D0.4 export, so moving sunrise to 21.90 moves every linked sound by exactly 24,000 samples. The [composer](../../../resonance/src/resonance/composer.py) keeps a locked motif separate from harmony, tempo, phrasing and instruments. The [Last Drop water crossing](../../../examples/lastdrop/music.md) uses it to resolve two arrangements of one melody on sample 528,000. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Milestones after R0.3 are planned.
 
-**Next priority — R0.3 composer.** Keep audio rendering independent of Metal.
+R0.4 Foley and ambience follows review, approval and merge of R0.3. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -85,7 +85,16 @@ Consume exported integer positions or a matching fixture. Replace tests against 
 
 Represent motifs, harmony, tempo, phrasing and instrument assignments independently. Give composers a way to lock a phrase and vary the accompaniment with a seed.
 
-**Proof** — Produce two arrangements of one motif. Repeat each render with the same seed and compare its note sequence. Audition both for a recognizable melody and a resolution on the target cue.
+**Proof**: Produce two arrangements of one motif. Repeat each render with the same seed and compare its note sequence. Audition both for a recognizable melody and a resolution on the target cue.
+
+**Result.** [composer.py](../../../resonance/src/resonance/composer.py) adds `Motif`, `Harmony`, `Tempo`, `Phrasing`, `Voice` and `Arrangement`. A score previously placed each note in seconds and had no way to change the accompaniment without risking the melody. Now a phrase is locked by digest. Its beats are exact fractions mapped through `Tempo` to an integer cue sample, and a seed changes only the accompaniment. See [The Last Drop water crossing](../../../examples/lastdrop/music.md).
+
+- `Motif(..., lock=digest)` refuses any changed pitch, onset or length. Leaf, at 72 bpm with a piano melody, and Stream, at 96 bpm with a horn melody, play the same 11 notes over different harmony, phrasing and instruments.
+- Both arrangements pin beat 8 to the provisional centre crossing, sample 528,000 at 48 kHz. Every resolution note in all four renders is scheduled at exactly 528,000. The beat-8 group reaches −20 dB relative to peak RMS after 97–861 samples. The isolated melody takes 97 samples on piano and 3,809 on horn. The loudest pitch class changes from C♯ or E before the cue to D afterward, and the D-major triad accounts for 0.80–0.91 of the 65–2,100 Hz energy.
+- Repeating a render with the same seed gives an identical note sequence and identical pre-master float64 PCM. With seed 2, all 11 melody notes and their isolated dry audio are bit-identical. In Leaf, 44 of 69 accompaniment notes change pitch. In Stream, 45 of 84 shared notes do. Another 12 piano-drop positions play in only one take. Reharmonizing a chord in place changes only that chord's accompaniment, as package tests confirm without instruments.
+- None of the four masters has a sample at full scale. Each is 768,000 frames. Loudness is −15.3 to −15.4 LUFS, true peak is −2.0 to −4.7 dBTP and the last 100 ms is below −88 dBFS. Matched −18 LUFS AAC clips decode to 16.000 s.
+
+**Limits.** The centre crossing at 11 s is illustrative until Director exports *The Last Drop*. A 16 kHz mono model audition of all four takes found the motif recognizable and the cadence resolved in both arrangements. Leaf gives the clearer crossing. See the [listening notes](../../../examples/lastdrop/music.md#listening-notes). Full-band stereo and human film review remain open. The master still normalizes the whole file.
 
 ### R0.4 · Foley and ambience
 
