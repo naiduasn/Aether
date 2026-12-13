@@ -1,4 +1,5 @@
 {
+ "band_measurement": "mono fold, full-track Butterworth order 6 bandpass forward and backward, then window RMS",
  "cues": {
   "release": 384000,
   "contact": 518000,
@@ -121,8 +122,8 @@
    -30.77
   ],
   "mix_6_to_16_khz_first_50_ms_dbfs": [
-   -36.78,
-   -27.63
+   -36.93,
+   -27.79
   ]
  },
  "levels": {
@@ -179,13 +180,13 @@
    }
   },
   "piano_landing_0_to_800_ms_200_to_5000_hz_dbfs": {
-   "music": -17.31,
-   "foley": -48.47
+   "music": -17.37,
+   "foley": -48.56
   },
   "first_contact_0_to_50_ms_2_to_16_khz_dbfs": {
-   "music": -41.52,
-   "foley": -32.66,
-   "both": -32.1
+   "music": -52.67,
+   "foley": -32.7,
+   "both": -32.68
   },
   "peak_dbfs": -4.5,
   "samples_at_full_scale": 0

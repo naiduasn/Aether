@@ -6,7 +6,8 @@ stream(seed, event_id, purpose): the same inputs give the same samples, and a ne
 intensity runs from 0 to 1 and makes a sound louder, brighter and busier. seconds sets a sustained sound's
 length. Impacts and rustle return mono float64 whose sample 0 is the contact. Sustained sounds return
 stereo (n, 2) with partly correlated channels. Nothing loops: every sustained sound is synthesized for its
-whole length from noise and slow random modulation.
+whole length from noise and slow random modulation. The raw float signals can exceed ±1.
+Apply gain and check the mix peak before exporting fixed-point audio.
 """
 
 from functools import lru_cache

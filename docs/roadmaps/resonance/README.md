@@ -111,9 +111,9 @@ Build procedural rain, droplet impacts, stream noise, wind and thunder for *The 
 - The impact's first nonzero sample is 518,000 with seeds 1 and 2. It reaches −20 dB of its peak within 6 samples. Decoded from 24-bit WAV and from AAC, it crosses a quarter of its peak at 518,002, as in the float64 stem. The leaf sounds from 384,001.
 - Raising the impact's intensity from 0.6 to 1.0 changes only samples 518,000–532,399. The other five events, the ambience stem and the rest of the mix are bit-identical. The splash rises about 9 dB in 6–16 kHz.
 - Repeat renders are identical, and seed 2 changes all six events without moving a cue. The stream and breeze are unlooped. Their largest autocorrelation from 0.1 s to 7.2 s of lag is at most 0.019, while a 4 s loop control scores 0.72. Float32 stems recombine within 6.15 × 10⁻⁹. No sample reaches full scale.
-- Added to Leaf seed 1 at film level, the impact adds 9.4 dB at 2–16 kHz in the 50 ms after contact. The Foley stays 31 dB below the music from 200 Hz to 5 kHz as it lands. Loudness, true peak and stereo balance change by at most 0.1 dB.
+- Added to Leaf seed 1 at film level, the impact raises the 2–16 kHz level from −52.7 to −32.7 dBFS in the 50 ms after contact. The measurement filters the full track before taking the window RMS. The Foley stays 31 dB below the music from 200 Hz to 5 kHz as it lands. Loudness, true peak and stereo balance change by at most 0.1 dB.
 
-**Limits.** The cues are provisional, and the fall eases to a stop rather than accelerating. The effects use fixed panning without reverb. A 16 kHz mono model [audition](../../../examples/lastdrop/foley.md#listening) found the impact distinct from the piano and no audible loop boundary. Stereo playback review remains open for the film. Rain, wind and thunder are heard in a separate palette because they would crowd the quiet opening.
+**Limits.** The cues are provisional. The fall eases to a stop and the first visible ring trails the splash by six frames. The effects use fixed panning without reverb. A 16 kHz mono model [audition](../../../examples/lastdrop/foley.md#listening) found the impact distinct from the piano and no audible loop boundary. Stereo playback review remains open for the film. Rain, wind and thunder are heard in a separate palette because they would crowd the quiet opening.
 
 ### R0.5 · Spatial audio
 

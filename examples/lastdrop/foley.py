@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import soundfile as sf
+from scipy.signal import butter, sosfiltfilt
 import cue
 from check import motion as checked_motion
 from resonance import At, Mixer, env, flow, impact, noise, rain, rustle, stream, thunder, time, wind, write
@@ -161,12 +162,15 @@ def balance(x):
 
 
 def band_db(x, a, b, lo, hi):
-    """RMS in dBFS of the mono fold of x[a:b] in the lo–hi Hz band (FFT mask)."""
-    m = x[a:b].mean(axis=1) if x.ndim == 2 else x[a:b]
-    spec = np.fft.rfft(m)
-    f = np.fft.rfftfreq(len(m), 1 / RATE)
-    spec[(f < lo) | (f > hi)] = 0
-    return db(np.sqrt(np.mean(np.fft.irfft(spec, len(m)) ** 2)))
+    """Filter the full mono fold before measuring RMS over [a, b).
+
+    Cropping first creates discontinuities that leak bass into the splash band.
+    Forward-backward filtering is for band levels only. Measure cue timing on raw samples.
+    """
+    mono = x.mean(axis=1) if x.ndim == 2 else x
+    sos = butter(6, (lo, hi), btype="bandpass", fs=RATE, output="sos")
+    band = sosfiltfilt(sos, mono)
+    return db(np.sqrt(np.mean(band[a:b] ** 2)))
 
 
 def render_parts(c, seed=1, params=PARAMS):
@@ -241,7 +245,8 @@ def encode(folder, name, x):
 
 def prove(motion, clips=None, music=True):
     c = cues(motion)
-    report = {"cues": {k: c[k] for k in ("release", "contact", "centre")},
+    report = {"band_measurement": "mono fold, full-track Butterworth order 6 bandpass forward and backward, then window RMS",
+              "cues": {k: c[k] for k in ("release", "contact", "centre")},
               "cues_match_constants": (c["release"], c["contact"], c["centre"]) == (RELEASE, CONTACT, CENTRE)}
     base, parts = render_parts(c)
     again, _ = render_parts(c)

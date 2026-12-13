@@ -295,6 +295,21 @@ class Foley(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "surface"):
             impact(stream(1, "x", "foley"), "stone")
 
+    def test_foley_band_level_rejects_leakage_from_a_louder_piano_tone(self):
+        sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
+        try:
+            from foley import band_db
+        finally:
+            sys.path.pop(0)
+        t = np.arange(48000) / 48000
+        low = 0.8 * np.sin(2 * np.pi * 293.66 * t)
+        high = 0.01 * np.sin(2 * np.pi * 6000 * t)
+        for start in (12000, 12120, 12240):
+            window = start, start + 2400, 2000, 16000
+            self.assertLess(band_db(low, *window), -100)
+            stereo = np.column_stack((high + low, high + low))
+            self.assertAlmostEqual(band_db(stereo, *window), -43.01, delta=0.05)
+
     def test_zero_intensity_and_short_durations(self):
         for make in (rustle, wind, flow, rain, thunder):
             with self.subTest(sound=make.__name__):
@@ -772,7 +787,15 @@ class Examples(unittest.TestCase):
             subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
                            stdout=subprocess.DEVNULL)
             motion = Path(d) / "motion.json"
-            r = foley.prove(motion)
+            r = foley.prove(motion, Path(d) / "clips")
+            self.assertLess(r["stems_float32_recombined_max_abs_error"], 1e-7)
+            self.assertEqual(r["decoded"]["aac_frames"], 768000)
+            for source in ("isolated", "aac", "24_bit_wav"):
+                offset = r["decoded"]["contact_quarter_peak_offset_" + source]
+                self.assertLessEqual(abs(offset - 2), 2)
+            for clip in r["clips"]:
+                self.assertEqual(clip["samples_at_full_scale"], 0)
+                self.assertLess(clip["aac_true_peak_dbtp"], 0)
             data = json.loads(motion.read_bytes())
             data["paths"]["drop"]["intervals"][5][0] = [1, 2]
             motion.write_text(json.dumps(data))
@@ -807,7 +830,7 @@ class Examples(unittest.TestCase):
         m = r["leaf_seed_1"]
         landing, contact = m["piano_landing_0_to_800_ms_200_to_5000_hz_dbfs"], m["first_contact_0_to_50_ms_2_to_16_khz_dbfs"]
         self.assertGreater(landing["music"] - landing["foley"], 25)
-        self.assertGreater(contact["foley"] - contact["music"], 6)
+        self.assertGreater(contact["both"] - contact["music"], 15)
         self.assertEqual(m["samples_at_full_scale"], 0)
         self.assertLess(m["peak_dbfs"], -3)
         self.assertLess(abs(m["balance"]["foley"]["left_minus_right_db"]), 0.5)

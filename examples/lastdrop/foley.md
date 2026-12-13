@@ -60,28 +60,32 @@ The contact’s first nonzero sample is 518,000 in both seeds, 10,000 before the
 
 **Repeatability and variation.** Rendering twice gives identical float64 effects, ambience and mix. Seed 2 changes every one of the six events, while their cues, lengths and first samples stay fixed. Effects SHA-256 `ce4ea4f8…`, ambience `c7007597…`.
 
-**One local edit.** Raising `bead.contact` intensity from 0.6 to 1.0 changes the mix only from sample 518,000 to 532,399, the impact’s 300 ms. All five other events’ contributions and the whole ambience stem are bit-identical, and so is every mix sample outside that span. The impact peak rises from −15.6 to −10.3 dBFS, mix RMS over 300 ms from −36.9 to −30.8 dBFS and the 6–16 kHz splash over the first 50 ms from −36.8 to −27.6 dBFS. [Hear it](proof/foley-impact-edit.m4a): 9.5–12 s before the edit, half a second of silence, then the same span after it.
+**One local edit.** Raising `bead.contact` intensity from 0.6 to 1.0 changes the mix only from sample 518,000 to 532,399, the impact’s 300 ms. All five other events’ contributions and the whole ambience stem are bit-identical, and so is every mix sample outside that span. The impact peak rises from −15.6 to −10.3 dBFS, mix RMS over 300 ms from −36.9 to −30.8 dBFS and the 6–16 kHz splash over the first 50 ms from −36.9 to −27.8 dBFS. [Hear it](proof/foley-impact-edit.m4a): 9.5–12 s before the edit, half a second of silence, then the same span after it.
 
 **Sustained ambience.** After the fade-in, no 50 ms block differs from the next by more than 1.5 dB in the combined ambience, 1.5 dB in the stream and 2.1 dB in the breeze. The largest normalized autocorrelation between 0.1 s and 7.2 s of lag is 0.014, 0.013 and 0.019. As a control, the same ambience repeating a 4 s section scores 0.72 at exactly 4.0 s. The block-level test cannot see that loop, so the autocorrelation is the loop detector.
 
-**Levels and stems.** No sample reaches full scale in the stems, the mix, the palette or any clip. Pre-master, the effects peak at −15.6 dBFS and the ambience at −30.7 dBFS. The effects and ambience stems written as float32 WAV and summed in float64 differ from the float64 mix by at most 6.15 × 10⁻⁹ of full scale.
+**Band measurements.** Fold the full stereo signal to mono, apply a Butterworth band-pass with order parameter 6 forward and backward, then take RMS in the specified time window. Cropping before filtering leaked the piano’s lower notes into the splash band. The corrected measurement uses the same audio. Use unfiltered samples for onset timing because the backward filter can spread energy before contact.
+
+**Levels and stems.** The raw generators can exceed ±1. Allow headroom before encoding. Use the float32 WAV stems for remixing. The AAC copies are for listening only. No sample reaches full scale in the stems, the mix, the palette or any clip. Pre-master, the effects peak at −15.6 dBFS and the ambience at −30.7 dBFS. The effects and ambience stems written as float32 WAV and summed in float64 differ from the float64 mix by at most 6.15 × 10⁻⁹ of full scale.
 
 **With Leaf seed 1.** [This comparison](proof/foley-leaf-seed1.mp4) adds the film-level Foley to R0.3’s Leaf seed 1 clip, which is unchanged at its −2.6 dB clip gain and keeps its stereo.
 
 | Measurement | Leaf alone, R0.3 | With Foley |
 | --- | ---: | ---: |
-| 2–16 kHz in the 50 ms after first contact | −41.5 dBFS | −32.1 dBFS |
-| 200–5,000 Hz in the 800 ms after the centre crossing, music · Foley | −17.3 dBFS · none | −17.3 · −48.5 dBFS |
+| 2–16 kHz in the 50 ms after first contact | −52.7 dBFS | −32.7 dBFS |
+| 200–5,000 Hz in the 800 ms after the centre crossing, music · Foley | −17.4 dBFS · none | −17.4 · −48.6 dBFS |
 | Integrated loudness, true peak | −18.0 LUFS, −4.6 dBTP | −18.0 LUFS, −4.5 dBTP |
 | Left minus right RMS, correlation, mono fold | −0.95 dB, 0.379, −1.62 dB | −0.94 dB, 0.380, −1.62 dB |
 
-Before, nothing marked first contact. The impact now adds 9.4 dB of high-frequency energy at 518,000, while the Foley stays 31 dB below the music in the 200 Hz to 5 kHz band during the landing. The Foley alone is balanced within 0.02 dB and folds to mono with a 1.05 dB loss. The leaf release is panned slightly left. The rest of the effects are centred. The 0.95 dB right lean belongs to R0.3’s Leaf arrangement.
+Before, nothing marked first contact. The impact now raises the 2–16 kHz level by 20.0 dB in the first 50 ms, while the Foley stays 31 dB below the music in the 200 Hz to 5 kHz band during the landing. The Foley alone is balanced within 0.02 dB and folds to mono with a 1.05 dB loss. The leaf release is panned slightly left. The rest of the effects are centred. The 0.95 dB right lean belongs to R0.3’s Leaf arrangement.
 
 **Standalone clips.** The opening, effects, ambience and edit clips are raised 8 dB above film level, the same for every layer, so the quiet opening can be heard. The opening then measures −32.7 LUFS and −7.5 dBTP. The comparison and palette are not raised. All clips are 128 kb/s AAC and the 16 s clips decode to 768,000 frames.
 
 ## Listening
 
-A model audition of the 16 kHz mono downmixes found the release audible as a brief brush, followed by a soft rush and a distinct water drop. The stream continues through the splash without an obvious repeat. In the scored version the splash reads as a pickup to the piano’s final D about 208 ms later. Keep the quieter impact at 0.6. The louder variant draws attention away from the tail of the fall.
+The first implementation was checked by measurement. During review a model auditioned the revised 16 kHz mono downmixes. The release sounds like a brief brush, followed by a soft rush and a distinct water drop. The stream continues through the splash without an obvious repeat. In the scored version the splash reads as a pickup to the piano’s final D about 208 ms later. Keep the quieter impact at 0.6. The louder variant draws attention away from the tail of the fall.
+
+In the clay picture the underside first meets the water at frame 259. The bead sinks through frame 264, and the first clear ring appears at 265. The splash leads the ring by six frames (250 ms). Keep the splash at contact for this preview. Its sharp attack feels stronger than the slow settling motion, so revisit it when the fall and ring animation are coupled. With music, the splash is mostly a high tick. Its lower plop is clearer in the Foley-only clip.
 
 The isolated slide and fall still sound airy. The rain and thunder stay in the separate palette. Check the rightward balance of Leaf on stereo speakers and headphones before the final mix. The mono audition cannot judge that balance.
 
