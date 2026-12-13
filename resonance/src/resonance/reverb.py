@@ -16,13 +16,16 @@ def hall(send, rng, rate=RATE, length=4.1, bands=HALL_BANDS, reflections=HALL_RE
     for j in [0, 1]:
         src = send[:, j] * 0.69 + send[:, 1 - j] * 0.31
         t = time(length, rate)
-        if len(t) < 2:
-            raise ValueError("hall length must span at least two samples")
+        if len(t) < 3:
+            raise ValueError("hall length must span at least three samples")
         ir = 0.0
         for low, high, rt in bands:
             layer = filt(rng.standard_normal(len(t)), [low, high], "band", 1, rate)
             ir += layer * env(t, 0.063, 0.67) * np.exp(-t * 6.9 / rt)
-        ir = ir / np.linalg.norm(ir) * 1.05
+        energy = np.linalg.norm(ir)
+        if not np.isfinite(energy) or energy == 0:
+            raise ValueError('hall bands must produce a finite, nonzero response')
+        ir = ir / energy * 1.05
         for delay, level in reflections:
             # always draw, so a short hall keeps the same stream position; drop taps outside the response
             k = int((delay + rng.uniform(-0.004, 0.004)) * rate)

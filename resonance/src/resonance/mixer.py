@@ -7,8 +7,11 @@ from .dsp import RATE, env, filt
 
 def _per_sample(v, n, name):
     """A scalar, or a length-n vector from shape (n,) or (n, 1)."""
-    if not isinstance(v, np.ndarray):
+    if np.isscalar(v):
         return v
+    v = np.asarray(v)
+    if v.ndim == 0:
+        return v.item()
     if v.ndim == 2 and v.shape[1] == 1:
         v = v[:, 0]
     if v.shape != (n,):
@@ -35,6 +38,8 @@ class Mixer:
             raise ValueError(f"x must have shape (n,), (n, 1) or (n, 2), not {x.shape}")
         g = _per_sample(g, len(x), "gain")
         pan = _per_sample(pan, len(x), "pan")
+        if not np.all(np.abs(pan) <= 1):
+            raise ValueError("pan must lie in [-1, 1]")
         a = round(start * self.rate)
         i = max(0, -a)
         j = min(self.n - a, len(x))
@@ -67,7 +72,7 @@ class Mixer:
         t = np.arange(n) / self.rate
         if cut:
             y = filt(y, cut, rate=self.rate)
-        v = v * env(t, a, r)
+        v = _per_sample(v, n, "gain") * env(t, a, r)
         if shape:
             v *= np.interp(t / t[-1], np.linspace(0, 1, len(shape)), shape)
         self.add(start, y, v, pan, send, bus)

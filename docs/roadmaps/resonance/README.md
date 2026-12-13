@@ -43,7 +43,7 @@ Record the original PCM checksum, then lock the environment and hash the instrum
 
 ### R0.1a · Independent random streams
 
-The [current generator](../../../examples/windward/music/score.py#L13) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
+The [current generator](../../../examples/windward/music/score.py#L11) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
 
 **Proof** — Insert, reorder and retime a cue. Compare unaffected dry events and the room impulse response byte for byte. Audition the new mix against the original, document intentional differences and preserve both reference hashes. Use the reviewed new mix for R0.2.
 

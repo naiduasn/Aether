@@ -10,7 +10,11 @@ from .dsp import RATE, rms
 
 
 def master(mix, rate=RATE, target=0.165, ceiling=0.858):
-    """Gentle linked slow compression, normalization to target RMS, soft clipping and a lookahead ceiling."""
+    """Compress above 0.58 RMS in input bus units, then normalize, soft-clip and limit.
+
+    The threshold precedes normalization. Below it the slow gain is constant,
+    so quieter mixes such as Lantern retain their dynamics at this stage.
+    """
     avg = np.sqrt(np.maximum(0, nd.uniform_filter1d(np.mean(mix * mix, axis=1), int(rate * 0.32))))
     gain = np.power(np.maximum(0.58, avg), -0.33)
     out = mix * gain[:, None]

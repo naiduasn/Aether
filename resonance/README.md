@@ -10,11 +10,13 @@ Offline audio for Aether films. A score is a Python program that imports this pa
 | [reverb.py](src/resonance/reverb.py) | `hall`: separate stereo noise impulse responses with band-dependent decay and early reflections |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
 
+The master applies linked compression above an absolute input RMS of 0.58 before normalizing the mix. A quieter cue like *Lantern* stays below this threshold, so its slow gain is constant. The final soft clipper and sample-peak limiter still run. Check encoded true peaks separately with FFmpeg.
+
 Randomness comes only from the NumPy generator a score passes in. Each function documents the draws it makes. *Windward* still shares one generator across notes, effects and the hall. Independent streams are planned for R0.1a.
 
 ## Environment
 
-Python 3.12.9 and the dependencies are pinned in [pyproject.toml](pyproject.toml) and locked in [uv.lock](uv.lock). Always run with `--frozen` so the lockfile is used without resolution.
+Python 3.12.9 and the dependencies are pinned in [pyproject.toml](pyproject.toml) and locked in [uv.lock](uv.lock). Check lockfile consistency with `uv lock --project resonance --check`. Run with `--frozen` so the lockfile is used without resolution.
 
 ```sh
 uv run --frozen --project resonance python -m unittest discover resonance/tests

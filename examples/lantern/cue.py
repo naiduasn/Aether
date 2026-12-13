@@ -32,7 +32,7 @@ for at, p, v in [(0.3, 76, 0.42), (0.95, 71, 0.3), (1.6, 67, 0.33), (2.25, 69, 0
                  (4.5, 76, 0.38), (5.15, 74, 0.32), (5.8, 71, 0.3), (6.45, 67, 0.34), (7.6, 66, 0.3)]:
     note("pn", at, p, 3, v, (p - 64) * 0.02, 0.003, 0.9, 0.6, 4200)
     note("pn", at + 0.02, p - 12, 2.4, v * 0.35, -0.2, 0.003, 0.9, 0.6, 3000)
-# Strings: E minor, C major, then G major under the horn
+# Strings move from E minor through open C and G to G major under the horn
 for at, d, chord, v in [(0.2, 4.3, [40, 52, 59, 67], 0.16), (4.4, 3.4, [36, 48, 60, 67], 0.19),
                         (7.7, 4.1, [43, 55, 62, 71], 0.22)]:
     for j, p in enumerate(chord):

@@ -93,6 +93,13 @@ class Package(unittest.TestCase):
         with self.assertRaises(ValueError):
             m.add(0, np.ones((48, 3)), 1)
 
+    def test_play_normalizes_column_gain_before_applying_envelope(self):
+        m = Mixer(1, 48)
+        ramp = m.curve([0, 1], [0, 1])
+        m.play((np.ones((49, 2)), 48), 0, 1, 1, ramp, [0] * 48, 0, 0, 0, 0)
+        self.assertTrue(np.array_equal(m.dry[:-1, 0], ramp[:-1, 0]))
+        self.assertFalse(m.dry[-1].any())
+
     def test_zero_attack_or_release_is_a_step_without_nans(self):
         t = time(0.001)
         self.assertTrue(np.array_equal(env(t, 0, 0), (t < t[-1]) * 1.0))
@@ -103,10 +110,13 @@ class Package(unittest.TestCase):
             sf.write(Path(d) / "tap.wav", np.full((100, 2), 0.1), 48000)
             sf.write(Path(d) / "zero.wav", np.zeros((4000, 2)), 48000)
             sf.write(Path(d) / "empty.wav", np.zeros((0, 2)), 48000)
+            late = np.zeros(48000 * 6 + 1)
+            late[-1] = 0.5
+            sf.write(Path(d) / "late.wav", late, 48000)
             bank = Bank(d)
             x, _ = bank.load("tap")
             self.assertTrue(np.isfinite(x).all() and np.allclose(x, 1))
-            for name in ("zero", "empty"):
+            for name in ("zero", "empty", "late"):
                 for _ in range(2):  # a refused sample is never cached
                     with self.assertRaises(ValueError):
                         bank.load(name)
@@ -124,8 +134,9 @@ class Package(unittest.TestCase):
                 b.uniform(-0.004, 0.004)
                 b.choice([-1, 1])
         self.assertEqual(a.random(), b.random())
-        with self.assertRaises(ValueError):
-            hall(send, a, length=0)
+        for length in (0, 2 / 48000):
+            with self.assertRaises(ValueError):
+                hall(send, a, length=length)
 
     def test_pcm_hash_refuses_other_subtypes_with_a_clear_error(self):
         with tempfile.TemporaryDirectory() as d:
@@ -134,8 +145,25 @@ class Package(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "not 24-bit PCM"):
                 pcm_sha256(path)
 
+    def test_pan_out_of_range_cannot_contaminate_the_mix(self):
+        m = Mixer(1, 48)
+        for pan in (1.01, -1.01, np.nan, np.full(48, 2)):
+            with self.assertRaisesRegex(ValueError, "pan"):
+                m.add(0, np.ones(48), 1, pan)
+        self.assertFalse(m.dry.any() or m.send.any())
+
+    def test_master_limits_a_hot_transient_on_both_channels(self):
+        signal = np.zeros((48000, 2))
+        signal[24000] = [12, -9]
+        self.assertGreater(np.max(np.abs(master(signal, ceiling=1))), 0.858)
+        limited = master(signal)
+        self.assertAlmostEqual(np.max(np.abs(limited)), 0.858, places=10)
+        self.assertLess(limited[24000, 1], 0)
+
     def test_pitch_names(self):
-        self.assertEqual(pitch_of("UR1_C4_pp_RR1"), 72)
+        self.assertEqual(pitch_of("UR1_C4_pp_RR1"), 60)
+        self.assertEqual(pitch_of("VlnEns_v1_F#3_take"), 66)
+        self.assertIsNone(pitch_of("VlnEns_v1_take"))
         self.assertEqual(pitch_of("VlnEns_susVib_F#3_v1"), 66)
         self.assertIsNone(pitch_of("gong_hit_f"))
 
@@ -182,7 +210,7 @@ class Fetch(unittest.TestCase):
 
 
 def render(cmd, cwd):
-    subprocess.run([sys.executable, *cmd], cwd=cwd, check=True, capture_output=True)
+    subprocess.run([sys.executable, *cmd], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
 
 
 @unittest.skipUnless(have_instruments, "run `make score` to fetch the instruments")

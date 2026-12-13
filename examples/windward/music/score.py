@@ -27,7 +27,7 @@ bank = Bank("instruments")
 
 def classify(n, p):
     if n.startswith("UR1"):
-        return "pn", p - 12
+        return "pn", p
     if n.startswith("spic"):
         return "cs" + n[-1], p
     if n.startswith("Violas"):
