@@ -85,6 +85,10 @@ float3 sampleFlight(constant Params& p, texture3d<float> tex, float2 uv) {
     if (join < 1.) {
         float localEnd = 0.;
         float3 localColor = riverValley(eye, d, p.source.w, localEnd);
+#ifdef MOTION
+        if (p.source.w < 18.)
+            localColor = opening(eye, d, p.source.w, localColor, localEnd);
+#endif
         if (localEnd > 0.)
             col = mix(localColor, col, join);
         end = mix(localEnd, end, join);

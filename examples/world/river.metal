@@ -259,6 +259,9 @@ float3 stream(float3 p, float3 ray, float time, float width, float3 camera) {
         return deep + .25 * clearSky(normalize(float3(ray.x, -ray.y, ray.z)), sun);
     float2 flow = q + float2(0, .23 * time);
     float3 n = waveNormal(flow, q, time, width);
+#ifdef MOTION
+    n = ripple(n, q, time);
+#endif
     float3 reflected = mirrorRay(ray, n);
     float3 sky = clearSky(normalize(float3(reflected.x, max(.025, reflected.y), reflected.z)), sun);
     float3 mirror = sky;
@@ -287,6 +290,9 @@ float3 stream(float3 p, float3 ray, float time, float width, float3 camera) {
     bottom *= .18 + .68 * noise(floorPos * 2.) + .23 * noise(floorPos * 13.);
     float3 body = mix(float3(.008, .153, .175), bottom, trans) * light;
     float3 current = mix(body, mirror, fresnel);
+#ifdef MOTION
+    current += waterGlint(reflected, q, time);
+#endif
     // Streaks of aerated water at the downstream lip of a boulder.
     float wake = Valley{}(q + float2(0, .12), width);
     float foam = noise(flow * float2(41., 15.) + 1.5 * noise(flow * 27.));

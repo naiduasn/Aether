@@ -104,9 +104,11 @@ Before final assembly, add a depth comparison for reflected rays around frames 5
 
 ### 0.7 · Motion
 
-Start with a parameterized, volume-preserving droplet profile on the leaf. Animate the contact line, detachment, fall and impact ripples. Test the silhouette and refracted image before considering a fluid solver.
+[The Last Drop opening](../../../examples/motion/proof/flight.mp4) follows a volume-preserving profile from a moving wet face through pinch-off and accelerating fall. [Compare clay and Motion](../../../examples/motion/proof/compare.mp4) with the same camera. [Review the release against water in air](../../../examples/motion/proof/release.mp4) and [step through the neck](../../../examples/motion/proof/release.png).
 
-**Proof** — Compare the detachment with reference footage at normal speed and frame by frame. Check that the impact position and time match the first ripple.
+**Proof** — [Contact and the first ripple](../../../examples/motion/proof/markers.json) share (2, 0, 0) mm at frame 263, sample 526000. Keep the centre crossing and score at 264. Clay Foley fires four frames early for this opening. [Optics and wave controls](../../../examples/motion/#optical-and-contact-checks) isolate the bent vein and the first ring. Use Motion through 431 and World from 432. The next 24 raw frames match World exactly.
+
+**Carry forward** — The nozzle footage shows overturning and satellite formation beyond this profile. Review the release at speed, the wet footprint and the transition to gravel. The blade uses a moving light approximation. Animated caustic maps and shutter sampling remain unverified. See [cost and handoff](../../../examples/motion/#cost-and-handoff) before assembly.
 
 ### 0.8 · Integration
 
