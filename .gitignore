@@ -1,0 +1,14 @@
+.DS_Store
+/build/
+/output/
+*.dSYM/
+*.rgba
+*.mp4
+*.wav
+examples/windward/music/instruments/
+__pycache__/
+.venv/
+
+/orbit.png
+/gate.png
+.ruff_cache/
