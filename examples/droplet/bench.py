@@ -11,6 +11,7 @@ from pathlib import Path
 
 FILTER = Path(__file__).with_name("filter.py")
 SPP = (16, 32, 64, 256, 1024)
+SEEDS = range(15, 23)
 COLUMNS = ("elapsed", "frame", "spp", "mode", "seconds", "rss_bytes", "load1",
            "read_alloc", "device_upload", "setup", "execute", "download", "write")
 
@@ -66,7 +67,7 @@ def focus(folder, log, soak, start):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("mode", choices=["sweep", "focus", "soak"])
+    parser.add_argument("mode", choices=["sweep", "focus", "soak", "seeds"])
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=False)
@@ -82,6 +83,10 @@ def main():
 
         if args.mode == "sweep":
             sweep(args.folder, log)
+        elif args.mode == "seeds":
+            for seed in SEEDS:
+                path = render(args.folder, 24, 64, log, seed=seed)
+                denoise(path, 24, 64, log)
         elif args.mode == "soak":
             with tempfile.TemporaryDirectory(dir=args.folder) as tmp:
                 focus(Path(tmp), log, True, start)

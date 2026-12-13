@@ -30,10 +30,45 @@ def rms(x):
 
 def sweep(folder):
     ref = read(folder / "f24-1024-731.rgbf")
-    print("file, RMSE, MAE, highlight RMSE, leaf RMSE")
-    for file in sorted(folder.glob("*-15*.rgbf")):
-        d = read(file) - ref
-        print(file.name, rms(d), np.mean(abs(d)), rms(d[HIGHLIGHT]), rms(d[LEAF]))
+    with (folder / "errors.csv").open("w") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["file", "rmse", "mae", "highlight_rmse", "leaf_rmse"])
+        for file in sorted(folder.glob("*-15*.rgbf")):
+            d = read(file) - ref
+            writer.writerow([file.name, rms(d), np.mean(abs(d), dtype=np.float64),
+                             rms(d[HIGHLIGHT]), rms(d[LEAF])])
+
+    rows = []
+    for frame in (read(folder / "f24-64-15.rgbf"), read(folder / "f24-64-15.metal.rgbf"), ref):
+        # Native pixels. The first crop includes context around the measured glint.
+        rows.append(np.concatenate([frame[230:410, 600:788], frame[140:320, 1024:1332],
+                                    frame[LEAF]], axis=1))
+    pixels = grade(np.concatenate(rows))
+    height, width = pixels.shape[:2]
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                    "-s", f"{width}x{height}", "-i", "-", "-frames:v", "1", "-update", "1",
+                    str(folder / "crops.png")], input=pixels.tobytes(), check=True)
+
+
+def seeds(folder):
+    """Estimate fixed-focus sampling variation without a noisy reference."""
+    from bench import SEEDS
+
+    with (folder / "variation.csv").open("w") as stream:
+        writer = csv.writer(stream, lineterminator="\n")
+        writer.writerow(["mode", "first_seed", "last_seed", "region", "mean_sd", "rms_sd", "p95_sd"])
+        for mode, suffix in [("raw", ".rgbf"), ("metal", ".metal.rgbf")]:
+            mean = np.zeros(SHAPE, dtype=np.float64)
+            m2 = np.zeros_like(mean)
+            for n, seed in enumerate(SEEDS, 1):
+                frame = read(folder / f"f24-64-{seed}{suffix}")
+                delta = frame - mean
+                mean += delta / n
+                m2 += delta * (frame - mean)
+            sd = np.sqrt(m2 / (len(SEEDS) - 1))
+            for region, values in [("full", sd), ("highlight", sd[HIGHLIGHT]), ("leaf", sd[LEAF])]:
+                writer.writerow([mode, SEEDS[0], SEEDS[-1], region, values.mean(),
+                                 rms(values), np.percentile(values, 95)])
 
 
 def focus(folder):
@@ -120,6 +155,8 @@ if __name__ == "__main__":
     folder = Path(path)
     if mode == "sweep":
         sweep(folder)
+    elif mode == "seeds":
+        seeds(folder)
     elif mode == "focus":
         throughput(folder)
         focus(folder)
@@ -128,4 +165,4 @@ if __name__ == "__main__":
     elif mode == "soak":
         throughput(folder, soak=True)
     else:
-        raise SystemExit("Expected sweep, focus, temporal or soak and its output directory")
+        raise SystemExit("Expected sweep, seeds, focus, temporal or soak and its output directory")
