@@ -35,13 +35,16 @@ class Windward(unittest.TestCase):
             self.assertEqual(result["cues"]["sunrise"]["points"], [
                 {"seconds": exact, "frame": frame, "cue_sample": sample}
             ])
+            sunrise = result["cues"]["sunrise"]["points"][0]
+            frame_start = sunrise["frame"] / Fraction(*result["fps"])
+            self.assertEqual(sunrise["cue_sample"] - frame_start * result["sample_rate_hz"], 1200)
             grid.append(result["cues"]["sound.grid"])
             table = subprocess.check_output(command + edit, text=True)
             self.assertIn("light.daylight", table)
+            self.assertEqual(table.count("(exclusive end)"), 2)
             self.assertIn(str(sample), table)
         example = (ROOT / "director/README.md").read_text(encoding="utf-8")
         self.assertEqual(grid, json.loads(example.split("```json")[1].split("```")[0]))
-        self.assertEqual(1027200 - 513 * 2000, 1200)
 
     def test_file_owns_clock(self):
         self.data.update(duration_seconds="60.06", fps=[24000, 1001], sample_rate_hz=1000)
@@ -66,7 +69,7 @@ class Windward(unittest.TestCase):
             "bus.mix_attack": "21.08 21.36", "bus.mix_decay": "21.36 22.67",
         }
         self.assertEqual(self.before.keys(), self.after.keys())
-        self.assertEqual(len(self.before), 50)
+        self.assertEqual(len(self.before), 52)
         for name, old in self.before.items():
             new = self.after[name]
             if name == "sunrise":
@@ -100,8 +103,35 @@ class Windward(unittest.TestCase):
             self.assertEqual(times(cues["sound.melody"])[1] - times(cues["melody.next"])[0],
                              Fraction(melody))
 
+    def test_project_end(self):
+        end = {"seconds": [36, 1], "frame_end_exclusive": 864, "sample_end_exclusive": 1728000}
+        for name, start in [("camera.end", 29), ("bus.reverb_extent", 0)]:
+            self.assertEqual(times(self.after[name]), [start, 36])
+            self.assertEqual(self.after[name]["points"][1], end)
+        latest = resolve(self.data, ("sunrise", "30.40"))["cues"]
+        self.assertEqual(latest["light.sun"]["points"][1], end)
+        earliest = resolve(self.data, ("sunrise", "4.40"))["cues"]
+        self.assertEqual(times(earliest["light.sun"])[0], 0)
+        for value in ["30.400001", "4.399999"]:
+            with self.assertRaisesRegex(ValueError, "light.sun"):
+                resolve(self.data, ("sunrise", value))
+
+    def test_grid_mute_excludes_both_endpoints(self):
+        mute = self.after["grid.mute"]
+        self.assertEqual(mute["kind"], "open_span")
+        start, stop = times(mute)
+        self.assertEqual([start, stop], [Fraction("20.34"), 21])
+        for t, muted in [("20.34", False), ("20.340001", True), ("20.999999", True), ("21", False)]:
+            self.assertEqual(start < Fraction(t) < stop, muted)
+
+    def test_malformed_edits(self):
+        for edit in [(), [], ("sunrise",), ["sunrise", "21", "22"], "ab",
+                     {"sunrise": "21"}, 1, ([], "21"), ("sunrise", 21)]:
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                resolve(self.data, edit)
+
     def test_invalid_bindings(self):
-        for edit in [("missing", "1"), ("sunrise", "4.39"), ("sunrise", "30.40")]:
+        for edit in [("missing", "1"), ("sunrise", "4.39"), ("sunrise", "36")]:
             with self.assertRaises(ValueError):
                 resolve(self.data, edit)
         self.data["bindings"][0]["event"] = "unknown"
@@ -115,6 +145,29 @@ class Windward(unittest.TestCase):
 
 
 class ClockTests(unittest.TestCase):
+    def test_fractional_end_uses_project_counts(self):
+        data = {"schema_version": 1, "project": "partial", "fps": [24, 1],
+                "sample_rate_hz": 10, "duration_seconds": "1.05",
+                "events": [{"id": "start", "time_seconds": "0.15"}],
+                "bindings": [
+                    {"id": "fixed", "kind": "linear", "times_seconds": ["0", "1.05"]},
+                    {"id": "linked", "kind": "span", "event": "start",
+                     "offsets_seconds": ["0", "0.90"]},
+                ]}
+        result = resolve(data)
+        # 25.2 frames and 10.5 samples. Rounding 1.5 and 9 separately would give 11.
+        self.assertEqual((result["frames"], result["samples_per_channel"]), (26, 10))
+        for name in ["fixed", "linked"]:
+            self.assertEqual(result["cues"][name]["points"][1], {
+                "seconds": [21, 20], "frame_end_exclusive": 26, "sample_end_exclusive": 10})
+        for t in ["-0.01", "0.95", "1.05"]:
+            with self.assertRaisesRegex(ValueError, "start"):
+                resolve(data, ("start", t))
+            for kind, values in [("point", [t]), ("span", [t, "1.06"])]:
+                data["bindings"] = [{"id": "invalid", "kind": kind, "times_seconds": values}]
+                with self.assertRaisesRegex(ValueError, "invalid: .*outside project"):
+                    resolve(data)
+
     def test_absolute_rational_positions(self):
         clock = Clock(Fraction("60.06"), Fraction(24000, 1001), 48000)
         self.assertEqual((clock.frames, clock.samples), (1440, 2882880))

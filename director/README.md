@@ -26,7 +26,7 @@ Both methods resolve the same instructions by ID.
 
 Both runs cover 864 frames and 1,728,000 sample positions per channel.
 One edit moves 18 linked instructions (26 points including ramp and span ends)
-and leaves 31 fixed instructions unchanged. Snapping the original orchestra to
+and leaves 33 fixed instructions unchanged. Snapping the original orchestra to
 the start of frame 513 would place it at sample 1,026,000, **1,200 samples early**.
 
 The two JSON reports contain these respective `cues["sound.grid"]` objects.
@@ -45,9 +45,24 @@ The last two of 14 grid ticks now land after 24 (24.125 and 24.3125).
 These are nominal timings before articulation, sample attacks, tails or mastering.
 The tool neither shortens phrases nor shifts later notes to hide the conflict.
 
+### Limits of other edits
+
+The CLI checks project bounds and the order of each individual pair. It does
+not check neighboring instructions or generate overlap warnings. The overlap
+figures above come from reviewing the 21.90 edit. Two other edits resolve
+successfully but would need further work before scoring.
+
+- At `--set sunrise 22.60`, the last linked mix knot lands at 23.87, after the fixed 23.80 knot.
+- At `--set sunrise 20.80`, the music recovery starts at 20.67 before the fixed 20.74 knot, reverb recovery at 20.75 precedes 20.92, and mix attack at 20.48 precedes 20.55. The grid starts at 20.775 inside the fixed mute.
+
+Keep the input and command with each report. D0.1 reports resolved times only.
+[Versioned exports, edit provenance and neighbor checks](../docs/roadmaps/director/README.md#d02--validation-and-exports)
+are planned for D0.2.
+
 ## Clock and bindings
 
 - The file supplies the only duration, fps numerator and denominator, and integer sample rate. Frame count rounds up to include a partial frame. Audio length rounds to nearest, ties to even.
-- Events use decimal strings in seconds. Optional bindings use absolute `times_seconds` or an event ID and signed `offsets_seconds`. Use one value for a point and two increasing values for a span or ramp. Spans are half-open. Ramp endpoints mark key times in chronological order. The source retains direction, values and easing parameters.
-- All marked points must lie in [0, duration) and have valid sample indices. The report uses reduced integer pairs for exact seconds and fps. Frames start at zero and use floor of exact time × fps. For sound, round event time × rate and offset × rate separately to nearest even, then add. Frame position never determines audio placement.
+- Events use decimal strings in seconds. Optional bindings use absolute `times_seconds` or an event ID and signed `offsets_seconds`. Use one value for a point and two increasing values for a span or ramp. A `span` includes its start and excludes its end. An `open_span` excludes both endpoints, so the score's grid mute leaves 20.34 and 21 unmuted. Ramp endpoints mark key times in chronological order. The source retains direction, values and easing parameters.
+- Events, point cues and starts must lie in [0, duration) and have valid sample indices. Only the second endpoint of a ramp or interval may equal duration. At that boundary the table says `(exclusive end)` and JSON uses `frame_end_exclusive` and `sample_end_exclusive` in place of playable indices. These are the project counts even for a partial last frame or a separately rounded offset. For example, the camera ending (29–36) and full reverb envelope (0–36) close at 864 and 1,728,000. Their final playable indices are 863 and 1,727,999.
+- For positions before the end, rounded sample indices must also be in range. The report uses reduced integer pairs for exact seconds and fps. Frames start at zero and use floor of exact time × fps. For sound, round event time × rate and offset × rate separately to nearest even, then add. Frame position never determines audio placement.
 - See the [ownership inventory](../docs/roadmaps/director/inventory.md) for source mappings and independent timings outside the fixture. This is an intended cue map. No shader, score, encoder or verifier reads it yet. The comparison covers instructions only. It cannot establish transform, pixel or audio equality. Fractional fps is supported for calculation only.

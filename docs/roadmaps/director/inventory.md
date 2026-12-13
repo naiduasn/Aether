@@ -49,6 +49,12 @@ their respective lists. Later authored entries remain independent.
 | [Reverb](../../../examples/windward/music/score.py#L696) | 21.35, 21.80 (−0.05, +0.40) | 0, 20.50, 20.92, project end 36 |
 | [Mix](../../../examples/windward/music/score.py#L700) | 21.08, 21.36, 22.67 (−0.32, −0.04, +1.27) | 0, 6, 15, 18, 20.55, 23.8, 30, 32.89, 33, 35.9 |
 
+The independent [master fade](../../../examples/windward/music/score.py#L708)
+uses the [sine-squared envelope](../../../examples/windward/music/score.py#L33-L39)
+with a 0.13 s attack from zero and a 1.62 s release ending at the last
+sample (1,727,999 / 48,000 s). The fixed reverb automation instead has its
+final knot at the exclusive 36 s boundary.
+
 The score owns sample preroll, internal note offsets, impulse responses and
 master processing. The automation keeps its linear interpolation. Moving knots
 changes the slope of connections to adjacent fixed knots. Comparing unaffected

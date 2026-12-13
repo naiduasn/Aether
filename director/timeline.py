@@ -38,8 +38,12 @@ class Clock:
     def samples(self):
         return round(self.duration * self.rate)
 
-    def position(self, anchor, offset=Fraction(0)):
+    def position(self, anchor, offset=Fraction(0), *, closing=False):
         time = anchor + offset
+        if closing and time == self.duration:
+            # Use project counts even for a partial frame or separately rounded delay.
+            return {"seconds": pair(time), "frame_end_exclusive": self.frames,
+                    "sample_end_exclusive": self.samples}
         # Resonance adds an integer delay to the cue, even on half-sample ties.
         sample = round(anchor * self.rate) + round(offset * self.rate)
         if not 0 <= time < self.duration or not 0 <= sample < self.samples:
@@ -63,6 +67,9 @@ def unique_object(items):
 
 
 def resolve(data, edit=None):
+    if edit is not None and (not isinstance(edit, (tuple, list)) or len(edit) != 2
+                             or not all(isinstance(item, str) for item in edit)):
+        raise ValueError("expected an event ID and decimal-string seconds")
     required = {"schema_version", "project", "duration_seconds", "fps", "sample_rate_hz", "events"}
     if isinstance(data, dict) and "bindings" in data:
         required.add("bindings")
@@ -112,20 +119,23 @@ def binding(row, anchors, clock):
     fields(row, {"id", "kind"} | ({"event", "offsets_seconds"} if linked else {"times_seconds"}))
     kind = row["kind"]
     values = row["offsets_seconds" if linked else "times_seconds"]
-    if kind not in ("point", "smoothstep", "linear", "span") or not isinstance(values, list):
+    if kind not in ("point", "smoothstep", "linear", "span", "open_span") or not isinstance(values, list):
         raise ValueError("invalid kind or time array")
     if len(values) != (1 if kind == "point" else 2):
         raise ValueError("expected one point or two endpoints")
     times = list(map(seconds, values))
     if len(times) == 2 and times[0] >= times[1]:
         raise ValueError("expected increasing endpoints")
-    if not linked:
-        return {"kind": kind, "points": [clock.position(t) for t in times]}
-    event = row["event"]
-    if not isinstance(event, str) or event not in anchors:
-        raise ValueError(f"unknown event {event!r}")
-    return {"kind": kind, "event": event, "offsets_seconds": list(map(pair, times)),
-            "points": [clock.position(anchors[event], t) for t in times]}
+    cue = {"kind": kind}
+    anchor = Fraction(0)
+    if linked:
+        event = row["event"]
+        if not isinstance(event, str) or event not in anchors:
+            raise ValueError(f"unknown event {event!r}")
+        anchor = anchors[event]
+        cue.update(event=event, offsets_seconds=list(map(pair, times)))
+    cue["points"] = [clock.position(anchor, t, closing=i == 1) for i, t in enumerate(times)]
+    return cue
 
 
 def decimal_time(pair_value):
@@ -148,8 +158,13 @@ def report(result):
             if "event" in cue:
                 offset = decimal_time(cue["offsets_seconds"][i])
                 source = f"{cue['event']} {offset if offset.startswith('-') else '+' + offset}"
+            if "frame_end_exclusive" in point:
+                indices = (f"{point['frame_end_exclusive']:8} {point['sample_end_exclusive']:12}"
+                           "  (exclusive end)")
+            else:
+                indices = f"{point['frame']:8} {point['cue_sample']:12}"
             print(f"{name:28} {cue['kind']:11} {source:24} "
-                  f"{decimal_time(point['seconds']):>12} {point['frame']:8} {point['cue_sample']:12}")
+                  f"{decimal_time(point['seconds']):>12} {indices}")
 
 
 def main():
