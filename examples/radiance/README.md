@@ -8,7 +8,7 @@ Watch the lower right of the bead. The old shadow darkens the underside almost u
 
 ## Run from the repository root
 
-Use an Apple silicon Mac with Metal 3.2, Apple Clang, Python 3.12 and FFmpeg with libx264. Use a **new** directory for a new scene. The first invocation copies the example, exports the Director timeline and bakes the lighting. Later invocations reuse that local snapshot, including any local edits. The engine files are read from the checkout each time. Each 48-frame EXR set occupies 2.67 GB. Allow 7 GB for the commands below.
+Use an Apple silicon Mac with Metal 3.2, Apple Clang, Python 3.12 and FFmpeg with libx264. Use a **new** directory for a new scene. The first invocation copies the example, exports the Director timeline and bakes the lighting. The runner publishes the scene directory only once the timeline and bake are complete. Restart the same command if preparation stops early. Later invocations reuse that local snapshot, including any local edits. The engine files are read from the checkout each time. Each 48-frame EXR set occupies 2.67 GB. Allow 7 GB for the commands below.
 
 ```sh
 make build/core
@@ -90,6 +90,20 @@ The three reference draws have a glint RMS sample deviation of .06007. Independe
 
 At 256 spp, zeroing the flux map reduces contact mean RGB from .28132 to .03627. The distant leaf stays at .09722. This isolates transmitted light including concentration. Both variants pay for the lookup. The measured added work is the one-off bake. Explicit disk, point and cosine variants used .676, .618 and .595 GPU seconds respectively at frame 24 ([sweep log](proof/sweep.log), with explicit disk timing in the sequence). Leaf RMSE was .00541, .00813 and .10011. The cosine estimate produces rare bright samples up to 1.58 on that leaf versus .36 for explicit sampling. Mean leaf RGB was .09790 versus .09722. A separate white-plane cone test returned 1.75074 against the analytic 1.75, checking the disk normalization independently of the reference renderer.
 
+## What survives the grade
+
+The [display measurements](proof/display.csv) use the same frame, seeds, crops and filters as the linear sweep. Average the three reference images in linear light, then apply the viewing curve to the mean and to each candidate separately. The table reports RGB RMSE in 8-bit code values before scaling or H.264 compression.
+
+| Treatment | Frame | Glint | Leaf | Contact |
+| --- | ---: | ---: | ---: | ---: |
+| 64 RGB | 1.76 | 2.28 | 1.76 | 2.33 |
+| 256 RGB | 1.57 | 1.79 | 1.54 | 1.97 |
+| 1,024 raw | 2.61 | 1.35 | 2.48 | 3.01 |
+| 1,024 RGB | 1.45 | 1.17 | 1.43 | 1.76 |
+| 1,024 guided | 1.44 | 1.18 | 1.37 | 1.78 |
+
+The viewing curve clips the brightest glint values and makes small changes in dark areas more visible. Against filtered 64, raw 1,024 cuts glint error by 41% after grading and increases whole-frame error by 48%. At 1,024, RGB filtering slightly raises linear glint error but reduces graded glint error. Both filtered 1,024 treatments merit a moving test before choosing a final film setting. This single frame cannot tell us how stable the filters will be in motion.
+
 ## Measured cost
 
 [48-frame timings](proof/times.csv) start with a fresh Core process per sequence and record intervals to each flushed receipt. They include Metal, host readback, EXR write, sync, verification and publication. GPU time sums command start-to-end intervals. It excludes gaps between passes and can include contention. Each pass is bounded to eight samples.
@@ -107,4 +121,4 @@ The 256 run overlapped CPU grading, I/O and encoding of the 1,024 copy for its f
 
 After building the original example, run `"$py" -m examples.radiance.baseline "$root"`. [The local rerun](proof/baseline.log) uses the same seed policy with the old shader and its own three references. The last three rows are reference sample deviation, raw error and filtered error for the frame, glint and leaf respectively. Old raw 64 took .595 s plus .738 s RGB filtering. Filtered RMSE was .00263 overall, .02705 at the glint and .00114 on the leaf. Reference glint deviation was .00712. The old renderer writes packed RGB without durable EXR or guides. Its filter reads that packed file directly.
 
-**Choose raw 1,024 for this example.** Against the new 64-spp RGB treatment, it reduces glint error by 66% and preserves detail without a frame-local filter. RGB filtering at 256 is useful for iteration. The new shot meets the original 20 s/frame target on this machine. Both cost and absolute linear error exceed the old baseline. The enlarged HDR glint and transmitted pool change the signal, so the two scenes' errors against their respective references are not a pixel match or a perceptual ranking. Keep the cheaper original for its own workload.
+**Choose raw 1,024 for this example.** Against the new 64-spp RGB treatment, it reduces linear glint error by 66% and preserves detail without a frame-local filter. RGB filtering at 256 is useful for iteration. The new shot meets the original 20 s/frame target on this machine. Both cost and absolute linear error exceed the old baseline. The enlarged HDR glint and transmitted pool change the signal, so the two scenes' errors against their respective references are not a pixel match or a perceptual ranking. Keep the cheaper original for its own workload.

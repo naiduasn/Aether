@@ -12,6 +12,20 @@ from examples.radiance import bake, proof, run
 
 
 class Proof(unittest.TestCase):
+    def test_interrupted_bake_can_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / "shot"
+            with patch.object(run, "bake", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    run.prepare(root)
+            self.assertFalse(root.exists())
+            with patch.object(run, "bake", return_value=np.ones((256, 256))):
+                run.prepare(root)
+            self.assertTrue((root / "clock/aether.json").is_file())
+            self.assertEqual(np.loadtxt(root / "flux.txt").shape, (256, 256))
+            with self.assertRaises(FileExistsError):
+                run.prepare(root)
+
     def test_energy_and_repeatability(self):
         a = bake.bake(batches=2)
         self.assertTrue(np.array_equal(a, bake.bake(batches=2)))

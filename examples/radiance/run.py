@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from time import perf_counter
 
@@ -20,7 +21,18 @@ W, H = 1920, 804
 
 
 def prepare(root):
-    root.mkdir(parents=True, exist_ok=False)
+    """Only a complete bake and timeline may become a reusable scene."""
+    root.parent.mkdir(parents=True, exist_ok=True)
+    if root.exists():
+        raise FileExistsError(root)
+    with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
+        stage = Path(tmp) / "scene"
+        stage.mkdir()
+        _populate(stage)
+        stage.rename(root)
+
+
+def _populate(root):
     for name in ("white.txt", "scene.json", "drop.metal", "timeline.json"):
         shutil.copy(HERE / name, root)
     subprocess.run(

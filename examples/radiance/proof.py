@@ -65,6 +65,9 @@ def compare(root):
 
     refs = np.stack([sample(1024, seed)[0] for seed in (731, 941, 1237)])
     reference = refs.mean(0)
+    # Grade the mean in linear light once. Subtract in signed code values.
+    display = grade(reference).astype(np.int16)
+    graded = []
     with (root / "errors.csv").open("w") as f:
         table = csv.writer(f, lineterminator="\n")
         table.writerow(
@@ -85,6 +88,9 @@ def compare(root):
 
         def record(name, img, sec=0):
             err = img - reference if name != "seed_sd" else img
+            if name != "seed_sd":
+                delta = grade(img).astype(np.float32) - display
+                graded.append([name, *(rms(delta[r]) for r in REGIONS)])
             table.writerow(
                 [
                     name,
@@ -155,6 +161,10 @@ def compare(root):
                 )
             print(mode, "hot, leaf", img[HOT].mean(), img[LEAF].mean())
         print("disk hot, leaf", reference[HOT].mean(), reference[LEAF].mean())
+    with (root / "display.csv").open("w") as f:
+        table = csv.writer(f, lineterminator="\n")
+        table.writerow(["mode", "all", "glint", "leaf", "hot"])
+        table.writerows(graded)
 
 
 def sequence(root, spp):

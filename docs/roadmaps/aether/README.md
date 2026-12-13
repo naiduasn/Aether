@@ -4,7 +4,7 @@
 
 **Preview — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
 
-**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. Choose final sampling settings in 0.3.
+**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. The 0.3 example uses raw 1,024 spp for the focus pull. Final film sampling remains open.
 
 ## Technology choices
 
@@ -69,7 +69,7 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 Use the resumable Core path for thin-lens shots with per-segment water limits, a sampled sky and solar disk, rough leaf and dielectric transport. Export signed first-hit normals and albedo alongside linear RGB. The example uses a static transmitted-light map. Revisit the solve before moving the contact line.
 
-**Proof** — At 1920 × 804, 48 raw 1,024-spp frames took 230.73 s through verified EXR output on a shared M2. Glint RMSE against three independent seeds fell from .2063 at 64 spp with RGB filtering to .0710 raw at 1,024. Explicit disk sampling reduced rare bright paths on the leaf. Guides helped the leaf but increased whole-frame error. The diffuse furnace returned unit radiance within 1%. Keep the 0.15 baseline reproducible and compare costs again when the scene changes.
+**Proof** — At 1920 × 804, 48 raw 1,024-spp frames took 230.73 s through verified EXR output on a shared M2. Glint RMSE against three independent seeds fell from .2063 at 64 spp with RGB filtering to .0710 raw at 1,024. Explicit disk sampling reduced rare bright paths on the leaf. Guides helped the leaf but increased whole-frame linear error. After grading, filtering at 1,024 spp reduced both glint and whole-frame error in the test still. The diffuse furnace returned unit radiance within 1%. The new shot fits the 20 s/frame budget. It costs more and has higher absolute linear error than 0.15 under different lighting. Keep that baseline reproducible, test filtered 1,024 in motion and repeat sustained timing before budgeting an overnight render.
 
 ### 0.4 · Cinema
 
