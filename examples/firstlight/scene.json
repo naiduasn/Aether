@@ -1,0 +1,7 @@
+{
+  "shader": "lake.metal",
+  "texture": "ridgeline.txt",
+  "texture_size": [32, 1],
+  "buffer": "pines.txt",
+  "ramp": "light.daylight"
+}
