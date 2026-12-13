@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — R0.1 package.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export, and still reproduces the original PCM. The standalone [Lantern](../../../examples/lantern) cue reuses it. Arrangement and cue times still live in each example. Milestones after R0.1 are planned.
+**Current baseline — R0.1 package, R0.1a in review.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event now has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement and cue times still live in each example. Milestones after R0.1a are planned.
 
-**First priority — R0.1 Foundation.** Lock the environment and reproduce the original mix before extracting the engine. Introduce independent random streams in a separate, reviewed change before retiming cues. Keep audio rendering independent of Metal.
+**Current priority — R0.1a review.** R0.1 is complete. Listen to the v1 mix against the original and accept or adjust the [intentional differences](#r01a--independent-random-streams) before R0.2 retimes cues from Director. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -41,11 +41,24 @@ Record the original PCM checksum, then lock the environment and hash the instrum
 
 **Proof** — Rebuild the [original score](../../../examples/windward/music/README.md) before and after extraction in the same environment. Require the same [decoded PCM checksum](#windward-audio-reference) and 1,728,000 stereo sample frames. Resolve differences before changing randomness.
 
+**Known limits carried forward.** The master normalizes against the RMS of the complete file after a 0.32 s compression window, so any local edit changes the master gain of every frame, by up to 5,900 24-bit steps in the first second of *Windward* for the R0.1a edits. Compare edits before mastering, as R0.1a does. A per-sample gain or pan passed to `Mixer.add` must match the clip length exactly. `Mixer.play` computes the note length internally, as the shorter of the requested duration and the remaining sample, so a per-sample gain curve must already be cut to that length. Neither limit is changed here.
+
 ### R0.1a · Independent random streams
 
-The [current generator](../../../examples/windward/music/score.py#L11) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
+The original score shared one generator across notes, effects and the hall response, so skipping a note altered unrelated noise. [`stream(seed, event, purpose)`](../../../resonance/src/resonance/streams.py) now derives each generator from a versioned, length-prefixed SHA-256 digest of project seed, stable event ID and purpose. The room draws from `room.hall`/`impulse`. Event time, list position, timeline revision, Python `hash()`, paths and shared draw counts are excluded. IDs and orchestration stay in the [score](../../../examples/windward/music/score.py).
 
-**Proof** — Insert, reorder and retime a cue. Compare unaffected dry events and the room impulse response byte for byte. Audition the new mix against the original, document intentional differences and preserve both reference hashes. Use the reviewed new mix for R0.2.
+**Proof** — [edits.py](../../../examples/windward/music/edits.py) inserts, removes, reorders and retimes one real Windward cue and hashes each event's isolated pre-master contribution and the room impulse response.
+
+| Edit | Legacy: unrelated events changed | Legacy room | v1: unrelated events changed | v1 room |
+| --- | --- | --- | --- | --- |
+| Insert a light hit at 12.75 s | 79 of 541 | changed | 0 of 541 | identical |
+| Remove the light hit at 13.5 s | 77 of 540 | changed | 0 of 540 | identical |
+| Move the first drum row to the end | 12 of 541 | identical | 0 of 541, whole PCM identical | identical |
+| Start bar E 0.3 s later | 329 of 516 | changed | 0 of 516 | identical |
+
+With v1, the summed pre-master mix differs by less than one 24-bit step before each edit begins; the residue is FFT convolution roundoff. After the edit, reverb tails and the whole-file master gain spread differences as expected. *Status: objective proof complete, listening review outstanding.*
+
+**Intentional differences.** Every random draw now comes from a different generator, so each performance is a new realization of the same notes. Timing jitter, pad phases, ostinato velocity, drum tuning and noise textures change within their original ranges. The room is a new noise realization with the same bands, decay and reflection levels, but different reflection jitter and signs. The wet bus is 1.7 dB louder in RMS while dry music and effects change by 0.02 dB. After mastering, both versions measure −13.8 LUFS with a −1.3 dB true peak. Loudness range rises from 6.6 to 7.4 LU. Use the reviewed new mix for R0.2.
 
 ### R0.2 · Cue playback
 
@@ -95,7 +108,14 @@ Keep surround output, learned composition models and a real-time backend outside
 
 ## Windward audio reference
 
-At `1c6114c`, the 36-second stereo master at 48 kHz has SHA-256 `fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77` over interleaved signed 24-bit little-endian PCM. The WAV header is excluded. Run from the repository root after building the score.
+Hashes are SHA-256 over interleaved signed 24-bit little-endian PCM of the 36-second 48 kHz stereo master, 1,728,000 frames. The WAV header is excluded.
+
+| Version | Command, from `examples/windward/music` | SHA-256 |
+| --- | --- | --- |
+| Original, since `1c6114c` | `score.py --streams legacy` | `fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77` |
+| Stream contract v1, R0.1a | `score.py` | `a5721820637a67771afec15a8fc3375919f1af7a4b7394e7b68de528c83b5b42` |
+
+Run from the repository root after building the score.
 
 ```sh
 ffmpeg -v error -i examples/windward/music/score.wav -f s24le - | shasum -a 256

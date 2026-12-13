@@ -1,11 +1,13 @@
 """Run from the repository root: uv run --frozen --project resonance python -m unittest discover resonance/tests
-The Windward and Lantern checks need the instruments from `make score` and are skipped without them."""
+The Windward and Lantern checks need the instruments from `make score` and are skipped without them.
+Set RESONANCE_REQUIRE_INSTRUMENTS=1 to fail instead of skipping."""
 
 import ast
 import hashlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -16,13 +18,17 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
-from resonance import Bank, Mixer, drift, env, filt, hall, master, pcm_sha256, pitch_of, time, write
+from resonance import (Bank, Mixer, drift, env, filt, hall, hall_ir, master, pcm_sha256, pitch_of, reverberate,
+                       stream, stream_digest, time, write)
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
-WINDWARD = "fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77"
+WINDWARD = "fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77"  # legacy shared generator
+WINDWARD_V1 = "a5721820637a67771afec15a8fc3375919f1af7a4b7394e7b68de528c83b5b42"  # stream contract v1
 LANTERN = "9e79cc6bd12bc9b82c47a6ca0ea62cab2964d3e456d2f2c8c45079ce27c1b07f"
 have_instruments = (MUSIC / "instruments").is_dir()
+if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
+    raise RuntimeError("RESONANCE_REQUIRE_INSTRUMENTS is set but the instruments are missing: run `make score`")
 
 
 class Package(unittest.TestCase):
@@ -167,6 +173,72 @@ class Package(unittest.TestCase):
         self.assertEqual(pitch_of("VlnEns_susVib_F#3_v1"), 66)
         self.assertIsNone(pitch_of("gong_hit_f"))
 
+    def test_hall_is_reverberate_over_hall_ir(self):
+        send = np.zeros((4800, 2))
+        send[10] = [1, -0.5]
+        a, b = np.random.default_rng(9), np.random.default_rng(9)
+        self.assertEqual(hall(send, a, length=0.05).tobytes(), reverberate(send, hall_ir(b, length=0.05)).tobytes())
+        self.assertEqual(a.random(), b.random())
+
+    def test_negative_reflection_indices_are_dropped_not_wrapped_to_the_tail(self):
+        # delays well below zero give negative indices, which Python would otherwise add at ir[k] from the end
+        def ir(reflections):
+            return hall_ir(np.random.default_rng(11), length=0.1, reflections=reflections)
+
+        silent = ir(((-0.03, 0.0), (-0.0201, 0.0), (0.01, 0.0)))
+        for level in (0.5, -0.5):
+            loud = ir(((-0.03, level), (-0.0201, level), (0.01, 0.0)))
+            self.assertEqual(loud.tobytes(), silent.tobytes())
+        # a tap is placed at int(delay * rate) after a jitter within +/-4 ms, so a 10 ms reflection always lands
+        placed = ir(((-0.03, 0.0), (-0.0201, 0.0), (0.01, 0.5)))
+        moved = np.flatnonzero(np.any(placed != silent, axis=1))
+        self.assertEqual(len(moved), 2)  # one sample per channel
+        self.assertTrue(all(0.006 * 48000 <= k <= 0.014 * 48000 for k in moved))
+        self.assertTrue(np.allclose(np.abs((placed - silent)[moved].sum(axis=1)), 0.5))
+
+
+class Streams(unittest.TestCase):
+    def test_v1_digest_and_first_draw_are_pinned(self):
+        # SHA-256(b"resonance.stream" || u64be 1 || u64be len || field for "1961", "room.hall", "impulse")
+        enc = b"resonance.stream" + (1).to_bytes(8, "big")
+        for field in (b"1961", b"room.hall", b"impulse"):
+            enc += len(field).to_bytes(8, "big") + field
+        self.assertEqual(stream_digest(1961, "room.hall", "impulse"), hashlib.sha256(enc).digest())
+        self.assertEqual(stream_digest(1961, "room.hall", "impulse").hex(),
+                         "686980261ee84d83d38591a898e704687621824226aecbb73c22eb25841b9f03")
+        self.assertEqual(stream(1961, "room.hall", "impulse").random(), 0.6326763215782332)
+
+    def test_encoding_is_unambiguous(self):
+        keys = [(1, "ab", "c"), (1, "a", "bc"), (11, "a", "c"), (1, "1a", "c"), (1, "a\x00", "c"), (1, "a", "\x00c")]
+        self.assertEqual(len({stream_digest(*k) for k in keys}), len(keys))
+
+    def test_streams_do_not_share_draws(self):
+        a = stream(7, "tap.1", "tuning")
+        a.random(1000)
+        self.assertEqual(stream(7, "tap.2", "tuning").random(), stream(7, "tap.2", "tuning").random())
+        self.assertNotEqual(stream(7, "tap.1", "tuning").random(), stream(7, "tap.1", "timing").random())
+
+    def test_inputs_are_validated(self):
+        for seed in (-1, True, 1.0, "1", None):
+            with self.assertRaisesRegex(ValueError, "seed"):
+                stream_digest(seed, "a", "b")
+        for name in ("", 3, None, b"a", "e\u0301", "\ud800"):
+            with self.assertRaises(ValueError):
+                stream_digest(1, name, "b")
+            with self.assertRaises(ValueError):
+                stream_digest(1, "a", name)
+        stream_digest(1, "\u00e9", "b")  # NFC is accepted
+
+    def test_digest_ignores_python_hash_seed_and_working_directory(self):
+        code = "from resonance import stream_digest; print(stream_digest(1961, 'pass.gate.2', 'noise').hex())"
+        outs = set()
+        with tempfile.TemporaryDirectory() as d:
+            for seed, cwd in (("0", ROOT), ("12345", d)):
+                env = dict(os.environ, PYTHONHASHSEED=seed)
+                outs.add(subprocess.run([sys.executable, "-c", code], cwd=cwd, env=env, capture_output=True,
+                                        text=True, check=True).stdout)
+        self.assertEqual(outs, {stream_digest(1961, "pass.gate.2", "noise").hex() + "\n"})
+
 
 class Fetch(unittest.TestCase):
     """fetch.py checks size and SHA-256 unconditionally. Offline: downloads are faked."""
@@ -230,12 +302,37 @@ class Examples(unittest.TestCase):
         self.assertEqual(keys, recorded)
         self.assertEqual(sorted(p.name for p in bank.folder.glob("*.wav")), sorted(Path(e["path"]).name for e in files))
 
-    def test_windward_reproduces_the_reference_pcm(self):
+    def test_windward_reproduces_both_reference_pcms(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "instruments").symlink_to(MUSIC / "instruments")
             shutil.copy(MUSIC / "score.py", d)
+            render(["score.py", "--streams", "legacy", "--out", "legacy.wav"], d)
             render(["score.py"], d)
-            self.assertEqual(pcm_sha256(Path(d) / "score.wav"), (WINDWARD, 1728000))
+            self.assertEqual(pcm_sha256(Path(d) / "legacy.wav"), (WINDWARD, 1728000))
+            self.assertEqual(pcm_sha256(Path(d) / "score.wav"), (WINDWARD_V1, 1728000))
+
+    def test_one_cue_edits_leave_unrelated_windward_events_and_the_room_unchanged(self):
+        spec = importlib.util.spec_from_file_location("windward_edits", MUSIC / "edits.py")
+        edits = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(edits)
+        lsb = 2.0**-23
+        bases = {m: edits.run(m, instruments=MUSIC / "instruments") for m in ("legacy", "v1")}
+        for name, (_, ids) in edits.EDITS.items():
+            for mode, base in bases.items():
+                with self.subTest(edit=name, streams=mode):
+                    r = edits.compare(base, edits.run(mode, name, MUSIC / "instruments"), ids)
+                    self.assertGreater(r["unaffected_events"], 500 if name != "retime" else 450)
+                    if mode == "v1":
+                        self.assertEqual(r["unaffected_changed"], 0)
+                        self.assertTrue(r["room_ir_identical"])
+                        if r["edit_onset_seconds"] is None:
+                            self.assertEqual(r["premaster_max_abs_difference"], 0)
+                        else:  # only FFT roundoff precedes the edit
+                            self.assertLess(r["premaster_max_abs_difference_before_onset"], lsb)
+                            self.assertGreaterEqual(r["premaster_first_difference_above_1_lsb_seconds"], r["edit_onset_seconds"])
+                    else:  # the shared generator changes unrelated sound
+                        self.assertGreater(r["unaffected_changed"], 10)
+                        self.assertEqual(r["room_ir_identical"], name == "reorder")
 
     def test_lantern_is_reproducible(self):
         with tempfile.TemporaryDirectory() as d:

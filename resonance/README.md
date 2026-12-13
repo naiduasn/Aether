@@ -1,18 +1,33 @@
 # Resonance
 
-Offline audio for Aether films. A score is a Python program that imports this package. The package supplies sample loading and pitch mapping, interpolated playback, additive and noise synthesis, stereo buses with a reverb send, a synthetic hall, mastering and 24-bit WAV export. Creative settings stay with each example.
+Offline audio for Aether films. A score is a Python program that imports this package. The package supplies sample loading and pitch mapping, interpolated playback, additive and noise synthesis, stereo buses with a reverb send, a synthetic hall, independent random streams, mastering and 24-bit WAV export. Creative settings, event IDs and orchestration stay with each example.
 
 | Module | Provides |
 | --- | --- |
 | [dsp.py](src/resonance/dsp.py) | Time axes, envelopes, Butterworth filters, band noise, fixed-phase partials and drifting additive tones |
 | [sampler.py](src/resonance/sampler.py) | `Bank`: cached, normalized WAV samples and the nearest sample for a pitch |
-| [mixer.py](src/resonance/mixer.py) | `Mixer`: stereo buses, constant-power panning, a reverb send, sample playback and gain curves |
-| [reverb.py](src/resonance/reverb.py) | `hall`: separate stereo noise impulse responses with band-dependent decay and early reflections |
+| [mixer.py](src/resonance/mixer.py) | `Mixer`: stereo buses, constant-power panning, a reverb send, sample playback, gain curves and an optional tap that sees each contribution as summed |
+| [reverb.py](src/resonance/reverb.py) | `hall_ir`: separate stereo noise impulse responses with band-dependent decay and early reflections. `reverberate` applies them, and `hall` does both |
+| [streams.py](src/resonance/streams.py) | `stream`, `stream_digest`: stream contract v1 |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
 
 The master applies linked compression above an absolute input RMS of 0.58 before normalizing the mix. A quieter cue like *Lantern* stays below this threshold, so its slow gain is constant. The final soft clipper and sample-peak limiter still run. Check encoded true peaks separately with FFmpeg.
 
-Randomness comes only from the NumPy generator a score passes in. Each function documents the draws it makes. *Windward* still shares one generator across notes, effects and the hall. Independent streams are planned for R0.1a.
+Randomness comes only from the NumPy generator a score passes in. Each function documents the draws it makes.
+
+## Random streams
+
+`stream(seed, event, purpose)` returns a NumPy generator seeded from SHA-256 over `b"resonance.stream"`, the contract version as a 64-bit big-endian integer, then each field preceded by its 64-bit big-endian byte length: the seed as ASCII decimal, then event and purpose as UTF-8. The seed must be a non-negative `int`. Event and purpose must be non-empty, NFC-normalized strings. Length prefixes keep `("ab", "c")` and `("a", "bc")` distinct. The digest seeds `SeedSequence` and `PCG64`, which the numpy pin fixes. A test pins one digest and its first draw.
+
+Nothing else enters a stream: no clock, event time, list position, timeline revision, Python `hash()`, path or shared draw count. A score gives each event a stable ID and each kind of draw a purpose, and gives the room its own stream. A new version of this encoding or of the generator needs a new contract version and new reference hashes.
+
+*Windward* uses one stream per event and purpose and keeps its original shared generator behind `--streams legacy`. *Lantern* keeps one generator.
+
+## Limits
+
+- The master normalizes to the RMS of the complete file, so a local edit changes the gain of every master frame. Compare edits before mastering.
+- A per-sample gain or pan must have exactly the clip's length. `Mixer.play` shortens a note to the remaining sample, so its gain curve must already be cut to that length.
+- Reordering events that overlap in time can change the floating-point summation order of a bus by roundoff.
 
 ## Environment
 
@@ -23,6 +38,6 @@ uv run --frozen --project resonance python -m unittest discover resonance/tests
 uv run --frozen --project resonance resonance hash examples/windward/music/score.wav
 ```
 
-The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments.
+The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about 70 seconds on Apple silicon.
 
 Examples: [Windward](../examples/windward/music) and [Lantern](../examples/lantern).
