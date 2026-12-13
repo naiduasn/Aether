@@ -117,6 +117,37 @@ core.main()
             (row,) = self.render(*opts, "--batch", batch, start=521, end=522, cache=batch)
             self.assertEqual(self.frame(row, batch).read_bytes(), original)
 
+    def test_viewer_rejects_incomplete_or_inconsistent_render(self):
+        rows = self.render(start=514, end=517)
+        log = self.root / "frames.jsonl"
+        output = self.root / "preview.mp4"
+        cmd = [sys.executable, "-S", "examples/firstlight/view.py", self.root / "cache", log, output]
+
+        def refuse(items, reason):
+            log.write_text("".join(json.dumps(row) + "\n" for row in items))
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(reason, result.stderr)
+            self.assertFalse(output.exists())
+
+        refuse([], "empty frame log")
+        refuse(rows[:-1], "expected 3 frames")
+        refuse(rows + rows, "expected 3 frames")
+        refuse([rows[0], rows[0], rows[2]], "expected frame 515")
+        other = self.render("--mix", ".2", start=514, end=517)
+        refuse([rows[0], other[1], rows[2]], "same render")
+        other = self.render("--seed", "16", start=514, end=517)
+        refuse([rows[0], other[1], rows[2]], "inconsistent render settings")
+        record = self.frame(rows[1]).with_name("frame.json")
+        original = record.read_bytes()
+        data = json.loads(original)
+        data["key"]["fps"] = [25, 1]
+        record.write_text(json.dumps(data))
+        refuse(rows, "frame 515 input key mismatch")
+        record.write_bytes(original)
+        self.frame(rows[1]).write_bytes(b"broken")
+        refuse(rows, "frame 515 checksum mismatch")
+
     def test_retime(self):
         early = self.export("early", "--set", "sunrise", "21.10")
         settings = {"start": 468, "end": 480}

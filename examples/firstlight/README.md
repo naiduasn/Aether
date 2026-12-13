@@ -35,7 +35,7 @@ py -m tests.core -v
 make test
 ```
 
-Interrupt the picture command and repeat it with the same cache and a fresh log. Each complete invocation prints one JSON line per frame including hits. Use a complete log for the viewer. Frame ranges are half-open. Defaults are 640 × 288, 64 spp, batch 8, seed 15, camera offset zero, shutter 1/2 centered in the frame. The viewing copy clips highlights and applies a display power of 1/2.2. The EXR stays scene-linear with Rec. 709 primaries and D65 white.
+Interrupt the picture command and repeat it with the same cache and a fresh log. Each complete invocation prints one JSON line per frame including hits. The viewer checks the requested frame count, order, shared settings, provenance and EXR checksums before calling FFmpeg. Overwrite the log with `>` when resuming. Appending with `>>` repeats previously completed frames and fails validation. Frame ranges are half-open. Defaults are 640 × 288, 64 spp, batch 8, seed 15, camera offset zero, shutter 1/2 centered in the frame. The viewing copy clips highlights and applies a display power of 1/2.2. The EXR stays scene-linear with Rec. 709 primaries and D65 white.
 
 ## What gets reused
 
@@ -52,7 +52,9 @@ Apple M2, macOS build 26B131, Apple Clang 21.0.0, safe Metal math. Single wall-c
 | Work | Result |
 | --- | --- |
 | 1920 × 804 frame 521 at 1,024 spp | 128 passes in 1.832 s. Batch 7 took 1.852 s and produced the same 18,537,403 bytes. Verified mix-only hit in 0.169 s. |
-| Frames 478–549 at defaults | 5.652 s through EXR publication. Mix-only reuse 72/72 in 0.781 s. Viewing encode 0.488 s. FFprobe reported 72 frames at 24 fps in 3 s. |
+| Frames 478–549 at defaults | 5.652 s through EXR publication. Mix-only reuse 72/72 in 0.781 s. Verified viewing encode 0.630 s, byte-identical to the committed clip. FFprobe reported 72 frames at 24 fps in 3 s. |
+| Viewer recovery check | A 33-row interrupted log and a 144-row appended log previously encoded as 1.375 s and 6 s. Both now fail before encoding. A complete 72-row log produces the 3 s clip. |
+| Forced stop during frame 521, 1920 × 804, 1,024 spp | Restart at batch 7 reused 520 and completed 521–522 in 3.564 s. All three decoded frames and EXR checksums matched a separate uninterrupted batch 8 run (5.156 s). Replacing one finite component rebuilt only 521. |
 | Forced SIGKILL just before second EXR rename, 128 × 56, 1,024 spp | Frames 520–522 took 0.329 s uninterrupted. Resume reused 520 and regenerated 521–522. All decoded bytes matched. Batch 1, 7 and 8 matched on 521. Changing one finite float rebuilt only 521. |
 | Sunrise 21.40 → 21.10, frames 468–479 plus 560 | 468, 469 and 560 reused. Exactly 470–479 changed decoded pixels. Mix, grade and an actual sound.gong source offset edit each reused all 12 tested frames. |
 | Absolute shutter, frame 514 alone and in range | 24, 24000/1001 and 30000/1001 matched solo bytes and stayed within 2 µs of the sampled time. FFprobe confirmed 3 frames at 24000/1001 in 0.125125 s. |
