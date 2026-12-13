@@ -67,30 +67,41 @@ def affected(eid, ids):
     return any(eid == i or eid.startswith(i + ".") for i in ids)
 
 
-def run(streams, edit=None, instruments="instruments"):
+def run(streams, edit=None, instruments="instruments", timeline=None):
     """Render once. Returns the result of score.render plus a SHA-256 per event over its isolated
-    pre-master contributions: bus, first sample, the exact stereo pair summed and its send level."""
+    pre-master contributions: bus, first sample, the exact stereo pair summed and its send level.
+    parts lists each event's contributions as (first sample, bus, send, SHA-256 of the pair)."""
     cues = copy.deepcopy(score.CUES)
     if edit:
         EDITS[edit][0](cues)
-    events, starts, bar_e = {}, {}, {}
+    events, starts, parts = {}, {}, {}
     watched = {e: np.zeros((round(36 * R), 2)) for e in WATCH}
 
     def tap(eid, bus, a, pair, send):
         h = events.setdefault(eid, hashlib.sha256())
         h.update(f"{bus}:{a}:{len(pair)}:{send!r}:".encode() + pair.tobytes())
         starts[eid] = min(a, starts.get(eid, a))
-        if eid.startswith("bar.E."):
-            # Keep offsets separate from content to check the performance after a retime.
-            bar_e.setdefault(eid, []).append((a, bus, send, hashlib.sha256(pair.tobytes()).digest()))
+        # Keep offsets separate from content to check the performance after a retime.
+        parts.setdefault(eid, []).append((a, bus, send, hashlib.sha256(pair.tobytes()).digest()))
         if eid in watched:
             watched[eid][a : a + len(pair)] += pair
 
-    out = score.render(cues, streams, tap, instruments)
-    out["bar_e"] = bar_e
+    out = score.render(cues, streams, tap, instruments, timeline)
+    out["parts"] = parts
+    out["bar_e"] = {k: v for k, v in parts.items() if k.startswith("bar.E.")}
     out["events"] = {k: v.hexdigest() for k, v in events.items()}
     out["starts"], out["watched"] = starts, watched
     return out
+
+
+def signal_change(x, y):
+    """How an isolated signal changed, without dividing by a silent or missing reference."""
+    if np.array_equal(x, y):
+        return "identical" if x.any() else "silent in both"
+    if not x.any() or not y.any():
+        return "only in the edit" if y.any() else "missing from the edit"
+    d = np.sqrt(np.mean((x - y) ** 2) / np.mean(x**2))
+    return f"changed, difference {20 * np.log10(d):+.1f} dB re its own level"
 
 
 def compare(base, edited, ids):
@@ -105,9 +116,7 @@ def compare(base, edited, ids):
     master_diff = np.abs(base["master"] - edited["master"])
     watched = {}
     for e in WATCH:
-        x, y = base["watched"][e], edited["watched"][e]
-        d = np.sqrt(np.mean((x - y) ** 2) / np.mean(x**2))
-        watched[e] = "identical" if not d else f"changed, difference {20 * np.log10(d):+.1f} dB re its own level"
+        watched[e] = signal_change(base["watched"][e], edited["watched"][e])
     return {
         "unaffected_events": len(unaffected),
         "unaffected_identical": len(unaffected) - len(changed),
@@ -134,16 +143,18 @@ def lufs(path):
     return value("I:"), value("Peak:")
 
 
-def excerpts(original, new, folder, target=-18.0):
+CUTS = {"opening": (0, 6), "pass": (6.5, 12.5), "reveal": (19, 25), "ending": (30, 36)}
+
+
+def excerpts(original, new, folder, target=-18.0, cuts=CUTS, labels=("original", "new")):
     """Loudness-matched 24-bit WAV and AAC excerpts of the original and new masters."""
     from resonance import write
 
     folder.mkdir(parents=True, exist_ok=True)
     rows = []
-    cuts = {"opening": (0, 6), "pass": (6.5, 12.5), "reveal": (19, 25), "ending": (30, 36)}
     for name, (a, b) in cuts.items():
         fade = np.minimum(1, np.minimum(np.arange(round((b - a) * R)), np.arange(round((b - a) * R))[::-1]) / (0.02 * R))
-        for label, master in (("original", original), ("new", new)):
+        for label, master in zip(labels, (original, new)):
             x = master[round(a * R) : round(b * R)] * fade[:, None]
             raw = folder / f"{name}-{label}-raw.wav"
             write(raw, x, R)

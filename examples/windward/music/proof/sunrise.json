@@ -1,0 +1,141 @@
+{
+ "revisions": {
+  "before": "16aa4788036180ca4540b51cef99c2932a7696ad1f9232fefc1cdd0910a9a579",
+  "after": "bbfc9861dc4fd5035f069e6181e6aa76720d333928bddf401bd88ed7857e4f3d"
+ },
+ "warnings": [
+  "orchestra.bar.end 24.5 s vs orchestra.next.start 24 s, overlap 0.5 s",
+  "sound.melody.end 22.94 s vs melody.next.start 22.5 s, overlap 0.44 s",
+  "sound.grid.ticks[12] at 24.125 s at or beyond orchestra.next 24 s",
+  "sound.grid.ticks[13] at 24.3125 s at or beyond orchestra.next 24 s"
+ ],
+ "unreviewed_export_refused": "inspect warnings and pass --review to consume this export",
+ "master_pcm_sha256": {
+  "default": "489170b9d2a7691fb51f599f8a9b44490d5c452bec2be00740fd9b2c3f76e7e8",
+  "before": "41039cf37384d0dbffe938557000b56cec68132f42988dbeeb9f233bf62918fc",
+  "after": "84794878e651d6c2d9cfe5b65d78df60a8a95f0f57894362d45bbb73d3276aa4"
+ },
+ "director": {
+  "before": {
+   "sunrise_sample": 1027200,
+   "grid_tick0_lead": -1200,
+   "crash_lead": -480,
+   "gong_lead": -480,
+   "reveal_ticks_sounding": [
+    0,
+    3,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  },
+  "after": {
+   "sunrise_sample": 1051200,
+   "grid_tick0_lead": -1200,
+   "crash_lead": -480,
+   "gong_lead": -480,
+   "reveal_ticks_sounding": [
+    0,
+    3,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+   ]
+  }
+ },
+ "linked": {
+  "performances": [
+   "orchestra.bar",
+   "sound.air_high",
+   "sound.air_low",
+   "sound.air_swell",
+   "sound.bass_release",
+   "sound.crash",
+   "sound.cymbal",
+   "sound.drum",
+   "sound.gong",
+   "sound.melody",
+   "sound.noise_swell"
+  ],
+  "events": 40,
+  "moved_exactly_24000_samples": 40,
+  "contributions": 48,
+  "not_moved": []
+ },
+ "fixed": {
+  "events": 501,
+  "identical": 501,
+  "changed": [],
+  "identical_of_group": {
+   "tower passes": [
+    6,
+    6
+   ],
+   "gate": [
+    9,
+    9
+   ],
+   "fleet": [
+    10,
+    10
+   ],
+   "paper": [
+    1,
+    1
+   ],
+   "next bar and note": [
+    35,
+    35
+   ]
+  },
+  "room_ir_identical": true
+ },
+ "knots": {
+  "music": {
+   "moved_24000": 2,
+   "fixed": 7,
+   "other": 0
+  },
+  "wet": {
+   "moved_24000": 2,
+   "fixed": 4,
+   "other": 0
+  },
+  "mix": {
+   "moved_24000": 3,
+   "fixed": 10,
+   "other": 0
+  }
+ },
+ "premaster": {
+  "onset_sample": 986400,
+  "mix_max_abs_difference_before_onset": 2.2939428134804984e-12,
+  "wet_max_abs_difference_before_onset": 2.0074220064003612e-13,
+  "first_mix_difference_above_1_lsb_sample": 986401,
+  "master_max_abs_difference_lsb": 9707086.8,
+  "master_first_second_max_abs_difference_lsb": 18184.2
+ },
+ "timeline_baseline_vs_default": {
+  "events_identical": 541,
+  "events": 541,
+  "differ": [],
+  "watched": {
+   "pass.tower.3": "identical",
+   "pass.gate.2": "identical",
+   "sound.drum": "identical",
+   "orchestra.bar.strings.62": "identical",
+   "paper.flutter": "identical"
+  },
+  "mix_max_abs_difference": 3.884004229348648e-12
+ }
+}

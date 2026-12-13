@@ -19,6 +19,33 @@ def _per_sample(v, n, name):
     return v
 
 
+class At:
+    """An exact integer sample from a timeline, such as a Director cue, plus a signed musical offset in seconds.
+    Offsets accumulate exactly as given (use Fraction for exact decimals) and are rounded once, ties to even,
+    when the event is mixed: sample + round(offset * rate)."""
+
+    __slots__ = ("sample", "offset")
+
+    def __init__(self, sample, offset=0):
+        if type(sample) is not int:
+            raise TypeError(f"sample must be an int, not {sample!r}")
+        self.sample, self.offset = sample, offset
+
+    def __add__(self, seconds):
+        return NotImplemented if isinstance(seconds, At) else At(self.sample, self.offset + seconds)
+
+    __radd__ = __add__
+
+    def __sub__(self, seconds):
+        return NotImplemented if isinstance(seconds, At) else At(self.sample, self.offset - seconds)
+
+    def index(self, rate):
+        return self.sample + int(round(self.offset * rate))
+
+    def __repr__(self):
+        return f"At({self.sample}, {self.offset!r})"
+
+
 class Mixer:
     def __init__(self, seconds, rate=RATE):
         self.rate = rate
@@ -31,7 +58,7 @@ class Mixer:
         return np.zeros((self.n, 2))
 
     def add(self, start, x, g, pan=0, send=0.3, bus=None):
-        """Mix x at start seconds into bus (default dry) and send * signal into the reverb send.
+        """Mix x at start (seconds, or an At) into bus (default dry) and send * signal into the reverb send.
         g and pan may be scalars or per-sample arrays of shape (len(x),) or (len(x), 1), such as curve()
         sliced to the clip. Audio outside the buses is dropped."""
         bus = self.dry if bus is None else bus
@@ -41,7 +68,7 @@ class Mixer:
         pan = _per_sample(pan, len(x), "pan")
         if not np.all(np.abs(pan) <= 1):
             raise ValueError("pan must lie in [-1, 1]")
-        a = round(start * self.rate)
+        a = start.index(self.rate) if isinstance(start, At) else round(start * self.rate)
         i = max(0, -a)
         j = min(self.n - a, len(x))
         a = max(a, 0)
