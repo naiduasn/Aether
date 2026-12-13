@@ -2,9 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — timing lives in each example.** *Windward* specifies timing in its [camera shader](../../../examples/windward/flight.metal), [score](../../../examples/windward/music/score.py) and [export script](../../../examples/windward/render.zsh). Director is a proposed lightweight way to share those decisions. All milestones below are planned.
-
-**First priority — D0.1 Clock and cues.** Inventory *Windward's* timing before moving any events. A filmmaker should be able to review a timing change and export it without a GPU, sample library or render.
+**D0.1 is standalone.** [Resolve the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. The original picture, score and export scripts still use their own timing. Later milestones are planned.
 
 ## Technology choices
 
@@ -27,7 +25,7 @@ Director owns duration, frame rate, audio sample rate, named events and revision
 - [Aether](../aether/README.md) owns lighting, camera and object paths, coordinate transforms and frame recovery. It exports motion without initializing Metal starting in 0.4.
 - [Resonance](../resonance/README.md) owns musical offsets, acoustic delays and mastering. Director validates the reported positions and preserves the original event time.
 
-### Proposed D0.1 fixture
+### Minimal D0.1 fixture
 
 ```json
 {
@@ -42,7 +40,7 @@ Director owns duration, frame rate, audio sample rate, named events and revision
 }
 ```
 
-Use zero-based positions and half-open ranges. Export exact time as a reduced integer pair alongside `frame = floor(t × fps)` and `cue_sample = round_even(t × sample_rate_hz)`. Reject cues at the exclusive end or with rounded positions outside the project. Resonance adds separately rounded signed offsets to that integer. Aether uses the exact time for shutter samples. Until Aether supports rational fps, reject fractional render requests explicitly.
+Use zero-based positions and half-open ranges. Export exact time as a reduced integer pair alongside `frame = floor(t × fps)` and `cue_sample = round_even(t × sample_rate_hz)`. Reject events, starts and point cues at the exclusive end and reject out-of-range playable positions. A second ramp or interval endpoint exactly at duration uses exclusive frame and sample counts. Explicit open intervals such as the grid mute exclude both endpoints. Resonance adds separately rounded signed offsets to that integer. Aether uses the exact time for shutter samples. Until Aether supports rational fps, reject fractional render requests explicitly.
 
 | Sunrise cue | Exact seconds | Containing frame | Audio sample |
 | --- | --- | ---: | ---: |
@@ -53,7 +51,7 @@ The cue moves by 12 frames and 24,000 samples. Starting the sound at frame 513 w
 
 ### Windward cue map
 
-These are proposed bindings for the first retiming test. The current shaders and score still contain literal times. Retain each ramp's shape and duration. Shift only the entries marked **Linked**. All offsets are in seconds relative to `sunrise`.
+The [standalone fixture](../../../director/windward.json) implements these bindings for the first retiming test. The current shaders and score still contain literal times. Retain each ramp's shape and duration. Shift only the entries marked **Linked**. All offsets are in seconds relative to `sunrise`.
 
 | Source | Original timing | Binding |
 | --- | --- | --- |
@@ -72,13 +70,13 @@ Keep unlisted events fixed for this test. Check the transition into the next phr
 
 ### D0.1 · Clock and cues
 
-Implement the fixture and cue map. Inventory each timestamp in the example and classify it as linked, independent or a project setting. Preserve offsets with the binding. Remove competing duration and rate defaults from the timeline-driven workflow.
+Implement the fixture and cue map. Inventory each timestamp in the example and classify it as linked, independent or a project setting. Preserve offsets with the binding. D0.1 owns the standalone clock only. Each first consumer integration (rendering, scoring, encoding and verification) must remove competing duration and rate defaults from its timeline-driven workflow and use the exported project settings.
 
 **Proof** — Resolve 36 seconds into 864 frames and 1,728,000 sample positions per channel. Export both sunrise variants above. Verify the main daylight ramp moves to 20.40–23.35 seconds and the glider climb stays at 21 seconds.
 
 ### D0.2 · Validation and exports
 
-Reject invalid input with the cue ID and field. Export frame ranges and sample positions with the project's exact rate and duration. Never silently coerce a rate to an integer.
+Reject invalid input with the cue ID and field. Validate ordering across neighboring fixed and linked knots and report overlaps automatically, including phrase boundaries and grid mutes. Version the export format and record edit provenance (source timeline, event ID, original and replacement times). Export frame ranges and sample positions with the project's exact rate and duration. Never silently coerce a rate to an integer.
 
 **Proof** — Reject duplicate IDs and out-of-range events. Test zero, a frame boundary, the last sample, the exclusive end and both even and odd half-sample ties. At 24,000/1,001 fps, 1,440 frames span 60.06 seconds and 2,882,880 samples at 48 kHz.
 
