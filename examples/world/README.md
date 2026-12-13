@@ -2,7 +2,7 @@
 
 [Watch the river climb](proof/flight.mp4) · [Watch clay and World together](proof/compare.mp4) · [Compare water controls](proof/water.jpg)
 
-The first frame is 18 s into Cinema. Look through the shallows at the gravel below the nearest boulder. As the lens levels, the same water catches the bright right bank and the shaded left one. The bends become a blue thread below the ridge. The last second belongs to Atmosphere.
+The first frame is 18 s into Cinema. Look through the shallows at the gravel below the nearest boulder. As the lens levels, the same water catches the bright right bank and the shaded left one. The bends become a blue thread below the ridge. The final 16 frames match Atmosphere.
 
 The silent film covers frames 432–1031 at 24 fps, 960 × 402. Each pair below uses the same shutter centre, with Cinema on the left and World on the right. The rows are frames 442, 570, 710, 865, 959 and 999.
 
@@ -10,13 +10,25 @@ The silent film covers frames 432–1031 at 24 fps, 960 × 402. Each pair below 
 
 ## How the stream works
 
-[Height fields](../../engine/heightfield.metal) take a callable elevation in pole-relative metres, a ray interval, a footprint that widens with distance and a step policy. They refine the first sampled crossing seven times. The [river](river.metal) uses that interface for direct and reflected rays. The valley follows Cinema's basic centreline with extra meanders upstream. Crown relief, bank stones, gravel and wave frequencies soften over different footprint ranges. The tapered crowns suggest a canopy. There are no individual trunks or branches.
+[Height fields](../../engine/heightfield.metal) take a callable elevation in pole-relative metres, a ray interval, a footprint that widens with distance and a step policy. They refine the first sampled crossing seven times. The [river](river.metal) uses that interface for direct and reflected rays. The valley follows Cinema's basic centreline with extra meanders upstream. The march slows near raised banks. Stones, gravel and wave frequencies soften over different footprint ranges.
 
-The water plane stays at the pole. Moving slopes advect toward −Z. A Schlick weight combines a reflection of terrain or clear sky with transmission through water at index 1.333. Three depth updates approximate the intersection with a separate gravel bed. RGB transmittance falls exponentially with the underwater path in metres, with artistic extinction coefficients (4.8, 1.65, 1.05) per metre. The lost signal gives way to a blue-green fill. Reflection rays stop at 120 m. Between 16 and 160 mm per pixel the water gradually takes on a cheaper aerial material.
+The water plane stays at the pole. Moving slopes advect toward −Z. A Schlick weight combines a reflection of terrain or clear sky with transmission through water at index 1.333. Three depth updates approximate the intersection with a separate gravel bed. RGB transmittance falls exponentially with the underwater path in metres, with artistic extinction coefficients (4.8, 1.65, 1.05) per metre. The lost signal gives way to a blue-green fill. A facet can send a grazing reflection below the plane. The shader approximates masking by nearby waves with a smooth positive vertical component, ½(y + √(y² + 0.0016)), then normalizes the direction. It starts the reflected ray 3 mm above water and shades at the resulting hit. Reflection rays stop at 120 m. Between 16 and 160 mm per pixel the water gradually takes on a cheaper aerial material.
 
 ![Frame 442 with full optics, straight transmission and zero extinction](proof/water.jpg)
 
-Top to bottom, frame 442 uses full optics, straight transmission with the corresponding path length, then normal refraction with zero extinction. Reflection, ripples, lighting and exposure stay fixed. The last two changed mean absolute RGB by 10.45 and 9.87 levels against the top in raw graded RGBA8, excluding alpha. The straight ray changes both the sample position and the distance travelled. The zero-extinction image isolates the colour loss.
+Top to bottom, frame 442 uses full optics, straight transmission with the corresponding path length, then normal refraction with zero extinction. Reflection, ripples, lighting and exposure stay fixed. The last two changed mean absolute RGB by 10.94 and 10.46 levels against the top in raw graded RGBA8, excluding alpha. The straight ray changes both the sample position and the distance travelled. The zero-extinction image isolates the colour loss.
+
+## Forest pass
+
+The first version folded crowns into the elevation field. Step refinement helped with missing peaks, but even a perfectly sampled field joined each tree to the hillside like a pointed mound. The new pass tests trunks and six overlapping ellipsoids anchored at each root. The two stands have different spacing and orientation. Groups follow a broad noise field with gaps at the channel. The ray walks cells in depth order, so it can see beneath a crown and stop at a nearer rock. Foliage detail uses height and world position. Trunks have their own material. Short sun rays cast shadows on the bank and other trees. The same trees appear in reflections.
+
+The cluster outlines use noise at the ray's closest approach, an approximation that can vary with view. Individual trees fade into a darker ground material over 160–330 m. There are no simulated branches, leaf cards or wind.
+
+![Right bank before and after the forest revision at 600, 660, 696, 744, 774 and 816](proof/forest.jpg)
+
+Left is the first World render at `66179f1`. Right is the revision. These are native-size crops from decoded movies.
+
+[Coverage probes](coverage.metal) sample 24,000 rays at every 24th frame from 432 through 816. A second march takes quarter steps with the same footprint. At frame 744 the old height field differed by over 5% in depth on 1,074 rays. The new terrain differed on two. Both were hidden by trees. The worst revised frame was 576 with 0.63% before trees and 0.38% after. Both passes use the same tree intersections, so this isolates terrain sampling. It cannot detect a tree missed by both. Of 90,571 sampled water rays in reflection range, 4,592 pointed below the plane without masking and zero did with masking.
 
 ## Handoff
 
@@ -34,6 +46,9 @@ py="$PWD/build/env/bin/python"
 uv pip install --python "$py" numpy==2.5.5 pillow==13.0.0
 "$py" -m examples.world.run build/world
 "$py" -m examples.world.check build/world
+# Optional comparison with the first PR head, when present in local history
+git show 66179f1:examples/world/proof/flight.mp4 > build/previous.mp4
+"$py" -m examples.world.forest build/previous.mp4 build/world
 make test
 make build/core
 "$py" -m unittest tests.core tests.radiance tests.radiance_proof
@@ -43,23 +58,24 @@ make build/core
 cmp build/air/flight.mp4 examples/atmosphere/proof/flight.mp4
 ```
 
-The checker exports Cinema, compares the dispatch trace, checks every decoded timestamp and generates both comparisons. It rerenders the optical controls and the last 16 poses with and without World. The original Camera and Atmosphere examples keep their own commands and outputs.
+The checker exports Cinema, compares the dispatch trace, checks every decoded timestamp and generates both comparisons. It rerenders the optical controls and the last 16 poses with and without World. The original Cinema and Atmosphere examples keep their own commands and outputs.
 
 ## Motion and cost
 
-All 600 poses matched Cinema after float conversion across 17 origin changes. FFprobe found one H.264 stream with every timestamp from 0 through 599/24 s. Mean absolute adjacent luma change was 11.20 levels, peaking at 18.92 at frame 558. The changes into 959, 960 and 961 were 7.42, 7.33 and 7.20. The largest absolute second difference of frame mean was 2.27 at 1010. All 16 raw frames from 1016 through 1031 matched standalone Atmosphere byte for byte. Separate H.264 encodes differed by 0.49 luma levels on average, reaching 38 locally. Encode once when assembling.
+All 600 poses matched Cinema after float conversion across 17 origin changes. FFprobe found one H.264 stream with every timestamp from 0 through 599/24 s. Mean absolute adjacent luma change was 10.05 levels, peaking at 18.04 at frame 433. The changes into 959, 960 and 961 were 7.26, 7.20 and 7.09. The largest absolute second difference of frame mean was 2.27 at 1010. All 16 raw frames from 1016 through 1031 matched standalone Atmosphere byte for byte. Separate H.264 encodes differed by 0.52 luma levels on average, reaching 33 locally. Encode once when assembling.
 
-I inspected decoded sequences of 48 consecutive frames each. The table counts reversals over the 46 overlapping triples in each sequence, where both luma changes exceed 24 codes and have opposite signs. Each column measures a third of the image. These screen-space measurements include camera travel and moving ripples.
+I inspected decoded 48-frame sequences beginning at 432, 552, 600, 660, 708, 756, 804, 936 and 984. The three consecutive forest sequences cover 660–803. The [comparison script](forest.py) measures the rightmost 320 columns over five 48-frame windows. A reversal means two opposite luma changes both exceeding 24 codes across a triple. An isolated bright pixel exceeds all eight neighbours by more than 24 codes. Compression, ripples and camera motion contribute to both measures.
 
-| First frame | Centre | Right |
-| ---: | ---: | ---: |
-| 432 | 6.25% | 5.90% |
-| 552 | 9.59% | 11.30% |
-| 672 | 6.57% | 13.51% |
-| 792 | 0.38% | 11.49% |
-| 936 | 0.51% | 4.85% |
-| 984 | 0.004% | 0.13% |
+| Start | Reversals before | Revised | Bright pixels/frame before | Revised |
+| ---: | ---: | ---: | ---: | ---: |
+| 600 | 14.12% | 11.87% | 15.77 | 14.35 |
+| 660 | 13.18% | 10.00% | 5.98 | 0.50 |
+| 672 | 13.51% | 10.52% | 6.40 | 0.46 |
+| 727 | 6.91% | 6.53% | 14.75 | 0.94 |
+| 792 | 11.49% | 4.96% | 17.50 | 0.75 |
 
-Reflection patterns stayed near the projecting banks as the gravel receded. I saw no obvious screen-locked sliding, sudden detail switch or cut at 960. Fine ripples sparkle and the fast sunlit crowns shimmer. The crowns look sculpted up close. Sharp local shadows persist on steep slopes, especially at snow edges. The broad cloud shadow is softer over the river. The cloud bank obscures much of the change to the simpler flight terrain, though the right ridge visibly softens. The sampled march can miss thin peaks. Ripples perturb normals only, foam is procedural and the bed is approximate. No impact simulation, shutter blur, audio or complete assembly.
+The trees now stand clear of the slope. I saw no obvious detached crowns, screen-locked reflections or jump at 960. Individual shapes still repeat, close trunks are simple and cast shadows have hard edges. The early bank at 600 still contains bright points around the water. Fine ripples sparkle. Detail softens as the forest recedes and again on the right ridge in cloud. The march can miss thin peaks. Ripples perturb normals only, foam is procedural and the bed is approximate. No impact simulation, shutter blur, audio or complete assembly.
 
-On Apple M2, macOS 27.2.1, Python 3.12.9 and FFmpeg 9.0.2, fresh native build and noise setup took 0.82 s. Rendering through H.264 close took 134.57 s (224 ms/frame), excluding verification. Other local verification shared the GPU for part of this run. Driver caches may have been warm. This exceeds the 20 s whole-preview target. The 8.3 MiB movie has SHA-256 `c7b396ce90b02d1fcea6a9ff2483398c04fecd4cc4835427954027e627665076`. The Cinema and Atmosphere movies reproduced byte for byte on the same machine.
+On Apple M2, macOS 27.2.1, Python 3.12.9 and FFmpeg 9.0.2, native build and noise setup took 0.87 s. Rendering through H.264 close took 292.92 s (488 ms/frame), up from 134.57 s. Other verification shared the GPU during both runs. To compare the shaders more directly, I timed 13 poses in alternating order with a warm executable in each prepared directory, including Metal startup and excluding encoding. Run `time ./render 432 1032 48 timing.trace --atmosphere > /dev/null` from each directory. The original took 4.93 and 6.45 s, the revision 10.00 and 7.71 s, about 1.56× by summed times. These are short, variable runs. Grid traversal, range limits and the selective step reduction bound the additional work. The 20 s whole-preview goal remains open.
+
+The 7.4 MiB movie has SHA-256 `4cbc0c9d75e5cce0ebb0e65b43fd2f7bd6dc8b0ef8ad51a961d680f8ef89af6e`. The Cinema and Atmosphere movies reproduced byte for byte on the same machine.

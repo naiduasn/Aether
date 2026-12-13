@@ -28,20 +28,55 @@ kernel void picture(device float2* out [[buffer(0)]], uint2 pixel [[thread_posit
 """
 
 
-def raw(root, extra, first, end, probe=False):
+def raw(root, extra, first, end, probe="", stride=1):
     prepare(root, extra)
     if probe:
         with (root / "flight.metal").open("a") as f:
-            f.write(PROBE)
+            f.write(probe)
     return subprocess.check_output(
-        [build(root, True), str(first), str(end), "1", "probe.trace", "--atmosphere"],
+        [
+            build(root, True),
+            str(first),
+            str(end),
+            str(stride),
+            "probe.trace",
+            "--atmosphere",
+        ],
         cwd=root,
     )
 
 
+def coverage(work):
+    probe = Path(__file__).with_name("coverage.metal").read_text()
+    frames = range(432, 817, 24)
+    data = raw(
+        work,
+        shader() + "#define picture originalPicture\n",
+        frames.start,
+        frames.stop,
+        probe,
+        frames.step,
+    )
+    rows = np.frombuffer(data, "<f4").reshape(len(frames), 402 * 960)
+    samples = rows[:, : 24000 * 4].reshape(len(frames), 24000, 4)
+    require(
+        np.isfinite(samples).all() and samples[:, :, 0].min() >= 0,
+        "incomplete reference",
+    )
+    errors = (samples[:, :, :2] > 0.05).mean(axis=1)
+    for i, frame in enumerate(frames):
+        print(frame, "depth >5% terrain/with forest (%)", 100 * errors[i])
+    rays = samples[:, :, 2:]
+    rays = rays[rays[:, :, 0] < 2]
+    below = (rays < 0).sum(axis=0)
+    print(len(rays), "mirror rays, below before/after", below)
+    require(below[0] > 0 and rays[:, 1].min() > 0, "submerged mirror ray")
+    require(errors[frames.index(744), 1] < 0.01, "inspect valley coverage")
+
+
 def controls(root):
     work = root / "probes"
-    values = raw(work, "#define picture originalPicture\n", 960, 961, True)
+    values = raw(work, "#define picture originalPicture\n", 960, 961, PROBE)
     rays = np.frombuffer(values, "<f4", 16).reshape(-1, 2)
     for i, expected in {
         0: (850, 3050),
@@ -155,7 +190,7 @@ def inspect(movie):
         min(changes) > 0 and max(changes) < 30 and max(acceleration) < 4,
         "inspect freeze/cut/flash",
     )
-    for start in (432, 552, 672, 792, 936, 984):
+    for start in (432, 552, 600, 660, 672, 727, 792, 936, 984):
         region = reversals[start - FIRST : start - FIRST + 46]
         print(
             start, "48 frames, reversal % centre/right", 100 * np.mean(region, axis=0)
@@ -257,3 +292,4 @@ if __name__ == "__main__":
     comparison(root)
     decoded_overlap(root)
     controls(root)
+    coverage(root / "probes")

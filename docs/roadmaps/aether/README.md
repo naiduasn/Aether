@@ -96,9 +96,9 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 [From gravel to cloud](../../../examples/world/) takes Cinema frames 432–1031 through a [height field](../../../engine/heightfield.metal) under the 0.5 sky. [Compare clay and World](../../../examples/world/proof/compare.mp4) and [isolate refraction and absorption](../../../examples/world/proof/water.jpg).
 
-**Proof** — [Watch 25 seconds at 24 fps](../../../examples/world/proof/flight.mp4). All 600 centre poses matched. World carries the river through 959–960 and hands off inside cloud. Frames 1016–1031 matched Atmosphere before encoding. Eight Metal probes include the corrected upward cloud interval. Six 48-frame sequences showed continuous banks with residual ripple sparkle and canopy shimmer.
+**Proof** — [Watch 25 seconds at 24 fps](../../../examples/world/proof/flight.mp4). All 600 centre poses matched. World carries the river through 959–960 and hands off inside cloud. Frames 1016–1031 matched Atmosphere before encoding. Eight Metal probes include the corrected upward cloud interval. [The revised forest](../../../examples/world/proof/forest.jpg) separates rooted trunks and clustered crowns from the height field. Over frames 672–719, isolated bright pixels on the right fell from 6.40 to 0.46 per frame. Nine 48-frame inspections still showed ripple sparkle and some repetitive tree shapes.
 
-**Carry forward** — Use World through 1015 and Atmosphere from 1016. Check the ridge softening in cloud and sharp snow shadows again in assembly. The M2 took 134.57 s through mux after setup for this silent segment. The 20 s whole-preview goal remains open.
+**Carry forward** — Use World through 1015 and Atmosphere from 1016. Check the ridge softening in cloud and sharp snow shadows again in assembly. The revised forest raised the M2 run from 134.57 to 292.92 s through mux after setup, with overlapping verification. Matched sparse timings were about 1.56× slower. The 20 s whole-preview goal remains open.
 
 ### 0.7 · Motion
 
