@@ -38,7 +38,7 @@ The three tracks can start in parallel and ship independently. Each roadmap sepa
 
 | Track | Owns | First milestone |
 | --- | --- | --- |
-| [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | 0.15 · Preserve *Windward* and benchmark a path-traced droplet before building the production pipeline |
+| [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | [0.15 · Droplet benchmark](examples/droplet/) and [0.2 · Recoverable renders](examples/firstlight/) |
 | [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.1a · Independent random streams, so one cue edit leaves other sounds and the room unchanged |
 | [Director · Timeline](docs/roadmaps/director/) | The project clock, named events and revisioned JSON exports | D0.1 · Map the sunrise cue and identify which actions follow it |
 

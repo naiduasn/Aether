@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
+**Preview — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
 
-**Next milestone · 0.2 Core.** The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. Choose final sampling settings in 0.3.
+**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. Choose final sampling settings in 0.3.
 
 ## Technology choices
 
@@ -26,7 +26,7 @@ Keep the existing Apple silicon renderer as the first production target. The new
 
 ## How the tracks connect
 
-[Director](../director/README.md) owns the clock, duration, frame ranges and exact event times. The current [host](../../../engine/aether.hpp) accepts integer fps. Reject unsupported fractional rates explicitly until 0.2 carries the numerator and denominator through shutter evaluation and encoding.
+[Director](../director/README.md) owns the clock, duration, frame ranges and exact event times. The [preview host](../../../engine/aether.hpp) accepts integer fps. [Core](../../../engine/core.mm) and the First Light viewing copy use the numerator and denominator from the picture handoff.
 
 Aether owns camera, glider, listener and source paths. In 0.4, export them from CPU math without initializing Metal. Director validates their timestamps, units and revision. [Resonance](../resonance/README.md) consumes the paths for spatial effects. Earlier tests can use small recorded fixtures.
 
@@ -55,6 +55,8 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 ### 0.2 · Core
 
+[Run the recovery proof and inspect the sunrise edit](../../../examples/firstlight/).
+
 - Generalize the validated sampler, bounded accumulation, texture and buffer bindings. Carry rational fps through the host and compute each shutter time from its absolute frame index.
 - Write each linear frame to a temporary file, validate it, rename it atomically and record its checksum. Recheck the file before skipping it on resume.
 - Key each frame on scene and shader hashes, assets, camera, frame and shutter settings, seed, sampler, resolved visual cues and offsets, GPU, OS build and compile options. Record the full timeline revision for provenance. Keep audio-only changes and later grades out of the linear frame key.
@@ -65,7 +67,7 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 After Core, promote the selected experiment into reusable thin-lens, sky, rough-surface and dielectric shading functions. Export normals and albedo. Allow each segment to choose its bounce limit.
 
-The 0.15 lighting uses a shadow approximation. Measure the cost and appearance of a sun-through-water caustic and check the glint and leaf on the moving shot. Compare higher sampling rates with the 64-spp baseline, evaluate guide quality, and repeat sustained timing with a GPU-bound workload.
+The 0.15 lighting uses a shadow approximation. Compare high-sample glint error against multiple independent reference seeds to estimate the noise floor. Test explicit direct sun sampling against the current split sky and disk, checking for double counting and rare bright paths. Treat focused caustics as a variance and runtime risk. Measure the cost and appearance of a sun-through-water caustic and check the glint and leaf on the moving shot. Compare higher sampling rates with the 64-spp baseline, evaluate guide quality, and repeat sustained timing with a GPU-bound workload.
 
 **Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
 
