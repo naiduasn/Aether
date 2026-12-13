@@ -6,6 +6,14 @@ A small offline renderer for procedural films on Apple silicon. Write a Metal fu
 
 *Windward, frame 558. One camera follows a paper glider from moonlit water to a fleet above the clouds.*
 
+## Roadmaps
+
+Each track has its own milestones and acceptance tests. Phase numbers describe the plan within a track and do not imply a joint release.
+
+- [Aether · Rendering](docs/roadmaps/aether.md) — Reproducible frames, light transport, camera motion and the visual production of *The Last Drop*.
+- [Resonance · Sound](docs/roadmaps/resonance.md) — Composition, procedural effects, spatial audio and mastering, starting with the *Windward* score.
+- [Director · Timeline](docs/roadmaps/director.md) — A shared clock and named cues that keep picture and sound in sync.
+
 ## Render a scene
 
 Use an Apple silicon Mac with the Xcode command line tools. Video export also needs FFmpeg with libx264. Run commands from the repository root.
