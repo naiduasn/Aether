@@ -1,7 +1,7 @@
 """R0.1a proof: apply one edit to Windward's cues and compare unaffected events and the room, legacy against v1.
 
 Run from this directory after fetch.py. Prints a compact JSON report; --ab DIR also writes loudness-matched
-original (legacy) and new (v1) excerpts of the pass and the reveal.
+original (legacy) and new (v1) excerpts of the opening, passes, reveal and ending.
 
     uv run --frozen --project ../../../resonance python edits.py [--ab DIR] > report.json
 """
@@ -73,17 +73,21 @@ def run(streams, edit=None, instruments="instruments"):
     cues = copy.deepcopy(score.CUES)
     if edit:
         EDITS[edit][0](cues)
-    events, starts = {}, {}
+    events, starts, bar_e = {}, {}, {}
     watched = {e: np.zeros((round(36 * R), 2)) for e in WATCH}
 
     def tap(eid, bus, a, pair, send):
         h = events.setdefault(eid, hashlib.sha256())
         h.update(f"{bus}:{a}:{len(pair)}:{send!r}:".encode() + pair.tobytes())
         starts[eid] = min(a, starts.get(eid, a))
+        if eid.startswith("bar.E."):
+            # Keep offsets separate from content to check the performance after a retime.
+            bar_e.setdefault(eid, []).append((a, bus, send, hashlib.sha256(pair.tobytes()).digest()))
         if eid in watched:
             watched[eid][a : a + len(pair)] += pair
 
     out = score.render(cues, streams, tap, instruments)
+    out["bar_e"] = bar_e
     out["events"] = {k: v.hexdigest() for k, v in events.items()}
     out["starts"], out["watched"] = starts, watched
     return out
@@ -136,7 +140,8 @@ def excerpts(original, new, folder, target=-18.0):
 
     folder.mkdir(parents=True, exist_ok=True)
     rows = []
-    for name, (a, b) in {"pass": (6.5, 12.5), "reveal": (19.0, 25.0)}.items():
+    cuts = {"opening": (0, 6), "pass": (6.5, 12.5), "reveal": (19, 25), "ending": (30, 36)}
+    for name, (a, b) in cuts.items():
         fade = np.minimum(1, np.minimum(np.arange(round((b - a) * R)), np.arange(round((b - a) * R))[::-1]) / (0.02 * R))
         for label, master in (("original", original), ("new", new)):
             x = master[round(a * R) : round(b * R)] * fade[:, None]
@@ -170,6 +175,9 @@ def main():
     for bus in ("music", "fx", "wet"):
         a, b = (float(np.sqrt(np.mean(x[bus] ** 2))) for x in (original, base))
         report["room"][f"{bus}_rms_db_change"] = round(20 * np.log10(b / a), 2)
+    after = base["wet"] * score.WET_GAIN["v1"]
+    before = original["wet"] * score.WET_GAIN["legacy"]
+    report["room"]["return_rms_db_change"] = round(20 * np.log10(score.rms(after) / score.rms(before)), 4)
     if args.ab:
         report["ab"] = excerpts(original["master"], base["master"], args.ab)
     print(json.dumps(report, indent=1))

@@ -16,6 +16,8 @@ from resonance import Bank, Mixer, drift, env, filt, freq, hall_ir, partials, pi
 from resonance import master as finish, noise as band_noise, norm, time as seconds
 
 SEED = 1961
+# Fixed per mix. The v1 hall tail adds 1.68 dB RMS at equal gain. Never normalize per edit.
+WET_GAIN = {"legacy": 0.75, "v1": 0.618}
 R = 48000
 
 
@@ -39,7 +41,7 @@ def classify(n, p):
 
 # Cues. The first column of each row is its stable ID. Sub-events append a role, a pitch within the
 # row's chord or a grid step within the bar, never an absolute time or a position in a list.
-# IDs that name the same sound as Director's fixture (director/windward.json) reuse its ID.
+# Preserve these seed keys when binding Director cues. See README for the non-identity mappings.
 CUES = {
     # Prologue. An unresolved, falling fifth in a quiet room above water. (id, start, pitch, velocity, duration)
     "intro": [
@@ -552,7 +554,7 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
     wet *= np.interp(T, [0, 20.50, 20.92, 21.35, 21.8, 36], [1, 1, 0.29, 0.32, 1, 1])[
         :, None
     ]
-    mix = music + fx + wet * 0.75
+    mix = music + fx + wet * WET_GAIN[streams]
     mix *= np.interp(
         T,
         [0, 6, 15, 18, 20.55, 21.08, 21.36, 22.67, 23.8, 30, 32.89, 33, 35.9],

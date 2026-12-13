@@ -24,7 +24,7 @@ from resonance import (Bank, Mixer, drift, env, filt, hall, hall_ir, master, pcm
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
 WINDWARD = "fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77"  # legacy shared generator
-WINDWARD_V1 = "a5721820637a67771afec15a8fc3375919f1af7a4b7394e7b68de528c83b5b42"  # stream contract v1
+WINDWARD_V1 = "489170b9d2a7691fb51f599f8a9b44490d5c452bec2be00740fd9b2c3f76e7e8"  # stream contract v1
 LANTERN = "9e79cc6bd12bc9b82c47a6ca0ea62cab2964d3e456d2f2c8c45079ce27c1b07f"
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
@@ -331,7 +331,17 @@ class Examples(unittest.TestCase):
         for name, (_, ids) in edits.EDITS.items():
             for mode, base in bases.items():
                 with self.subTest(edit=name, streams=mode):
-                    r = edits.compare(base, edits.run(mode, name, MUSIC / "instruments"), ids)
+                    edited = edits.run(mode, name, MUSIC / "instruments")
+                    if mode == "v1" and name == "retime":
+                        # Two grid steps fall inside the mute. Every surviving part keeps its performance.
+                        before, after = base["bar_e"], edited["bar_e"]
+                        self.assertEqual(len(before), 25)
+                        self.assertEqual(len(after), 23)
+                        self.assertEqual(sum(map(len, after.values())), 27)
+                        for eid, parts in after.items():
+                            self.assertEqual(parts, [(at + 14400, *rest) for at, *rest in before[eid]])
+                    r = edits.compare(base, edited, ids)
+                    del edited
                     self.assertGreater(r["unaffected_events"], 500 if name != "retime" else 450)
                     if mode == "v1":
                         self.assertEqual(r["unaffected_changed"], 0)
