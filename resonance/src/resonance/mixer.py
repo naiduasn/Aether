@@ -1,0 +1,61 @@
+"""Fixed-length stereo buses with constant-power panning and a reverb send."""
+
+import numpy as np
+
+from .dsp import RATE, env, filt
+
+
+class Mixer:
+    def __init__(self, seconds, rate=RATE):
+        self.rate = rate
+        self.n = round(seconds * rate)
+        self.dry = self.bus()
+        self.send = self.bus()
+
+    def bus(self):
+        return np.zeros((self.n, 2))
+
+    def add(self, start, x, g, pan=0, send=0.3, bus=None):
+        """Mix x at start seconds into bus (default dry) and send * signal into the reverb send.
+        g and pan may be scalars or per-sample arrays. Audio outside the buses is dropped."""
+        bus = self.dry if bus is None else bus
+        a = round(start * self.rate)
+        i = max(0, -a)
+        j = min(self.n - a, len(x))
+        a = max(a, 0)
+        if j <= i:
+            return
+        x = x[i:j]
+        if x.ndim == 1:
+            x = x[:, None]
+        if isinstance(pan, np.ndarray):
+            pan = pan[i:j, None]
+        if isinstance(g, np.ndarray):
+            g = g[i:j, None]
+        pair = x * g * np.sqrt(1 + np.array([-1.0, 1.0]) * pan)
+        bus[a : a + len(pair)] += pair
+        if send:
+            self.send[a : a + len(pair)] += pair * send
+
+    def play(self, sample, start, ratio, d, v, pan, a, r, send, cut, shape=None, offset=0, bus=None):
+        """Play a loaded (data, rate) sample at ratio speed with linear interpolation for up to d seconds,
+        low-pass at cut Hz, attack a, release r and an optional gain shape across the note."""
+        x, sr = sample
+        speed = (sr / self.rate) * ratio
+        n = min(round(d * self.rate), int((len(x) - 1 - offset * sr) / speed))
+        if n < 5:
+            return
+        idx = np.arange(n) * speed + offset * sr
+        j = idx.astype(int)
+        y = x[j, :] + (idx - j)[:, None] * (x[j + 1] - x[j])
+        t = np.arange(n) / self.rate
+        if cut:
+            y = filt(y, cut, rate=self.rate)
+        v = v * env(t, a, r)
+        if shape:
+            v *= np.interp(t / t[-1], np.linspace(0, 1, len(shape)), shape)
+        self.add(start, y, v, pan, send, bus)
+
+    def curve(self, times, values):
+        """Per-sample gain column interpolated through (time, value) points."""
+        return np.interp(np.arange(self.n) / self.rate, times, values)[:, None]

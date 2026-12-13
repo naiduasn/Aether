@@ -1,149 +1,60 @@
 """Windward, original music and sound design for a single camera flight.
 VSCO 2 Community Edition, CC0, for the acoustic instrument multisamples.
-Python 3.12.9, numpy 2.5.5, scipy 1.18.1, soundfile 0.14.0. 48 kHz.
+Built on the Resonance package and its locked environment. 48 kHz.
 """
 
-from pathlib import Path
-import re
-import functools as ft
 import numpy as np
-import soundfile as sf
-from scipy import signal as s, ndimage as nd
+from resonance import Bank, Mixer, drift, env, filt, freq, hall, partials, pi, rms, write
+from resonance import master as finish, noise as band_noise, norm, time as seconds
 
+# One generator drives every draw, including the hall, in the original order (R0.1a separates them).
 rng = np.random.default_rng(1961)
 R = 48000
-N = 36 * R
-time = lambda d: np.arange(round(d * R)) / R
+time = lambda d: seconds(d, R)
 T = time(36)
-pi = np.pi
-clip = lambda a: np.clip(a, 0, 1)
-freq = lambda p: 440 * 2 ** ((p - 69) / 12)
-rms = lambda x: np.sqrt(np.mean(x * x) + 1e-15)
-norm = lambda x: x / rms(x)
-
-
-def filt(x, band, mode="low", n=2):
-    return s.sosfilt(s.butter(n, band, btype=mode, fs=R, output="sos"), x, axis=0)
+mixer = Mixer(36, R)
+music = mixer.dry
+fx = mixer.bus()
+add = mixer.add
 
 
 def noise(t, lo, hi):
-    return norm(filt(rng.standard_normal(len(t)), [lo, hi], "band"))
+    return band_noise(rng, t, lo, hi, R)
 
 
-def env(t, a, r, d=None):
-    if d is None:
-        d = t[-1]
-    return (
-        np.sin(1.570796 * clip(t / a)) ** 2 * np.sin(1.570796 * clip((d - t) / r)) ** 2
-    )
+bank = Bank("instruments")
 
 
-music = np.zeros((N, 2))
-fx = music.copy()
-hall = music.copy()
-
-
-def add(start, x, g, pan=0, send=0.3, bus=music):
-    a = round(start * R)
-    i = max(0, -a)
-    j = min(N - a, len(x))
-    a = max(a, 0)
-    if j <= i:
-        return
-    x = x[i:j]
-    if x.ndim == 1:
-        x = x[:, None]
-    if isinstance(pan, np.ndarray):
-        pan = pan[i:j, None]
-    if isinstance(g, np.ndarray):
-        g = g[i:j, None]
-    pair = x * g * np.sqrt(1 + np.array([-1.0, 1.0]) * pan)
-    bus[a : a + len(pair)] += pair
-    if send:
-        hall[a : a + len(pair)] += pair * send
-
-
-@ft.lru_cache(None)
-def load(name):
-    f = "instruments/" + name + ".wav"
-    x, r = sf.read(f, always_2d=True)
-    # center the predominant energy while retaining the room and mic pair
-    x = x[: 6 * r]
-    if x.shape[1] == 1:
-        x = np.repeat(x, 2, axis=1)
-    x = 0.68 * x.mean(axis=1)[:, None] + 0.32 * x
-    x = x[max(0, np.argmax(abs(x).max(1) > abs(x).max() * 0.022) - round(0.004 * r)) :]
-    frame = r // 16
-    amp = np.sqrt(
-        np.mean(x[: len(x) // frame * frame].reshape(-1, frame * 2) ** 2, axis=1)
-    )
-    return x / np.max(amp), r
-
-
-sounds = {}
-for f in sorted(Path("instruments").glob("*.wav")):
-    n = f.stem
-    m = re.search("_(.)(#?)([0-8])_", n)
-    if not m:
-        continue
-    p = "C D EF G A B".index(m[1]) + len(m[2]) + 12 * (int(m[3]) + 2)
+def classify(n, p):
     if n.startswith("UR1"):
-        p -= 12
-        k = "pn"
-    elif n.startswith("spic"):
-        k = "cs" + n[-1]
-    elif n.startswith("Violas"):
-        k = "vs" + n[-1]
-    elif n.startswith("susvib"):
-        k = "ce" + n[-3]
-    elif n.startswith("VlnEns"):
-        k = "vn" + n[-1]
-    elif n.startswith("MOHorn"):
-        k = "hn" + n[-3]
-    elif n.startswith("tenortbn"):
-        k = "tb"
-    else:
-        continue
-    sounds.setdefault(k, {})[p] = n
+        return "pn", p - 12
+    if n.startswith("spic"):
+        return "cs" + n[-1], p
+    if n.startswith("Violas"):
+        return "vs" + n[-1], p
+    if n.startswith("susvib"):
+        return "ce" + n[-3], p
+    if n.startswith("VlnEns"):
+        return "vn" + n[-1], p
+    if n.startswith("MOHorn"):
+        return "hn" + n[-3], p
+    if n.startswith("tenortbn"):
+        return "tb", p
+    return None
+
+
+sounds = bank.index(classify)
 
 
 def play(name, start, ratio, d, v, pan, a, r, send, cut, shape=None, offset=0):
-    x, sr = load(name)
-    speed = (sr / R) * ratio
-    n = min(round(d * R), int((len(x) - 1 - offset * sr) / speed))
-    if n < 5:
-        return
-    idx = np.arange(n) * speed + offset * sr
-    j = idx.astype(int)
-    y = x[j, :] + (idx - j)[:, None] * (x[j + 1] - x[j])
-    t = np.arange(n) / R
-    if cut:
-        y = filt(y, cut)
-    v = v * env(t, a, r)
-    if shape:
-        v *= np.interp(t / t[-1], np.linspace(0, 1, len(shape)), shape)
-    add(start, y, v, pan, send)
+    mixer.play(bank.load(name), start, ratio, d, v, pan, a, r, send, cut, shape, offset)
 
 
 def note(
     k, start, p, d, v, pan, a=0.13, r=0.32, send=0.55, cut=7500, shape=None, offset=0
 ):
-    m = sounds[k]
-    base = min(m, key=lambda x: abs(p - x))
-    play(
-        m[base],
-        start,
-        2 ** ((p - base) / 12),
-        d,
-        v,
-        pan,
-        a,
-        r,
-        send,
-        cut,
-        shape,
-        offset,
-    )
+    sample, ratio = bank.nearest(k, p)
+    mixer.play(sample, start, ratio, d, v, pan, a, r, send, cut, shape, offset)
 
 
 def piano(start, p, v, d=3.4):
@@ -172,13 +83,7 @@ def line(
 def pad(start, p, d, v, pan):
     t = time(d + 0.7)
     f = freq(p)
-    y = np.zeros_like(t)
-    for i, w in enumerate([1, 0.49, 0.22, 0.18, 0.09, 0.07, 0.04], 1):
-        y += w * np.sin(
-            2 * pi * f * i * t
-            + 0.5 * i * np.sin(2.4 * t + rng.random() * 6.28)
-            + rng.random() * 6.28
-        )
+    y = drift(t, f, [1, 0.49, 0.22, 0.18, 0.09, 0.07, 0.04], rng)
     add(start - 0.22, y, v * env(t, 0.73, 0.85), pan, 0.5)
 
 
@@ -186,12 +91,7 @@ def bass(start, p, d, v):
     t = time(d + 0.24)
     f = freq(p)
     ph = 2 * pi * t * f
-    x = (
-        1.12 * np.sin(ph)
-        + 0.55 * np.sin(2 * ph + 0.31)
-        + 0.14 * np.sin(3 * ph)
-        + 0.16 * np.sin(4 * ph + 0.8)
-    )
+    x = partials(ph, [(1.12, 1, 0), (0.55, 2, 0.31), (0.14, 3, 0), (0.16, 4, 0.8)])
     add(start, x, v * env(t, 0.12, 0.35), 0, 0.07)
 
 
@@ -671,22 +571,7 @@ for at, span, g in [
     )
 print("Sound design rendered", flush=True)
 # Simulated hall, separate stereo impulse responses and frequency-dependent decay
-wet = np.zeros_like(hall)
-for j in [0, 1]:
-    src = hall[:, j] * 0.69 + hall[:, 1 - j] * 0.31
-    t = time(4.1)
-    ir = 0.0
-    for low, high, rt in [(118, 590, 3.65), (590, 4390, 3.11), (4390, 11500, 1.96)]:
-        layer = filt(rng.standard_normal(len(t)), [low, high], "band", 1)
-        ir += layer * env(t, 0.063, 0.67) * np.exp(-t * 6.9 / rt)
-    ir = ir / np.linalg.norm(ir) * 1.05
-    for delay, level in zip(
-        [0.024, 0.037, 0.051, 0.077, 0.091, 0.117], [0.27, 0.23, 0.21, 0.16, 0.14, 0.11]
-    ):
-        ir[int((delay + rng.uniform(-0.004, 0.004)) * R)] += level * rng.choice([-1, 1])
-    wet[:, j] = s.oaconvolve(src, ir)[:N]
-wet = filt(wet, 148, "high")
-wet = filt(wet, 7800)
+wet = hall(mixer.send, rng, R)
 # Stereo bus, hold the breath before the reveal
 music *= np.interp(
     T,
@@ -708,19 +593,8 @@ mix += 0.105 * filt(mix, 130, "low")
 mix *= env(T, 0.13, 1.62)[:, None]
 print("Stems rms", *(round(rms(x), 3) for x in [music, fx, wet, mix]), flush=True)
 # Gentle linked slow compression, followed by soft clipping and lookahead ceiling.
-avg = np.sqrt(
-    np.maximum(0, nd.uniform_filter1d(np.mean(mix * mix, axis=1), int(R * 0.32)))
-)
-gain = np.power(np.maximum(0.58, avg), -0.33)
-master = mix * gain[:, None]
-master *= 0.165 / rms(master)
-master = 0.987 * np.tanh(master / 0.987)
-peak = nd.maximum_filter1d(np.max(np.abs(master), axis=1), int(0.068 * R))
-ceiling = nd.uniform_filter1d(
-    np.minimum(1, 0.858 / np.maximum(peak, 1.0e-7)), int(0.044 * R)
-)
-master *= ceiling[:, None]
-sf.write("score.wav", master, R, subtype="PCM_24")
+master = finish(mix, R)
+write("score.wav", master, R)
 print(
     "Sample peak, RMS, L/R correlation",
     abs(master).max(),

@@ -17,7 +17,7 @@ python3 examples/windward/check-film.py output/Windward-4K.mp4 output/Windward.m
 
 | Target | Output |
 | --- | --- |
-| `make score` | Downloads the samples listed in [sources.txt](music/sources.txt) and writes a 48 kHz stereo master to `examples/windward/music/score.wav` |
+| `make score` | Downloads and verifies the samples in [samples.json](music/samples.json) and writes a 48 kHz stereo master to `examples/windward/music/score.wav` |
 | `make preview` | `output/Windward-preview.mp4` at 960 × 402 with two shutter samples. Can run without a soundtrack |
 | `make film` | `output/Windward-4K.mp4` at 3840 × 1608 with six shutter samples and `output/Windward.mp4` at 1920 × 804. Requires the soundtrack |
 

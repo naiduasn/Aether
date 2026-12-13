@@ -2,7 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — film-specific audio.** [Windward's score](../../../examples/windward/music/score.py) already sequences orchestral samples, synthesizes effects and mixes a stereo master. Its arrangement and cue times live in one Python program. Resonance is a proposed standalone audio engine. All milestones below are planned.
+**Current baseline — R0.1 package.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export, and still reproduces the original PCM. The standalone [Lantern](../../../examples/lantern) cue reuses it. Arrangement and cue times still live in each example. Milestones after R0.1 are planned.
 
 **First priority — R0.1 Foundation.** Lock the environment and reproduce the original mix before extracting the engine. Introduce independent random streams in a separate, reviewed change before retiming cues. Keep audio rendering independent of Metal.
 
@@ -99,4 +99,5 @@ At `1c6114c`, the 36-second stereo master at 48 kHz has SHA-256 `fce7100c46bd3b5
 
 ```sh
 ffmpeg -v error -i examples/windward/music/score.wav -f s24le - | shasum -a 256
+uv run --frozen --project resonance resonance hash examples/windward/music/score.wav
 ```

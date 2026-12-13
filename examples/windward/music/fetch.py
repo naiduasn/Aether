@@ -1,31 +1,38 @@
+import hashlib
+import json
+import time
 import urllib.parse as u
 import urllib.request as rq
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/"
+manifest = json.loads(Path("samples.json").read_text())
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/" + manifest["revision"] + "/"
 
 
-def fetch(p):
-    f = Path("instruments") / Path(p).name
-    if f.exists() and f.stat().st_size > 10000:
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def fetch(e):
+    f = Path("instruments") / Path(e["path"]).name
+    if f.exists() and digest(f.read_bytes()) == e["sha256"]:
         return
     for n in range(4):
         try:
-            b = rq.urlopen(url + u.quote(p), timeout=30).read()
-            assert b[:4] in [b"RIFF", b"RF64"]
+            b = rq.urlopen(url + u.quote(e["path"]), timeout=30).read()
+            assert digest(b) == e["sha256"], "checksum mismatch"
             f.write_bytes(b)
             print(f, len(b), flush=True)
             return
-        except Exception as e:
-            print(e, flush=True)
+        except Exception as ex:
+            print(e["path"], ex, flush=True)
             time.sleep(n * 2 + 0.5)
-    raise RuntimeError("Failed to fetch " + p)
+    raise RuntimeError("Failed to fetch " + e["path"])
 
 
 if __name__ == "__main__":
     Path("instruments").mkdir(exist_ok=True)
-    paths = Path("sources.txt").read_text().splitlines()
     with ThreadPoolExecutor(max_workers=8) as ex:
-        list(ex.map(fetch, paths))
+        list(ex.map(fetch, manifest["files"]))
+    print(len(manifest["files"]), "instruments verified", flush=True)

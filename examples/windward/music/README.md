@@ -6,11 +6,13 @@ The master is score.wav, 48 kHz stereo 24-bit PCM. Its measured integrated loudn
 
 ## Rebuild
 
-Run these commands from the music directory. The download step skips instruments already in the local cache.
+Run `make score` from the repository root, or these commands from the music directory. The download step skips instruments whose SHA-256 already matches.
 
 ```sh
-uv run --python 3.12.9 fetch.py
-uv run --python 3.12.9 --with numpy==2.5.5 --with scipy==1.18.1 --with soundfile==0.14.0 score.py
+uv run --frozen --project ../../../resonance python fetch.py
+uv run --frozen --project ../../../resonance python score.py
 ```
 
-The acoustic instrument samples are from [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) under CC0 1.0. The complete license is in LICENSE-VSCO.txt. The selected filenames are in sources.txt. All musical sequencing, synthesis, spatial processing and sound effects are in score.py.
+The score uses the [Resonance](../../../resonance) package and its locked environment. Its decoded PCM SHA-256 is `fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77` over 1,728,000 stereo frames, as recorded in the [audio reference](../../../docs/roadmaps/resonance/README.md#windward-audio-reference).
+
+The acoustic instrument samples are from [Versilian Studios Chamber Orchestra 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) under CC0 1.0. The complete license is in LICENSE-VSCO.txt. [samples.json](samples.json) records the source revision, license, path, size and SHA-256 of each sample, and the key and MIDI pitch it is mapped to. All musical sequencing, sound effects and mix settings are in score.py.

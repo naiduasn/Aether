@@ -1,0 +1,832 @@
+{
+ "source": "https://github.com/sgossner/VSCO-2-CE",
+ "revision": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+ "license": "CC0-1.0",
+ "files": [
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_A#1_v1_1.wav",
+   "bytes": 2417592,
+   "sha256": "134f9c522ea928e5bfebb49c649b5eeb809075f1b9f42ac6b984f16ff7457fec",
+   "key": "hn1",
+   "pitch": 46
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav",
+   "bytes": 2740036,
+   "sha256": "1a65415731a0be8a1a51ce31f7989180fde674173821acceaceef0f3511d5f35",
+   "key": "hn2",
+   "pitch": 46
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_A0_v1_1.wav",
+   "bytes": 947196,
+   "sha256": "cf71214116045722b401d12867c1c4ea0c52314834e5fc0538eeae8b7da6acad",
+   "key": "hn1",
+   "pitch": 33
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_A2_v1_1.wav",
+   "bytes": 2672192,
+   "sha256": "897ffa7cfdf4e0413e4c80e7fa935f28e0a0971691e112f1516c6102da61809f",
+   "key": "hn1",
+   "pitch": 57
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_A2_v2_1.wav",
+   "bytes": 2542000,
+   "sha256": "8fab29daee8570e8a272b373e7ad906bbe6b4845c1994897e45112e71233c708",
+   "key": "hn2",
+   "pitch": 57
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_C1_v1_1.wav",
+   "bytes": 1093856,
+   "sha256": "886fd6f490b64f7f2a597f45fe6af01e8c90da9e01d0bf8bdcaceb540a071283",
+   "key": "hn1",
+   "pitch": 36
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_C1_v2_1.wav",
+   "bytes": 807756,
+   "sha256": "23b4446037378ea0145019a6f9902101e690c82d68e603d8070bec6fc6f3df1f",
+   "key": "hn2",
+   "pitch": 36
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+   "bytes": 2519448,
+   "sha256": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da",
+   "key": "hn1",
+   "pitch": 60
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav",
+   "bytes": 2240888,
+   "sha256": "c0c0b157dcde094c4417b7c165d645897cde9ea6d74247bbab0c0e75355e78c3",
+   "key": "hn2",
+   "pitch": 60
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_D#1_v1_1.wav",
+   "bytes": 1425196,
+   "sha256": "b5568812f0ed56900071c55cae86518d030b2eb23f9ee094b0706e47984b16d8",
+   "key": "hn1",
+   "pitch": 39
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_D#1_v2_1.wav",
+   "bytes": 970468,
+   "sha256": "da8b40f36b165fcc1f97d174ef6334acdc1e505cba9d966c7af8fb91563ab8a7",
+   "key": "hn2",
+   "pitch": 39
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_D2_v1_1.wav",
+   "bytes": 2500360,
+   "sha256": "c8a320cff7c6d19f7089c374e3041b1cbbc73718ba9de37149a82a1117866015",
+   "key": "hn1",
+   "pitch": 50
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_D2_v2_1.wav",
+   "bytes": 2583372,
+   "sha256": "9155ef0c33c06ebe55daeaaaca7dec4090578af6cf3d6a028fbfa7b7f2ec876e",
+   "key": "hn2",
+   "pitch": 50
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+   "bytes": 1445100,
+   "sha256": "2866520e737f3826ee9f53693f148109a9cc2d2e54235db0b92f78b2c100b8f7",
+   "key": "hn1",
+   "pitch": 74
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav",
+   "bytes": 2163124,
+   "sha256": "d3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b",
+   "key": "hn1",
+   "pitch": 53
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav",
+   "bytes": 2558276,
+   "sha256": "2e487a49c834ff2d76aff1c9755875fc03013bf202b949a5c5fe354d0c2123c2",
+   "key": "hn2",
+   "pitch": 53
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav",
+   "bytes": 1477536,
+   "sha256": "580b2e57aa42f5fd6e4ecb65dcb79f01dfe510e98ddc2bea0a77fca1cba8d424",
+   "key": "hn1",
+   "pitch": 77
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_G1_v1_1.wav",
+   "bytes": 2038728,
+   "sha256": "f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65",
+   "key": "hn1",
+   "pitch": 43
+  },
+  {
+   "path": "Brass/F Horn/sus/MOHorn_sus_G1_v2_1.wav",
+   "bytes": 1300556,
+   "sha256": "5f0c30569c0e6b77dc0d70a84cb13e1423dbc8bdbf6c47b54bd8a1f46518aa68",
+   "key": "hn2",
+   "pitch": 43
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_A#0_v2_1.wav",
+   "bytes": 735596,
+   "sha256": "c8192572a34ba0c410cb77a33fe200a5850b334e1763b2ebc91ab5292978a0d4",
+   "key": "tb",
+   "pitch": 34
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_A#1_v2_1.wav",
+   "bytes": 1658240,
+   "sha256": "09d6fff28ec8d8a3ac83505c61cf4e2e95fce5b232f3ae4f7adfefddb7af56e1",
+   "key": "tb",
+   "pitch": 46
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C#1_v2_1.wav",
+   "bytes": 790124,
+   "sha256": "b957256f8057fef478fb8d713dd284ad9a1aa57f720ef9f18a4e0d1d59bbe65e",
+   "key": "tb",
+   "pitch": 37
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C#3_v2_1.wav",
+   "bytes": 1899776,
+   "sha256": "2fbbd439a89cde570a6848c41b220d333a95995d0b935fd3973a197beb0f0674",
+   "key": "tb",
+   "pitch": 61
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C3_v2_1.wav",
+   "bytes": 1612016,
+   "sha256": "6858987188e6e87a24ea6b37d0f3c07921e8f891adafbdbd2c72bb8f7241e8ab",
+   "key": "tb",
+   "pitch": 60
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D#1_v2_1.wav",
+   "bytes": 1166532,
+   "sha256": "eecd696f213cda2f402ca84eb1af244d29c6006fd3f4bb7853854ab892eaeaa7",
+   "key": "tb",
+   "pitch": 39
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D#3_v2_1.wav",
+   "bytes": 2429760,
+   "sha256": "12df341a13615a9f1676a3b04cee91d1853649907243adbdd52675d833594394",
+   "key": "tb",
+   "pitch": 63
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_D2_v2_1.wav",
+   "bytes": 1733144,
+   "sha256": "f71a6d3914ac0daa656553cbd2b50af560897fd31920fb578ac85313d2787b36",
+   "key": "tb",
+   "pitch": 50
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F1_v2_1.wav",
+   "bytes": 1400820,
+   "sha256": "44939c24af3cc64bb5324830838d23ee2489ca90e4b679592e2535f86ec6418d",
+   "key": "tb",
+   "pitch": 41
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F2_v2_1.wav",
+   "bytes": 1752628,
+   "sha256": "9d4d0eeef23a823416724e150deebb141f85d5ff1a90226e947bc4ba13c00597",
+   "key": "tb",
+   "pitch": 53
+  },
+  {
+   "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F3_v2_1.wav",
+   "bytes": 2127892,
+   "sha256": "3ef29a754b2cfcaa8c27b5a8a3c807247d606c8cf95650941cee295e8011cfeb",
+   "key": "tb",
+   "pitch": 65
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_C2_pp_RR1.wav",
+   "bytes": 1866674,
+   "sha256": "965d05d098e65226bfebbfff2951aa649d527c4a90545e6437e8ced9d703de08",
+   "key": "pn",
+   "pitch": 36
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_C3_pp_RR1.wav",
+   "bytes": 1252962,
+   "sha256": "2fbe80d44b96c24980762eb805594cff6b84a5b4ed06ddfed70a8f8c692b856f",
+   "key": "pn",
+   "pitch": 48
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_C4_pp_RR1.wav",
+   "bytes": 1948154,
+   "sha256": "0354bf405b644eb16b0d1223e304de93b4abef4e2191c552665563784d40f1ea",
+   "key": "pn",
+   "pitch": 60
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_C5_pp_RR1.wav",
+   "bytes": 1573878,
+   "sha256": "e0d5353f67afe55e4d6d49253651f2a8aa0c456603f538175e103769e1e1e73c",
+   "key": "pn",
+   "pitch": 72
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_G2_pp_RR1.wav",
+   "bytes": 2302416,
+   "sha256": "3ac70e5610a9fd33e0b5512fdd29a29e2d4abeecea7edda53644cab5a16a6aa8",
+   "key": "pn",
+   "pitch": 43
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_G3_pp_RR1.wav",
+   "bytes": 1805230,
+   "sha256": "328f35968d8c52f854baae364529e41d4b1eeffc3c42de6fefe506617ddb4e88",
+   "key": "pn",
+   "pitch": 55
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_G4_pp_RR1.wav",
+   "bytes": 1840722,
+   "sha256": "23c25a7d2757a0aaca9292b6e9a9197223fd34a946dc4fa19883fda1f7bed9a2",
+   "key": "pn",
+   "pitch": 67
+  },
+  {
+   "path": "Keys/Upright Nr1/UR1_G5_pp_RR1.wav",
+   "bytes": 1531990,
+   "sha256": "6006fc831f64d3f459825d58d5a51474ba77d59a009bd8282788abb410f7c174",
+   "key": "pn",
+   "pitch": 79
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_A2_v2_RR1.wav",
+   "bytes": 893588,
+   "sha256": "a0f0d6a225e5a31debd902b518b96987b322e064bd38c29f891196c06ed4b7be",
+   "key": "cs1",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_A2_v2_RR2.wav",
+   "bytes": 871292,
+   "sha256": "ddec2ced000c1e948a32c9d4d1dc8625ff52c60fd37df89948aace604c736df2",
+   "key": "cs2",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_B1_v2_RR1.wav",
+   "bytes": 476396,
+   "sha256": "3883a65c6d301bf6f61b21d5ec6e27f9740ba219b5b022a9e5f3a67c62aeaa2a",
+   "key": "cs1",
+   "pitch": 47
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_B1_v2_RR2.wav",
+   "bytes": 527474,
+   "sha256": "d59af5e67b221405d69294434f72b2e3523cbf88f378bc888136839a5f4eff7a",
+   "key": "cs2",
+   "pitch": 47
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_C1_v2_RR1.wav",
+   "bytes": 853964,
+   "sha256": "92de035cdbfab6e41f94115b2c23716a9e93554a4c23c1cc4b946f7492d9c927",
+   "key": "cs1",
+   "pitch": 36
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_C1_v2_RR2.wav",
+   "bytes": 926798,
+   "sha256": "3ddc16dc8f2a95c80388e20ebaa2e5a418bc66255927dd8b2b92cc0e4976f045",
+   "key": "cs2",
+   "pitch": 36
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_D2_v2_RR1.wav",
+   "bytes": 896108,
+   "sha256": "c647723304b5f4b2d3af02739017e38bc4e85244c15355ebd6f8443c1445b5ab",
+   "key": "cs1",
+   "pitch": 50
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_D2_v2_RR2.wav",
+   "bytes": 783068,
+   "sha256": "798af63a9273d686805c94427fe977c13362ba3263357ba5f1ec7db38efc628e",
+   "key": "cs2",
+   "pitch": 50
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_E1_v2_RR1.wav",
+   "bytes": 459140,
+   "sha256": "c7fec3551d21e326c2478ce9073cf8239485de835042c01e34c85fd692bf1ff4",
+   "key": "cs1",
+   "pitch": 40
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_E1_v2_RR2.wav",
+   "bytes": 494612,
+   "sha256": "3ef89c9e64a719046cc77dd06af6cda941d0dace8556e24d6bf3ae12fc00a735",
+   "key": "cs2",
+   "pitch": 40
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_F2_v2_RR1.wav",
+   "bytes": 339830,
+   "sha256": "840ea94753ece4334d62da823cd74a83c3fc8ff28166ff8a71f589d75fc6e591",
+   "key": "cs1",
+   "pitch": 53
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_F2_v2_RR2.wav",
+   "bytes": 399308,
+   "sha256": "f00536e596eadd7b61f944f812e7d08683ee0d7ddfedac6573516657585dfbbe",
+   "key": "cs2",
+   "pitch": 53
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_G1_v2_RR1.wav",
+   "bytes": 856028,
+   "sha256": "7f536c013e9e24c0cde3577416bf27111b741fd331a0d041ff75e53eaa6102fa",
+   "key": "cs1",
+   "pitch": 43
+  },
+  {
+   "path": "Strings/Cello Section/spic/spic_G1_v2_RR2.wav",
+   "bytes": 755624,
+   "sha256": "cfdd4fae88dd559359ef65836663cf8d324f2f1f4bd81e2bc6f4e751251244c5",
+   "key": "cs2",
+   "pitch": 43
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_A2_v1_1.wav",
+   "bytes": 2336738,
+   "sha256": "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284",
+   "key": "ce1",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+   "bytes": 3082676,
+   "sha256": "b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0",
+   "key": "ce3",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+   "bytes": 2372492,
+   "sha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee",
+   "key": "ce1",
+   "pitch": 47
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_B1_v3_1.wav",
+   "bytes": 3372962,
+   "sha256": "8331a0e13f41243efab111f9b5e9185524c27ee48631269acecafc954ab7eaa8",
+   "key": "ce3",
+   "pitch": 47
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_B3_v1_1.wav",
+   "bytes": 1690082,
+   "sha256": "bd25d66c1c4e73f5827bf3b931244e51ec8388594d8004529a762be81258097f",
+   "key": "ce1",
+   "pitch": 71
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_B3_v3_1.wav",
+   "bytes": 2865086,
+   "sha256": "1c8b571516ac503df871bbea74756dfc3813b4bc10a76921d231afb0175cdbf1",
+   "key": "ce3",
+   "pitch": 71
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+   "bytes": 2347376,
+   "sha256": "abdcea431f384e135c469b0f3e4ac2a437f282f521dc5bcbe22abc221536e8de",
+   "key": "ce1",
+   "pitch": 36
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_C1_v3_1.wav",
+   "bytes": 3335948,
+   "sha256": "19195ab85ab71626bd11e7100febdaeeba1c237ff5887b934fd0ffd8dfad82cb",
+   "key": "ce3",
+   "pitch": 36
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
+   "bytes": 2444174,
+   "sha256": "a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1",
+   "key": "ce1",
+   "pitch": 60
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_C3_v3_1.wav",
+   "bytes": 3019394,
+   "sha256": "51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b",
+   "key": "ce3",
+   "pitch": 60
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+   "bytes": 2550956,
+   "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8",
+   "key": "ce1",
+   "pitch": 50
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+   "bytes": 3291368,
+   "sha256": "fc946615cd6550570c8f05d61c0d59b9079bf9daba8bf25be7943487fea5a7ae",
+   "key": "ce3",
+   "pitch": 50
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+   "bytes": 2468348,
+   "sha256": "de31a61b02d4e1d5a79b8bc432b0f35fe2e434290ad34402cc0f2dd7dc278cde",
+   "key": "ce1",
+   "pitch": 40
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_E1_v3_1.wav",
+   "bytes": 3080426,
+   "sha256": "ee190b95be4f2416b9f41d248d255a4d7067b722f9b21482b30bc9872a9bb0d1",
+   "key": "ce3",
+   "pitch": 40
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_E3_v1_1.wav",
+   "bytes": 2456672,
+   "sha256": "d2f961e30bf64021cf4acbd88e0e7a1fd1840943ae78c62a711bcce3d109216e",
+   "key": "ce1",
+   "pitch": 64
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_E3_v3_1.wav",
+   "bytes": 3278270,
+   "sha256": "24a7ffdc23087026c4ef2d421441253c71490df9cf0757e93ffb14b4e61481ef",
+   "key": "ce3",
+   "pitch": 64
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_F2_v1_1.wav",
+   "bytes": 2186012,
+   "sha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901",
+   "key": "ce1",
+   "pitch": 53
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_F2_v3_1.wav",
+   "bytes": 3062696,
+   "sha256": "d965197faf2e6ab8675f1d65505e5ba934a5ab769412d314bad94133e18f24d0",
+   "key": "ce3",
+   "pitch": 53
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+   "bytes": 2161700,
+   "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba",
+   "key": "ce1",
+   "pitch": 43
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_G1_v3_1.wav",
+   "bytes": 3370496,
+   "sha256": "e4c61d4ab855ec20ddb69ff608a1c066ff8a779ddd08d1dfe1d534d3a4563ad0",
+   "key": "ce3",
+   "pitch": 43
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
+   "bytes": 2431598,
+   "sha256": "8d658346b8d2054fd534b3222b5d7a23196d22a83a68c3a04ffb76b21853a3db",
+   "key": "ce1",
+   "pitch": 67
+  },
+  {
+   "path": "Strings/Cello Section/susvib/susvib_G3_v3_1.wav",
+   "bytes": 3335768,
+   "sha256": "17df597c259a849870aa25e9fbfa6093371851f83ba7b9deb9cb9e1ec11463a7",
+   "key": "ce3",
+   "pitch": 67
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_A3_v2_rr1.wav",
+   "bytes": 213020,
+   "sha256": "f6baadc442ac3ae31076ff746ed2415f347e7260600ef05069ce7894cb147884",
+   "key": "vs1",
+   "pitch": 69
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_A3_v2_rr2.wav",
+   "bytes": 200880,
+   "sha256": "e55ce26b701a574ef0800814abf1fa031cebaddaeed46961828a560b8dcdba13",
+   "key": "vs2",
+   "pitch": 69
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_B2_v2_rr1.wav",
+   "bytes": 381464,
+   "sha256": "1d9b8a9047d11b06750c24bb783c8925ac300135235a94ce64c6c78934eb712f",
+   "key": "vs1",
+   "pitch": 59
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_B2_v2_rr2.wav",
+   "bytes": 348488,
+   "sha256": "e69d80890f3b724b0981a80bd55a3f3b2811c7164b78479905481a07dfe61d07",
+   "key": "vs2",
+   "pitch": 59
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_C2_v2_rr1.wav",
+   "bytes": 497616,
+   "sha256": "ca9f0a63b8ddeabd604ab9a572ea8fd87b35b27d5a940d9b6a7dfcde2092dd79",
+   "key": "vs1",
+   "pitch": 48
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_C2_v2_rr2.wav",
+   "bytes": 547260,
+   "sha256": "247d254386effbd36e7ddbf00f677c4ae211a81b5f19f2d93a66a5fc2117cf89",
+   "key": "vs2",
+   "pitch": 48
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_D3_v2_rr1.wav",
+   "bytes": 229276,
+   "sha256": "7eab07c87ffc99ffed8ce111ff297e6bde95350136cf93db706d4f658c96570c",
+   "key": "vs1",
+   "pitch": 62
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_D3_v2_rr2.wav",
+   "bytes": 272300,
+   "sha256": "c500f1199fb2182adab4a7d67a0a687b02f0748736f0df973fbf4b7b93d801da",
+   "key": "vs2",
+   "pitch": 62
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_E2_v2_rr1.wav",
+   "bytes": 271708,
+   "sha256": "bb1336173a9640ffc6cc18ca4a18b7eeeb8d9128978e3ab337a863ac35a04d3b",
+   "key": "vs1",
+   "pitch": 52
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_E2_v2_rr2.wav",
+   "bytes": 214036,
+   "sha256": "3613f4aa65b65e32d8dea63cdcc1c508a67086f7509e017a14f2be19086240ed",
+   "key": "vs2",
+   "pitch": 52
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_F3_v2_rr1.wav",
+   "bytes": 157156,
+   "sha256": "96f7e921c5c929d225d63a3615afa2aacd5c2901fc66ec79b26ddd56d832efb9",
+   "key": "vs1",
+   "pitch": 65
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_F3_v2_rr2.wav",
+   "bytes": 139780,
+   "sha256": "fd32cf80809378517941a24eac6bf9fefebd0a87405cbfac37eaf1b943c0f28f",
+   "key": "vs2",
+   "pitch": 65
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_G2_v2_rr1.wav",
+   "bytes": 211020,
+   "sha256": "ebd5f73e697f3d68e263429c9ca62337bb20982316b959487c4f4c9efa44a5cf",
+   "key": "vs1",
+   "pitch": 55
+  },
+  {
+   "path": "Strings/Viola Section/spic/Violas_spic_G2_v2_rr2.wav",
+   "bytes": 248216,
+   "sha256": "c07030e1279a1d9affd9718491f280dc7b5d81a5022577e87080b8b659393e79",
+   "key": "vs2",
+   "pitch": 55
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v1.wav",
+   "bytes": 1979216,
+   "sha256": "5b3ff9f991642a6dc2fdad56a7d94f581077d2c4082cc1ed89156737716ff22c",
+   "key": "vn1",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_A2_v2.wav",
+   "bytes": 2231504,
+   "sha256": "db6bad06c78577a105f6c2a5dc5c7ac0643c36e6904742411f0506dd9d6fa84b",
+   "key": "vn2",
+   "pitch": 57
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+   "bytes": 1890316,
+   "sha256": "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7",
+   "key": "vn1",
+   "pitch": 69
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+   "bytes": 1671704,
+   "sha256": "3fc4a9e22037643fce11e755da72c61c664893f83e637c24a7b5c2d3824ab986",
+   "key": "vn2",
+   "pitch": 69
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v1.wav",
+   "bytes": 2314360,
+   "sha256": "1a873970a86da78ed8c9aa068303958496c34eee6fa94fcab39d499dbdfb7826",
+   "key": "vn1",
+   "pitch": 59
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+   "bytes": 2373380,
+   "sha256": "a822fd195e60881afac5e0801d8d494b782a8f6787a08f3c711f5e00290b3fb6",
+   "key": "vn2",
+   "pitch": 59
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav",
+   "bytes": 2056964,
+   "sha256": "ec4cea41ac77f251bf5f4158fe9cbeeae13755e3785106e505808de18fdddc0d",
+   "key": "vn1",
+   "pitch": 83
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+   "bytes": 1923744,
+   "sha256": "bdb85532f47e4ebd681f9617a415116e7e5aeb786dce2eeab5ab9b93c1b31644",
+   "key": "vn2",
+   "pitch": 83
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+   "bytes": 2063320,
+   "sha256": "c07edd5b2119fa1da2207aba996961b50dd616f69bbcf2300ab271bc6c16239f",
+   "key": "vn1",
+   "pitch": 72
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+   "bytes": 2017512,
+   "sha256": "5857387b40c412f756ef281c1171247664432a4e5078c98142d595d15cd92ef9",
+   "key": "vn2",
+   "pitch": 72
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+   "bytes": 2061808,
+   "sha256": "583e660bc5daa4e094aef5fc014fbb92751040be8741ed7a16847306a1fe0a99",
+   "key": "vn1",
+   "pitch": 62
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v2.wav",
+   "bytes": 2457908,
+   "sha256": "77893dbf1ea1be8c40ad756d16b916298e6b1b0742495e9853e020375592357c",
+   "key": "vn2",
+   "pitch": 62
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav",
+   "bytes": 2116352,
+   "sha256": "f8d870457826c94270b9c3ead8e8ec02cb7e6c4a3481cded055641b7fab7df62",
+   "key": "vn1",
+   "pitch": 86
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+   "bytes": 1976276,
+   "sha256": "0c2ca9de723bed0a0968e32126b934f778cd678b367a29e7fde91004daf84daf",
+   "key": "vn2",
+   "pitch": 86
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav",
+   "bytes": 2315540,
+   "sha256": "787fb4bcfb47d5c88ee1573c8db15f32d345386301be4a8eea6a825847413ae2",
+   "key": "vn1",
+   "pitch": 76
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav",
+   "bytes": 1702620,
+   "sha256": "030c09a631ebbc7304fc0b47bb5c346cd646e7451d9fdc531870f2534c60d9e9",
+   "key": "vn2",
+   "pitch": 76
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav",
+   "bytes": 1585612,
+   "sha256": "8dc13d197373f0d1fe1b0744de57796800bde372906d3667398c55d473a383ea",
+   "key": "vn1",
+   "pitch": 66
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v2.wav",
+   "bytes": 1720800,
+   "sha256": "d7bc6b4c259b9543de4fe66228ee107205b8f539c8d7c1de71f5781d45a14fc7",
+   "key": "vn2",
+   "pitch": 66
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v1.wav",
+   "bytes": 2341712,
+   "sha256": "feb96c5064fbef43087c495d61a9cab9f70ff1be5b22905147c1f86d5f89547c",
+   "key": "vn1",
+   "pitch": 55
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_G2_v2.wav",
+   "bytes": 2681324,
+   "sha256": "c0b06a23f0245c042f0609dc0db704adc14bfc9ea8a34cb5c97d80096715a0e6",
+   "key": "vn2",
+   "pitch": 55
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+   "bytes": 2330236,
+   "sha256": "ed2a89cf254432d2af073699fa43ebfa16cfbc5552c7fc964a184fc434eaaa39",
+   "key": "vn1",
+   "pitch": 79
+  },
+  {
+   "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+   "bytes": 2150136,
+   "sha256": "a1d6d5a0397541692e2f88a0cd9820eabe90407784ee631aa3bfa74772637a65",
+   "key": "vn2",
+   "pitch": 79
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/bass/bdrum_fff_1.wav",
+   "bytes": 1991002,
+   "sha256": "b4b563c46d784d5a136db30d0ecd7d70dbb977f3cd80ad0eb72414afbf481095"
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/bass/bdrum_muted_ff_1.wav",
+   "bytes": 785950,
+   "sha256": "e480c320e2a256870372e64babfb5a07b28920370013717b8061701e0ee9b216"
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/other/ethnic/giant/mallet/EthnicLargeMallet_hit_f_1.wav",
+   "bytes": 399286,
+   "sha256": "c86d5c878870529a8cec65d101849c8b87daf80c0360bebe2842927c1dfb9da1"
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/other/ethnic/giant/sticks/EthnicLargeSticks_hit_f_1.wav",
+   "bytes": 418000,
+   "sha256": "da41a4551e00858cfca797fe0f34ee9a359a2663417e86b15f0aa51b34568787"
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/snare/drum3_marching/snare3_rimshot_ff_1.wav",
+   "bytes": 128524,
+   "sha256": "91101d076fd1c83be1fcdb98ad3ab4a0b0c8bbcbe11910537cad71c2c7a018f8"
+  },
+  {
+   "path": "VSCO 1 Percussion/drums/tenor/tenor_lower/tenor_f_1.wav",
+   "bytes": 439828,
+   "sha256": "9c3b1d9c840a9dd884121f7dd6841368ca69e1465f1de864b82f05cc368d84c2"
+  },
+  {
+   "path": "VSCO 1 Percussion/varMetal/Cymbals/clash/crash_hit_ff_loose.wav",
+   "bytes": 2121328,
+   "sha256": "6df0292c3988665e9a4b35aabbc44699a9849d2df5bce8b835b0f1b2529381f9"
+  },
+  {
+   "path": "VSCO 1 Percussion/varMetal/Cymbals/susp/susp_hit_softmall_f.wav",
+   "bytes": 1490614,
+   "sha256": "fcb49198999687cb567612408e8e384a22f3db14ac91b7d830b9fc113384f709"
+  },
+  {
+   "path": "VSCO 1 Percussion/varMetal/Cymbals/susp/susp_hit_softmall_roll2_cresc.wav",
+   "bytes": 2547556,
+   "sha256": "2cf99abadc7afc632a035d5c8f61b2d4ba85a94d0d2905c5a68d99ba44e4c983"
+  },
+  {
+   "path": "VSCO 1 Percussion/varMetal/Gong/gong_hit_f.wav",
+   "bytes": 8040220,
+   "sha256": "a8542773d296434a33105c9522f87c39a62ebd07bf5831a0fb8c34a6c1a93c37"
+  },
+  {
+   "path": "VSCO 1 Percussion/varMetal/various/windchimes_slowDesc1.wav",
+   "bytes": 2840494,
+   "sha256": "cedadce44c8f82edf0f6fb145a2b9bcdda03912fe95981b4c17d82a40a23db4a"
+  }
+ ]
+}
