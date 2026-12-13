@@ -5,6 +5,17 @@ import numpy as np
 from .dsp import RATE, env, filt
 
 
+def _per_sample(v, n, name):
+    """A scalar, or a length-n vector from shape (n,) or (n, 1)."""
+    if not isinstance(v, np.ndarray):
+        return v
+    if v.ndim == 2 and v.shape[1] == 1:
+        v = v[:, 0]
+    if v.shape != (n,):
+        raise ValueError(f"{name} must be a scalar or have shape ({n},) or ({n}, 1), not {v.shape}")
+    return v
+
+
 class Mixer:
     def __init__(self, seconds, rate=RATE):
         self.rate = rate
@@ -17,8 +28,13 @@ class Mixer:
 
     def add(self, start, x, g, pan=0, send=0.3, bus=None):
         """Mix x at start seconds into bus (default dry) and send * signal into the reverb send.
-        g and pan may be scalars or per-sample arrays. Audio outside the buses is dropped."""
+        g and pan may be scalars or per-sample arrays of shape (len(x),) or (len(x), 1), such as curve()
+        sliced to the clip. Audio outside the buses is dropped."""
         bus = self.dry if bus is None else bus
+        if x.ndim not in (1, 2) or x.ndim == 2 and x.shape[1] not in (1, 2):
+            raise ValueError(f"x must have shape (n,), (n, 1) or (n, 2), not {x.shape}")
+        g = _per_sample(g, len(x), "gain")
+        pan = _per_sample(pan, len(x), "pan")
         a = round(start * self.rate)
         i = max(0, -a)
         j = min(self.n - a, len(x))

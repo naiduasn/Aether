@@ -29,7 +29,7 @@ def pcm_sha256(path):
     """SHA-256 of interleaved signed 24-bit little-endian PCM, header excluded, and the frame count.
     Matches `ffmpeg -i FILE -f s24le - | shasum -a 256` for 24-bit WAV."""
     if sf.info(path).subtype != "PCM_24":
-        raise ValueError(path + " is not 24-bit PCM")
+        raise ValueError(f"{path} is not 24-bit PCM")
     x, _ = sf.read(path, dtype="int32")
     b = (x.reshape(-1) >> 8).astype("<i4").view(np.uint8).reshape(-1, 4)[:, :3]
     return hashlib.sha256(b.tobytes()).hexdigest(), len(x)

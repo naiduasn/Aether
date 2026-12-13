@@ -25,6 +25,8 @@ class Bank:
         """Up to 6 s of a sample, folded toward center, trimmed to its onset, normalized by peak frame RMS."""
         if name not in self._cache:
             x, r = sf.read(self.folder / (name + ".wav"), always_2d=True)
+            if not len(x) or not np.abs(x).max() > 0:
+                raise ValueError(f"{name}.wav is empty or silent")
             # center the predominant energy while retaining the room and mic pair
             x = x[: 6 * r]
             if x.shape[1] == 1:
@@ -32,9 +34,12 @@ class Bank:
             x = 0.68 * x.mean(axis=1)[:, None] + 0.32 * x
             x = x[max(0, np.argmax(abs(x).max(1) > abs(x).max() * 0.022) - round(0.004 * r)) :]
             frame = r // 16
-            amp = np.sqrt(
-                np.mean(x[: len(x) // frame * frame].reshape(-1, frame * 2) ** 2, axis=1)
-            )
+            if len(x) < frame:  # a tap shorter than one analysis frame is its own frame
+                amp = np.sqrt(np.mean(x**2, keepdims=True))
+            else:
+                amp = np.sqrt(
+                    np.mean(x[: len(x) // frame * frame].reshape(-1, frame * 2) ** 2, axis=1)
+                )
             self._cache[name] = x / np.max(amp), r
         return self._cache[name]
 

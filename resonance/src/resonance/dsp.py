@@ -35,9 +35,10 @@ def env(t, a, r, d=None):
     """Sine-squared attack over a seconds and release over r seconds, ending at d."""
     if d is None:
         d = t[-1]
-    return (
-        np.sin(1.570796 * clip(t / a)) ** 2 * np.sin(1.570796 * clip((d - t) / r)) ** 2
-    )
+    # a or r of zero (or less) is an instant step: full level from t = 0, silent from t = d
+    up = np.sin(1.570796 * clip(t / a)) ** 2 if a > 0 else (t >= 0) * 1.0
+    down = np.sin(1.570796 * clip((d - t) / r)) ** 2 if r > 0 else (t < d) * 1.0
+    return up * down
 
 
 def noise(rng, t, lo, hi, rate=RATE):

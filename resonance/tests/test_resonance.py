@@ -3,6 +3,8 @@ The Windward and Lantern checks need the instruments from `make score` and are s
 
 import ast
 import hashlib
+import importlib.util
+import io
 import json
 import shutil
 import subprocess
@@ -10,9 +12,11 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
-from resonance import Bank, Mixer, drift, filt, hall, master, pcm_sha256, pitch_of, time, write
+import soundfile as sf
+from resonance import Bank, Mixer, drift, env, filt, hall, master, pcm_sha256, pitch_of, time, write
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
@@ -73,10 +77,108 @@ class Package(unittest.TestCase):
                 out = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "s24le", "-"], capture_output=True, check=True)
                 self.assertEqual(out.stdout, expected)
 
+    def test_per_sample_gain_and_pan_accept_columns_and_reject_other_shapes(self):
+        m = Mixer(1, 48)
+        ramp = m.curve([0, 1], [0, 1])
+        m.add(-0.5, np.ones(48), ramp, pan=ramp * 0, send=0.5)
+        self.assertEqual(m.dry.shape, (48, 2))
+        self.assertTrue(np.array_equal(m.dry[:24, 0], ramp[24:, 0]))
+        self.assertFalse(m.dry[24:].any())
+        self.assertTrue(np.array_equal(m.send, 0.5 * m.dry))
+        for bad in (np.ones((48, 2)), np.ones(47), np.ones((48, 1, 1))):
+            with self.assertRaises(ValueError):
+                m.add(0, np.ones(48), bad)
+            with self.assertRaises(ValueError):
+                m.add(0, np.ones(48), 1, pan=bad)
+        with self.assertRaises(ValueError):
+            m.add(0, np.ones((48, 3)), 1)
+
+    def test_zero_attack_or_release_is_a_step_without_nans(self):
+        t = time(0.001)
+        self.assertTrue(np.array_equal(env(t, 0, 0), (t < t[-1]) * 1.0))
+        self.assertAlmostEqual(env(t, 0, 0.0005)[0], 1)
+
+    def test_short_taps_load_and_silent_or_empty_samples_are_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            sf.write(Path(d) / "tap.wav", np.full((100, 2), 0.1), 48000)
+            sf.write(Path(d) / "zero.wav", np.zeros((4000, 2)), 48000)
+            sf.write(Path(d) / "empty.wav", np.zeros((0, 2)), 48000)
+            bank = Bank(d)
+            x, _ = bank.load("tap")
+            self.assertTrue(np.isfinite(x).all() and np.allclose(x, 1))
+            for name in ("zero", "empty"):
+                for _ in range(2):  # a refused sample is never cached
+                    with self.assertRaises(ValueError):
+                        bank.load(name)
+            self.assertEqual(list(bank._cache), ["tap"])
+
+    def test_short_hall_drops_reflections_outside_the_response_and_keeps_draws(self):
+        a, b = np.random.default_rng(5), np.random.default_rng(5)
+        send = np.zeros((480, 2))
+        send[0] = 1
+        wet = hall(send, a, length=0.1, reflections=((0.001, 0.5), (0.117, 0.11)))
+        self.assertTrue(np.isfinite(wet).all() and wet.any())
+        for _ in range(2):
+            b.standard_normal(3 * 4800)
+            for _ in range(2):
+                b.uniform(-0.004, 0.004)
+                b.choice([-1, 1])
+        self.assertEqual(a.random(), b.random())
+        with self.assertRaises(ValueError):
+            hall(send, a, length=0)
+
+    def test_pcm_hash_refuses_other_subtypes_with_a_clear_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "f.wav"
+            sf.write(path, np.zeros((10, 2)), 48000, subtype="FLOAT")
+            with self.assertRaisesRegex(ValueError, "not 24-bit PCM"):
+                pcm_sha256(path)
+
     def test_pitch_names(self):
         self.assertEqual(pitch_of("UR1_C4_pp_RR1"), 72)
         self.assertEqual(pitch_of("VlnEns_susVib_F#3_v1"), 66)
         self.assertIsNone(pitch_of("gong_hit_f"))
+
+
+class Fetch(unittest.TestCase):
+    """fetch.py checks size and SHA-256 unconditionally. Offline: downloads are faked."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("windward_fetch", MUSIC / "fetch.py")
+        self.fetch = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.fetch)
+        self.dir = tempfile.TemporaryDirectory()
+        self.fetch.folder = Path(self.dir.name)
+        self.good = b"RIFF" + bytes(100)
+        self.entry = {"path": "Keys/x.wav", "bytes": len(self.good), "sha256": hashlib.sha256(self.good).hexdigest()}
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def run_fetch(self, body):
+        with mock.patch.object(self.fetch.rq, "urlopen", return_value=io.BytesIO(body)) as get, \
+             mock.patch.object(self.fetch.time, "sleep"), mock.patch("builtins.print"):
+            self.fetch.fetch(self.entry)
+        return get.call_count
+
+    def test_verified_download_is_written(self):
+        self.assertEqual(self.run_fetch(self.good), 1)
+        self.assertEqual((self.fetch.folder / "x.wav").read_bytes(), self.good)
+        self.assertEqual(self.run_fetch(self.good), 0)
+
+    def test_wrong_content_or_size_is_never_written(self):
+        for body in (self.good[:-1] + b"x", self.good + b"x"):
+            with self.assertRaises(RuntimeError):
+                self.run_fetch(body)
+            self.assertFalse((self.fetch.folder / "x.wav").exists())
+
+    def test_damaged_cache_is_replaced(self):
+        (self.fetch.folder / "x.wav").write_bytes(self.good[:-1] + b"x")
+        self.assertEqual(self.run_fetch(self.good), 1)
+        self.assertEqual((self.fetch.folder / "x.wav").read_bytes(), self.good)
+
+    def test_check_is_not_an_assert(self):
+        self.assertNotIn("assert", (MUSIC / "fetch.py").read_text())
 
 
 def render(cmd, cwd):
