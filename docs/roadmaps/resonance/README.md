@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — R0.1 package, R0.1a in review.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event now has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement and cue times still live in each example. Milestones after R0.1a are planned.
+**Current baseline — R0.1a independent streams.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event now has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement and cue times still live in each example. Milestones after R0.1a are planned.
 
-**Current priority — R0.1a review.** R0.1 is complete. Listen to the v1 mix against the original and accept or adjust the [intentional differences](#r01a--independent-random-streams) before R0.2 retimes cues from Director. Keep audio rendering independent of Metal.
+**Next priority — R0.2 cue playback.** Use Director's exported integer positions to retime the reveal in the reviewed v1 mix. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -56,9 +56,9 @@ The original score shared one generator across notes, effects and the hall respo
 | Move the first drum row to the end | 12 of 541 | identical | 0 of 541, whole PCM identical | identical |
 | Start bar E 0.3 s later | 329 of 516 | changed | 0 of 516 | identical |
 
-With v1, the summed pre-master mix differs by less than one 24-bit step before each edit begins; the residue is FFT convolution roundoff. After the edit, reverb tails and the whole-file master gain spread differences as expected. *Status: objective proof complete, listening review outstanding.*
+With v1, the summed pre-master mix differs by less than one 24-bit step before each edit begins; the residue is FFT convolution roundoff. After the edit, reverb tails and the whole-file master gain spread differences as expected. The tests also move the closing chord to the top of the table. All 541 isolated events and the room response remain identical. The comparison counts any missing unrelated event as a change.
 
-**Intentional differences.** Every random draw now comes from a different generator, so each performance is a new realization of the same notes. Timing jitter, pad phases, ostinato velocity, drum tuning and noise textures change within their original ranges. The room is a new noise realization with the same bands, decay and reflection levels, but different reflection jitter and signs. The wet bus is 1.7 dB louder in RMS while dry music and effects change by 0.02 dB. After mastering, both versions measure −13.8 LUFS with a −1.3 dB true peak. Loudness range rises from 6.6 to 7.4 LU. Use the reviewed new mix for R0.2.
+**Intentional differences.** Every random draw now comes from a different generator, so each performance is a new realization of the same notes. Timing jitter, pad phases, ostinato velocity, drum tuning and noise textures change within their original ranges. The room is a new noise realization with the same bands, decay and reflection levels, but different reflection jitter and signs. The wet bus is 1.7 dB louder in RMS while dry music and effects change by 0.02 dB. After mastering, both versions measure −13.8 LUFS with a −1.3 dB true peak. Loudness range rises from 6.6 to 7.4 LU. In a model listening review of both full mixes and [matched excerpts](../../../examples/windward/music/README.md#compare-the-mixes) at 16 kHz, the longer-sounding tails left the piano, gate hush and reveal clear. Keep the v1 room level for R0.2. This review did not assess full-band stereo playback.
 
 ### R0.2 · Cue playback
 

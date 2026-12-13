@@ -90,9 +90,9 @@ def run(streams, edit=None, instruments="instruments"):
 
 
 def compare(base, edited, ids):
-    common = sorted(set(base["events"]) & set(edited["events"]))
-    unaffected = [e for e in common if not affected(e, ids)]
-    changed = [e for e in unaffected if base["events"][e] != edited["events"][e]]
+    all_ids = sorted(set(base["events"]) | set(edited["events"]))
+    unaffected = [e for e in all_ids if not affected(e, ids)]
+    changed = [e for e in unaffected if base["events"].get(e) != edited["events"].get(e)]
     only = sorted(set(base["events"]) ^ set(edited["events"]))
     starts = [r["starts"][e] for r in (base, edited) for e in r["starts"] if affected(e, ids)]
     onset = min(starts) if starts else None
@@ -109,7 +109,7 @@ def compare(base, edited, ids):
         "unaffected_identical": len(unaffected) - len(changed),
         "unaffected_changed": len(changed),
         "changed_examples": changed[:6],
-        "events_only_in_one_render": [e for e in only if not affected(e, ids)] or only,
+        "events_only_in_one_render": only,
         "room_ir_identical": base["ir"].tobytes() == edited["ir"].tobytes(),
         "room_ir_max_abs_difference": float(np.abs(base["ir"] - edited["ir"]).max()),
         "watched_isolated_signals": watched,

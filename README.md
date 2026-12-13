@@ -55,7 +55,7 @@ make preview
 open output/Windward-preview.mp4
 ```
 
-This renders all 36 seconds at 960 × 402. The first preview is silent. For the original soundtrack, install uv, run `make score` and repeat `make preview`. See the [film guide](examples/windward) for 4K export and verification.
+This renders all 36 seconds at 960 × 402. The first preview is silent. For the v1 soundtrack, install uv, run `make score` and repeat `make preview`. The [music guide](examples/windward/music/) includes the original mix and matched excerpts. See the [film guide](examples/windward) for 4K export and verification.
 
 ## Examples
 

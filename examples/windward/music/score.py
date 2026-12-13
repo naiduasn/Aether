@@ -221,6 +221,12 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
     tap(event_id, bus, first_sample, pair, send), if given, sees every contribution exactly as summed."""
     if streams not in ("v1", "legacy"):
         raise ValueError(f"streams must be 'v1' or 'legacy', not {streams!r}")
+    ids = set()
+    for rows in cues.values():
+        for eid, *_ in rows:
+            if eid in ids:
+                raise ValueError(f"duplicate event ID: {eid}")
+            ids.add(eid)
     shared = np.random.default_rng(SEED)  # legacy: one generator, in the original draw order
     used = set()
     current = [None]
@@ -362,8 +368,8 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
         if final:
             line(bid + ".horn", "hn2", st, ch[1], d, 0.21 * v, -0.41, 0.21, 0.32, (0.8, 1, 0.87))
             piano(bid + ".piano", st + 0.03, ch[-1] + 12, 0.33 * v, min(2.8, d + 1))
-        if st == 33:
-            break
+        if bid == "bar.M":
+            continue  # The final chord has no grid, regardless of table order.
         for i in range(round(d / 0.1875)):
             if st == 21.40:
                 at = 21.375 + i * 0.1875

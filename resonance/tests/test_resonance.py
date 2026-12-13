@@ -317,6 +317,17 @@ class Examples(unittest.TestCase):
         spec.loader.exec_module(edits)
         lsb = 2.0**-23
         bases = {m: edits.run(m, instruments=MUSIC / "instruments") for m in ("legacy", "v1")}
+        # A closing bar listed first used to terminate the loop, dropping 284 events.
+        def closing_first(cues):
+            cues["bars"].insert(0, cues["bars"].pop())
+
+        with mock.patch.dict(edits.EDITS, {"closing_first": (closing_first, [])}):
+            moved = edits.run("v1", "closing_first", MUSIC / "instruments")
+        self.assertEqual(moved["events"], bases["v1"]["events"])
+        self.assertEqual(moved["ir"].tobytes(), bases["v1"]["ir"].tobytes())
+        del moved["events"]["bar.A.bass"]
+        self.assertEqual(edits.compare(bases["v1"], moved, [])["unaffected_changed"], 1)
+        del moved
         for name, (_, ids) in edits.EDITS.items():
             for mode, base in bases.items():
                 with self.subTest(edit=name, streams=mode):
@@ -333,6 +344,14 @@ class Examples(unittest.TestCase):
                     else:  # the shared generator changes unrelated sound
                         self.assertGreater(r["unaffected_changed"], 10)
                         self.assertEqual(r["room_ir_identical"], name == "reorder")
+
+    def test_duplicate_piano_id_is_rejected_even_without_random_draws(self):
+        spec = importlib.util.spec_from_file_location("windward_score", MUSIC / "score.py")
+        score = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(score)
+        row = score.CUES["intro"][0]
+        with self.assertRaisesRegex(ValueError, "duplicate event ID: intro.1"):
+            score.render({"intro": [row, row]})
 
     def test_lantern_is_reproducible(self):
         with tempfile.TemporaryDirectory() as d:
