@@ -98,6 +98,37 @@
     "tacet": []
    }
   },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -341.56
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -18.84
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -17.36
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -15.82
+   }
+  },
+  "first_note_sample": 2167080,
   "silence_peak_dbfs": -3.82,
   "silence_nonzero_premaster": 96000,
   "silence_nonzero_master": 96000,
@@ -204,6 +235,37 @@
     ]
    }
   },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -35.55
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -15.07
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -16.13
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -15.05
+   }
+  },
+  "first_note_sample": 1921688,
   "silence_peak_dbfs": null,
   "silence_nonzero_premaster": 0,
   "silence_nonzero_master": 0,
@@ -314,6 +376,37 @@
     ]
    }
   },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -23.12
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -31.9
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -27.73
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -26.73
+   }
+  },
+  "first_note_sample": 1922694,
   "silence_peak_dbfs": null,
   "silence_nonzero_premaster": 0,
   "silence_nonzero_master": 0,

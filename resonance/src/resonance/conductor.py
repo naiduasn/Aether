@@ -10,9 +10,9 @@ The arrangement's tempo must pin its cue beat to the reveal cue. A Caesura tempo
 that beat. silences are [start, end) sample ranges that cut the music: each note plays into the mixer of its
 segment (the stretch between silences), and hush() fades every segment to exact zero over `fade` samples as
 its silence begins, so neither a note nor a reverb tail from before a silence sounds in or after it. A note
-scheduled inside a silence, or humanized into one or across its edge, is dropped. The locked melody is never
-made tacet, silenced, started inside a fade or given zero gain: such a score is refused rather than played
-with a missing motif note.
+scheduled inside a silence, or humanized into one or across its edge, is dropped. The melody guard checks onsets, not duration
+or audibility. It refuses a tacet role, nonpositive mood or voice gain, and onsets inside a silence or its
+fade. A later silence can truncate a note, including its attack. Rows report requested sample lengths.
 """
 
 from dataclasses import dataclass, field, replace
@@ -124,6 +124,8 @@ class Conductor:
         self.check(arrangement, moods)
         if len(mixers) != len(self.silences) + 1:
             raise ValueError(f"expected {len(self.silences) + 1} mixers, one per segment, not {len(mixers)}")
+        if any(m.rate != mixers[0].rate for m in mixers[1:]):
+            raise ValueError("segment mixers must share a sample rate")
         rows, dropped = [], []
         for n in arrangement.compose(seed) if notes is None else notes:
             s = arrangement.tempo.at(n.beat).index(mixers[0].rate)

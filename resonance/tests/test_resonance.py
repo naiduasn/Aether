@@ -555,7 +555,16 @@ class Conducting(unittest.TestCase):
         self.assertTrue(mix[:2000].any() and mix[2500:].any())
         self.assertFalse(mix[2000:2500].any())
 
-    def test_the_locked_melody_is_never_lost_or_muted(self):
+    def test_segment_clocks_agree_and_rows_report_requested_length(self):
+        c = Conductor(CUES, "reveal", [(1501, 2500)])
+        with self.assertRaisesRegex(ValueError, "share a sample rate"):
+            c.conduct(conducted({}), MOODS, 1, [Mixer(4, 1000), Mixer(4, 2000)], FakeBank())
+        _, rows, _, mix = conduct(conducted({}), silences=[(1501, 2500)], fade=0)
+        note = next(row for row in rows if row[0] == "m.1")
+        self.assertEqual(note[2:4], (1500, 1010))
+        self.assertFalse(mix[1501:2500].any())
+
+    def test_locked_melody_onsets_refuse_silence_and_zero_gain(self):
         a = conducted({})
         lost = {"tacet": dict(MOODS, lift=Mood(1.0, {"arp": 1.0})),
                 "zero gain": dict(MOODS, lift=Mood(1.0, {"melody": 0.0, "arp": 1.0})),
@@ -1144,9 +1153,15 @@ class Examples(unittest.TestCase):
                 self.assertGreater(x["seed2_accompaniment_changed"], 0)
                 self.assertEqual(x["seed2_silence_nonzero"], 0)
                 self.assertLess(x["premaster_peak_dbfs"], -1)
-        rms = {n: {k: v["rms_dbfs"] for k, v in r[n]["sections"].items()} for n in ("ascent", "release")}
-        self.assertGreater(rms["ascent"]["space"] - rms["ascent"]["storm"], 15)  # crescendo
-        self.assertGreater(rms["release"]["storm"] - rms["release"]["reveal"], 10)  # diminuendo
+        self.assertEqual(before["first_note_sample"], 2167080)
+        for name in ("before", "ascent", "release"):
+            windows = r[name]["equal_windows"]
+            self.assertEqual([row["samples"] for row in windows.values()],
+                             [[1920000, 1952000], [2360000, 2392000], [2556000, 2588000], [2648000, 2680000]])
+        rms = {n: {k: v["rms_dbfs"] for k, v in r[n]["equal_windows"].items()} for n in ("ascent", "release")}
+        self.assertGreater(rms["ascent"]["space"] - rms["ascent"]["storm"], 15)
+        self.assertGreater(rms["release"]["storm"] - rms["release"]["reveal"], 3)
+        self.assertGreater(rms["release"]["reveal"], rms["release"]["before_fade"])
         self.assertEqual((r["ascent"]["melody_instrument"], r["release"]["melody_instrument"]), ("hn1", "pn"))
         self.assertIn("pulse", r["ascent"]["sections"]["space"]["tacet"])
         self.assertEqual(r["ascent"]["sections"]["cloud"]["playing"], ["low:tb", "pad:vn1", "pulse:cs1"])

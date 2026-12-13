@@ -2,7 +2,7 @@
 
 Picture: the Atmosphere flight, Cinema frames 960-1439, film samples 1,920,000-2,880,000 at 48 kHz. Cues come
 from the camera path in the Cinema export (`python3 -S run.py export DIR`) through Director's Clock:
-  storm         1,920,000  first frame of the flight, inside the weather
+  storm         1,920,000  first frame over the valley, below cloud base
   cloud         1,952,000  first knot at or above the cloud base, 1,350 m (examples/atmosphere/flight.metal)
   breakthrough  2,057,000  first knot at or above the cloud top, 3,550 m
   space         2,360,000  first knot at or above the 90 km atmosphere
@@ -10,10 +10,9 @@ from the camera path in the Cinema export (`python3 -S run.py export DIR`) throu
 Silence 2,600,000-2,648,000 is authored: one second of nothing before the limb. The locked "drop" motif from
 cue.py resolves on the reveal in both scores.
 
-Ascent: horn over spiccato celli and trombones at 66 bpm, a crescendo that lets the storm pulse fall away in
-space and lands the full chord on the limb. Release: piano at 84 bpm, the storm loudest at the start, subito
-quiet at the breakthrough, a diminuendo into a hushed piano D. Before: R0.3's Leaf arrangement pinned to the
-same reveal, the best the composer alone could do.
+Ascent builds from spiccato celli into a horn melody at 66 bpm. Release thins out at cloud breakthrough
+before the piano enters at 84 bpm. The control uses R0.3's Leaf with the same reveal. Composer already
+has beat-based dynamics. Conductor adds cue-based instrument changes, a caesura and bounded silence.
 """
 
 import argparse
@@ -105,10 +104,11 @@ RELEASE = Arrangement(
               "air": Phrasing(1.0, ((-7, 0.8), (8, 1.0)), 1.0, 0.02, 0.1),
               "drops": Phrasing(1.0, ((-7, 0.8), (8, 1.0)), 1.0, 0.015, 0.25)},
 )
-RELEASE_MOODS = {  # diminuendo: the storm is loudest, the climb lets it go, the limb arrives hushed
+RELEASE_MOODS = {  # Thin the texture at cloud breakthrough and lift the piano at the limb.
     "storm": Mood(0.9, {"storm": 1.0, "brass": 0.8, "low": 1.0}),
     "cloud": Mood(1.0, {"storm": 1.0, "brass": 1.0, "low": 1.0}),
-    "breakthrough": Mood(0.4, {"melody": 1.0, "air": 1.0, "low": 0.5, "drops": 0.6}, {"low": Voice("ce1", 0.24, 0.0, 0.3, 1.2, 0.45, 2800, (0.6, 1, 0.9))},
+    "breakthrough": Mood(0.4, {"melody": 1.0, "air": 1.0, "low": 0.5, "drops": 0.6},
+                         {"low": Voice("ce1", 0.24, 0.0, 0.3, 1.2, 0.45, 2800, (0.6, 1, 0.9))},
                          subito=True),
     "space": Mood(0.3, {"melody": 1.0, "air": 0.8, "drops": 1.0}),
     "reveal": Mood(0.35, {"melody": 1.0, "air": 1.0, "low": 0.6}, subito=True),
@@ -211,6 +211,15 @@ def sections(r):
                      "playing": [f"{role}:{key}" for role, key in played],
                      "tacet": sorted({d[1] for d in r["dropped"] if d[2] == name and d[4] == "tacet"})}
     return out
+
+
+def equal_windows(x):
+    """Compare pre-master stereo RMS at like durations, excluding the fade and long reveal decay."""
+    width = CUES["cloud"] - CUES["storm"]
+    starts = {"storm": CUES["storm"], "space": CUES["space"],
+              "before_fade": SILENCE[0] - FADE - width, "reveal": CUES["reveal"]}
+    return {name: {"samples": [a, a + width], "rms_dbfs": db(x[local(a):local(a + width)])}
+            for name, a in starts.items()}
 
 
 def first_audible(x, start=0):
@@ -317,6 +326,8 @@ def prove(motion, clips=None):
             "notes_played": len(r["rows"]), "dropped_tacet": sum(d[4] == "tacet" for d in r["dropped"]),
             "dropped_in_silence": sum(d[4] == "silence" for d in r["dropped"]),
             "sections": sections(r),
+            "equal_windows": equal_windows(x),
+            "first_note_sample": min(row[2] for row in r["rows"]),
             "silence_peak_dbfs": peak_db(x[a:b]),
             "silence_nonzero_premaster": int(np.count_nonzero(x[a:b])),
             "silence_nonzero_master": int(np.count_nonzero(r["master"][a:b])),
@@ -373,7 +384,7 @@ def prove(motion, clips=None):
         report["clips"] = {name: clip(clips, f"conductor-{name}", renders[name]["master"], shot) for name in renders}
         report["picture_bytes"] = shot.stat().st_size
         with open(clips / "conductor-notes.csv", "w", newline="") as f:
-            w = csv.writer(f)
+            w = csv.writer(f, lineterminator="\n")
             w.writerow(["score", "id", "role", "start_sample", "samples", "midi", "velocity", "cue", "instrument", "level"])
             for name, r in renders.items():
                 w.writerows([name, *row] for row in r["rows"])

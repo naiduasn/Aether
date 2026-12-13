@@ -1,6 +1,6 @@
 # The Last Drop · Scoring the climb two ways
 
-Two scores for the same 20 seconds of picture, the [Atmosphere flight](../atmosphere/README.md) from storm to orbit, conducted by the [Resonance conductor](../../resonance/src/resonance/conductor.py). Both keep the locked eleven-note "drop" motif from [the water crossing](music.md#the-motif), land its final D on the frame where the planet's edge enters the picture and hold one second of digital silence before it.
+Two scores for the same 20 seconds of picture, the [Atmosphere flight](../atmosphere/README.md) from storm to orbit, conducted by the [Resonance conductor](../../resonance/src/resonance/conductor.py). Both keep the locked eleven-note "drop" motif from [the water crossing](music.md#the-motif), land its final D on the frame where the planet's edge enters the picture and hold one second of silence in the PCM master before it.
 
 [Watch Ascent](proof/conductor-ascent.mp4) · [watch Release](proof/conductor-release.mp4) · [watch the composer alone](proof/conductor-before.mp4)
 
@@ -10,14 +10,14 @@ The three movies carry the same picture stream. It was encoded once at 480 × 20
 
 ## Before and after
 
-R0.3's composer could pin a motif's resolution to a cue sample, but it had no notion of picture beats. It could not change who plays or how loud at a picture event, and it had no way to hold silence. The top spectrogram shows the result: R0.3's Leaf arrangement with beat 8 pinned to the reveal. It says nothing for the first 7.6 s of storm, plays straight through the second before the reveal at −3.8 dBFS peak and keeps one orchestration throughout.
+Composer already supported beat-based dynamics and could pin a resolution to a cue. Here the control is R0.3’s existing Leaf arrangement with beat 8 pinned to the reveal. Its first harp note starts 5.15 s into the excerpt (sample 2,167,080). It keeps one orchestration and plays through the second before the reveal at −3.8 dBFS peak. The new capabilities are instrument changes at picture cues, a held pause in the tempo and silence that also cuts the reverb tail.
 
 The conductor maps each authored beat on the picture clock to an arrangement (which roles play and in what balance), an orchestration (which instrument plays each role) and a dynamic level. It also guarantees silence. The same picture now carries two scores with opposite emotional arcs.
 
 | | Composer alone (before) | Ascent | Release |
 | --- | --- | --- | --- |
 | Tempo, melody | 72 bpm, piano | 66 bpm, horn | 84 bpm, piano |
-| Arc | none: one arrangement | crescendo into a full chord | diminuendo into a hushed D |
+| Arc | one arrangement | build into a horn melody | brass gives way to piano |
 | Storm, 40.000–40.667 s | silent | spiccato celli, cello · −35.6 dBFS | spiccato celli, trombones, cello · −23.1 dBFS |
 | Cloud, to 42.854 s | silent | celli, **trombones** take the bass, violins enter · −30.4 | the full storm · −21.6 |
 | Breakthrough, to 49.167 s | Leaf intro and motif · −25.2 | horn motif, viola drive, violins · −19.3 | **subito**: storm and brass tacet, high violins, piano motif · −30.3 |
@@ -26,7 +26,16 @@ The conductor maps each authored beat on the picture clock to an arrangement (wh
 | Reveal, from 55.167 s | Leaf's final chord · −23.3 | horn D, violins, **trombones**, piano drops · −17.6 | piano D, high violins, cello · −34.2 |
 | Notes played, dropped as tacet | 80, 0 | 101, 42 | 65, 113 |
 
-Levels are pre-master RMS for each section, measured before the 0.25 s fade into the silence. Ascent rises 19.1 dB from storm to space. Release falls 11.1 dB from storm to reveal. The masters are normalized separately, so compare levels within a score, not between them.
+The table gives pre-master RMS by section. The space measurement stops before the 0.25 s fade. The reveal includes 4.83 s of decay, so its section average understates the attack.
+
+For equal durations, the [report](proof/conductor-report.json) compares 32,000 stereo frames (⅔ s) starting at the storm, space and reveal cues, plus the last 32,000 frames before the fade.
+
+| Pre-master RMS in dBFS | Storm | Space | Before fade | Reveal |
+| --- | ---: | ---: | ---: | ---: |
+| Ascent | −35.55 | −15.07 | −16.13 | −15.05 |
+| Release | −23.12 | −31.90 | −27.73 | −26.73 |
+
+Ascent gains 20.5 dB from storm to space. Release begins its reveal 3.6 dB below the storm and 1.0 dB above the phrase before the fade. Each score is mastered separately.
 
 ## The cues
 
@@ -34,14 +43,14 @@ Every position comes from the camera path in the [Cinema export](README.md#motio
 
 | Cue | Sample | Frame | Source |
 | --- | ---: | ---: | --- |
-| `storm` | 1,920,000 | 960 | First frame of the flight, inside the weather |
+| `storm` | 1,920,000 | 960 | First frame over the valley at 990 m, below the cloud base |
 | `cloud` | 1,952,000 | 976 | First knot at or above the 1,350 m cloud base in [flight.metal](../atmosphere/flight.metal) |
 | `breakthrough` | 2,057,000 | 1028 | First knot at or above the 3,550 m cloud top |
 | `space` | 2,360,000 | 1180 | First knot at or above the 90 km atmosphere |
 | `reveal` | 2,648,000 | 1324 | First knot where a frame-corner ray misses the planet, so its edge enters the picture |
 | silence | 2,600,000–2,648,000 | | Authored: one second of nothing before the limb, with a 12,000-sample raised-cosine fade into it |
 
-Exported knots are spaced 1,000 samples apart, so each cue falls on a knot. In the decoded flight the dark limb first shows in the lower-left corner around frame 1326. The JPEG shows nothing earlier.
+Exported knots are 1,000 samples apart. The two upper corner rays miss the planet at knot 2648. In the decoded film the lit edge becomes visible at the upper left around frames 1325–1326. The upper right faces the night side.
 
 ## How the conductor works
 
@@ -54,9 +63,9 @@ CONDUCTOR = Conductor(CUES, "reveal", [SILENCE], FADE)
 - **Arrangement.** A `Mood` names the roles that play and their balance. An omitted role is tacet. A note takes the mood in force at its scheduled sample and keeps it for its whole length.
 - **Orchestration.** `voices` reassigns a role's instrument for that section. For example, Ascent's bass line moves from cello to trombones in the cloud and again on the reveal.
 - **Dynamics.** `level` ramps linearly in samples toward the next cue, unless that cue is `subito`. Each note's gain is the level at its start multiplied by its balance. A sustained note therefore keeps its level and does not swell during its sustain.
-- **Reveal.** The arrangement's tempo must pin the motif's beat 8 to the reveal cue. The conductor refuses any other position, including a position with an offset. A `Caesura` tempo moves every earlier beat 1.5 s earlier. The leading tone C♯ sounds, the music fades into the silence, and the D arrives on the limb. All three renders schedule the final D at exactly 2,648,000. In both scores, the first sample above −120 dBFS after the silence is 2,648,004 because the attacks start from zero.
+- **Reveal.** The arrangement's tempo must pin the motif's beat 8 to the reveal cue. The conductor refuses any other position, including a position with an offset. A `Caesura` tempo moves every earlier beat 1.5 s earlier. The leading tone C♯ sounds, the music fades into the silence, and the D arrives on the limb. All three renders schedule the final D at exactly 2,648,000. For seed 1 in both scores, the first sample above −120 dBFS after the silence is 2,648,004 because the attacks start from zero.
 - **Silence.** Each note plays into the mixer for its segment, the stretch between silences. `hush()` fades each segment to exact zero as its own silence begins. It also zeroes a later segment before that silence ends. No note or reverb tail from before the silence can sound during or after it. The first version used one mixer and gated only the window. It let the pre-silence reverb tail return under the reveal, and the per-segment mixers fixed that.
-- **Protecting the motif.** The conductor refuses any score that would lose or mute a locked melody note. It checks for a tacet melody, zero balance, zero level, zero voice gain, a melody note in a silence or its fade, and a humanized onset that crosses a silence edge. Release's first draft left the melody out of its breakthrough mood, and the conductor refused it with `locked melody note drop.0 at sample 2301714 would be lost to tacet in 'breakthrough'`. An accompaniment note in any of those positions is dropped and reported. The heard onset comes from the new `Arrangement.onset`, the same draw that `perform` uses, so the check and the performance cannot disagree.
+- **Melody onsets.** Conductor refuses a melody role marked tacet, nonpositive combined gain, an onset in a silence or its fade, or timing variation that moves the onset across a silence. This protects the start time only. A later silence can truncate a note, and a positive gain can be too quiet to hear. The note log gives requested lengths including releases. It rounds levels to six decimals, so tiny positive values may display as zero. A zero-balance accompaniment part still generates a row. Accompaniment onsets in a silence or crossing its boundary are dropped. Accompaniment may start during the fade.
 
 ## Measurements
 
@@ -111,8 +120,8 @@ cd ../.. && RESONANCE_REQUIRE_INSTRUMENTS=1 uv run --frozen --project resonance 
 
 ## Creative choices
 
-- **Ascent** treats the climb as triumph. A restless spiccato pulse in the storm grows as the cloud closes in, and trombones take the bass. Above the cloud, viola arpeggios drive and the horn states the motif at 46.4 s. The pulse drops out when the camera leaves the atmosphere, then the music cuts to silence. Horn, violins, trombones and piano land together on the limb.
-- **Release** treats it as letting go. Sixteenth-note celli and trombones make the storm the loudest part of the score. At the breakthrough everything heavy stops, subito. A piano carries the motif over high violins and grows quieter into space. After the silence, a single piano D over a soft add9 chord meets the planet.
+- **Ascent** builds toward the horn entry at 46.4 s. Trombones take the bass in the cloud and the spiccato pulse drops out in space. Horn, violins and trombones return together on the limb. Seed 1 adds a piano attack there. Seed 2 omits that attack while keeping the same melody and reveal time.
+- **Release** opens with celli and trombones. At breakthrough the brass and storm parts stop playing new notes. Existing notes and the hall decay continue. The piano enters at 47.95 s over high violins and raises the level again. A piano D returns after the pause.
 - Both scores use the same caesura, silence and fade. Only the arrangement, orchestration, dynamics, tempo and harmony differ.
 
 ## Limits and open judgments
