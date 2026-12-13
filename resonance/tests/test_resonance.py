@@ -20,8 +20,10 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
-from resonance import (At, Bank, Mixer, drift, env, filt, hall, hall_ir, master, pcm_sha256, pitch_of, reverberate,
-                       stream, stream_digest, time, write)
+from resonance import (Arrangement, At, Bank, Harmony, Mixer, Motif, Phrasing, Tempo, Voice, bass, broken, drift, drops,
+                       env, filt, hall, hall_ir, master, pad, pcm_sha256, pitch_of, reverberate, stream, stream_digest,
+                       time, write)
+from resonance.composer import DOM7, MAJOR, MINOR
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
@@ -30,6 +32,12 @@ WINDWARD_V1 = "489170b9d2a7691fb51f599f8a9b44490d5c452bec2be00740fd9b2c3f76e7e8"
 WINDWARD_TIMELINE = "41039cf37384d0dbffe938557000b56cec68132f42988dbeeb9f233bf62918fc"  # Director baseline export
 WINDWARD_SUNRISE = "84794878e651d6c2d9cfe5b65d78df60a8a95f0f57894362d45bbb73d3276aa4"  # sunrise at 21.90
 LANTERN = "9e79cc6bd12bc9b82c47a6ca0ea62cab2964d3e456d2f2c8c45079ce27c1b07f"
+LASTDROP = {  # contact cue masters, R0.3
+    ("leaf", 1): "edc9419daa9674ff690c690f98914f72cef461964ce75c1419f1142fef2aacb4",
+    ("leaf", 2): "29bbcf014f723f689b2e1c5a8b643e613d199c0b719caae092b8e49e6c6287c1",
+    ("stream", 1): "e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d",
+    ("stream", 2): "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
+}
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
     raise RuntimeError("RESONANCE_REQUIRE_INSTRUMENTS is set but the instruments are missing: run `make score`")
@@ -255,6 +263,130 @@ class Streams(unittest.TestCase):
                 outs.add(subprocess.run([sys.executable, "-c", code], cwd=cwd, env=env, capture_output=True,
                                         text=True, check=True).stdout)
         self.assertEqual(outs, {stream_digest(1961, "pass.gate.2", "noise").hex() + "\n"})
+
+
+class FakeBank:
+    """Every key and pitch plays one second of a constant stereo sample at 1 kHz."""
+
+    def nearest(self, key, p):
+        return (np.ones((1000, 2)), 1000), 1.0
+
+
+def tiny(phrasing=None):
+    motif = Motif("m", [(0, 4, 1), (1, 2, 1), (2, 0, 2)])
+    return Arrangement("t", motif, Harmony(60, [(-2, 7, DOM7), (0, 0, MAJOR), (1, 7, MAJOR), (2, 0, MAJOR)], end=4),
+                       Tempo(Fraction(60), At(1500), cue_beat=2),
+                       voices={r: Voice(r, release=0.01, cut=0) for r in ("melody", "pad", "arp", "bass", "drops")},
+                       parts={"pad": pad(55, 72), "arp": broken(Fraction(1, 2), 48, 67), "bass": bass(1, 36),
+                              "drops": drops(Fraction(1, 2), 72, 84, 0.5)},
+                       phrasing=phrasing if phrasing is not None else
+                       {r: Phrasing(humanize=0.01, jitter=0.1) for r in ("pad", "arp", "bass", "drops")})
+
+
+class Composer(unittest.TestCase):
+    def test_a_locked_motif_refuses_any_edit_and_beats_must_be_exact(self):
+        rows = [(0, 4, 1), (1, 2, 1), (2, 0, 2)]
+        lock = Motif("m", rows).digest
+        self.assertEqual(Motif("m", rows, lock).digest, lock)
+        for edit in ([(0, 4, 1), (1, 2, 1), (2, 1, 2)], [(0, 4, 1), (1, 2, 1), (2, 0, 3)], rows[:2]):
+            with self.assertRaisesRegex(ValueError, "locked"):
+                Motif("m", edit, lock)
+        with self.assertRaises(TypeError):
+            Motif("m", [(0.5, 0, 1)])
+        with self.assertRaisesRegex(ValueError, "beat order"):
+            Motif("m", [(1, 0, 1), (0, 0, 1)])
+
+    def test_motif_cannot_be_rewritten_or_silently_truncated(self):
+        phrase = Motif("m", [(0, 7, 1)])
+        with self.assertRaises(AttributeError):
+            phrase.rows = ()
+        for pitch in (7.5, True, "7"):
+            with self.assertRaises(TypeError):
+                Motif("m", [(0, pitch, 1)], lock=phrase.digest)
+
+    def test_humanized_melody_is_independent_of_accompaniment_seed(self):
+        a = tiny({"melody": Phrasing(humanize=.02, jitter=.25)})
+        rows = []
+        for seed in (1, 2):
+            notes = [n for n in a.compose(seed) if n.role == a.melody]
+            rows.append(a.perform(notes, seed, Mixer(4, 1000), FakeBank()))
+        self.assertEqual(rows[0], rows[1])
+        self.assertNotEqual(rows[0][0][-1], 1)
+        self.assertEqual(rows[0][-1][2], 1500)
+        a.parts[a.melody] = pad(55, 72)
+        with self.assertRaisesRegex(ValueError, "melody role"):
+            a.compose(1)
+
+    def test_invalid_clock_and_step(self):
+        for bpm, meter in ((0, 4), (-60, 4), (60, 0)):
+            with self.assertRaises(ValueError):
+                Tempo(bpm, At(0), beats_per_bar=meter)
+        for step in (0, -1):
+            a = tiny()
+            a.parts["arp"] = broken(step, 48, 67)
+            with self.assertRaisesRegex(ValueError, "step"):
+                a.compose(1)
+
+    def test_tempo_pins_the_cue_beat_and_rounds_each_beat_once_ties_to_even(self):
+        t = Tempo(Fraction(60 * 96000), At(100), cue_beat=4)  # half a sample per beat at 48 kHz
+        self.assertEqual([t.at(b).index(48000) for b in (4, 5, 6, 7, 3, 1)], [100, 100, 101, 102, 100, 98])
+        self.assertEqual(Tempo(Fraction(72), At(528000), 8).at(0).index(48000), 528000 - 8 * 40000)
+
+    def test_a_seed_varies_the_accompaniment_and_never_the_melody(self):
+        a = tiny()
+        one, again, two = a.compose(1), a.compose(1), a.compose(2)
+        self.assertEqual(one, again)
+        melody = lambda notes: [n for n in notes if n.role == "melody"]
+        self.assertEqual(melody(one), melody(two))
+        self.assertEqual([(n.pitch, n.beat) for n in melody(one)], [(64, 0), (62, 1), (60, 2)])
+        self.assertNotEqual(one, two)
+        # spans shorter than a step are cut, never dropped or spilled into the next chord
+        self.assertEqual([(n.beat, n.beats) for n in one if n.id.startswith("bass.1.")], [(0, 1)])
+
+    def test_sparse_drops_keep_their_step_ids_across_rests(self):
+        a = tiny()
+        a.parts = {"drops": drops("1/2", 72, 84, 1)}
+        grid = {n.beat: n.id for n in a.compose(1) if n.role == "drops"}
+        a.parts = {"drops": drops("1/2", 72, 84, 0.5)}
+        for seed in range(8):
+            selected = {n.beat: n.id for n in a.compose(seed) if n.role == "drops"}
+            self.assertLess(len(selected), len(grid))
+            self.assertEqual(selected, {beat: grid[beat] for beat in selected})
+
+    def test_bad_pattern_ranges_fail_even_when_every_step_rests(self):
+        with self.assertRaisesRegex(TypeError, "At position"):
+            Tempo(60, 100)
+        a = tiny()
+        for pattern in (drops(1, 61, 61, 0), broken(1, 61, 61), pad(60, 65, voices=4)):
+            a.parts = {"bad": pattern}
+            with self.assertRaisesRegex(ValueError, "pitch range"):
+                a.compose(1)
+
+    def test_each_chord_span_draws_from_its_own_stream(self):
+        a = tiny()
+        base = {n.id: n for n in a.compose(5)}
+        a.harmony.rows[1] = (0, 9, MINOR, 9)  # reharmonize one chord
+        edited = {n.id: n for n in a.compose(5)}
+        changed = {i.split(".")[1] for i in base if i.count(".") == 2 and base[i] != edited.get(i)}
+        self.assertEqual(changed, {"1"})
+
+    def test_perform_places_the_cue_beat_exactly_and_humanizes_the_rest(self):
+        a = tiny()
+        rows = {}
+        for seed in (1, 2):
+            m = Mixer(4, 1000)
+            rows[seed] = {r[0]: r for r in a.perform(a.compose(seed), seed, m, FakeBank())}
+        for seed, r in rows.items():
+            cue = [row for row in r.values() if row[2] == 1500]
+            self.assertTrue({"m.2", "pad.3.0", "bass.3.0", "arp.3.0"} <= {row[0] for row in cue})
+            self.assertEqual([r[f"m.{i}"][2] for i in range(3)], [-500, 500, 1500])  # 1 s per beat, cue at beat 2
+        self.assertEqual([rows[1][f"m.{i}"] for i in range(3)], [rows[2][f"m.{i}"] for i in range(3)])
+        off_beat = [i for i in rows[1] if not i.startswith("m.") and rows[1][i][2] != 1500 and i in rows[2]]
+        self.assertTrue(any(rows[1][i] != rows[2][i] for i in off_beat))
+        # without humanize or jitter nothing is drawn and every note sits on its beat
+        plain = tiny({})
+        for n_row, n in zip(plain.perform(plain.compose(1), 1, Mixer(4, 1000), FakeBank()), plain.compose(1)):
+            self.assertEqual(n_row[2], 1500 + int((n.beat - 2) * 1000))
 
 
 class Fetch(unittest.TestCase):
@@ -514,6 +646,45 @@ class Examples(unittest.TestCase):
         row = score.CUES["intro"][0]
         with self.assertRaisesRegex(ValueError, "duplicate event ID: intro.1"):
             score.render({"intro": [row, row]})
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg measures the Last Drop masters")
+    def test_lastdrop_locks_the_motif_varies_the_accompaniment_and_resolves_on_crossing(self):
+        sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
+        try:
+            import prove
+        finally:
+            sys.path.pop(0)
+
+        r = prove.prove()
+        for name, arr in r["arrangements"].items():
+            v = arr["seed_1_vs_2"]
+            self.assertTrue(v["melody_notes_identical"] and v["melody_performance_identical"])
+            self.assertTrue(v["melody_contributions_identical"])
+            self.assertEqual((v["accompaniment_shared"], v["accompaniment_pitches_changed"],
+                              v["accompaniment_ids_in_one_only"]), (69, 44, 0) if name == "leaf" else (84, 45, 12))
+            for seed, run in arr["seeds"].items():
+                with self.subTest(name=name, seed=seed):
+                    self.assertEqual(run["master_pcm_sha256"], LASTDROP[name, seed])
+                    self.assertEqual(run["repeat"], {"note_sequence_identical": True, "premaster_identical": True})
+                    res, lv = run["resolution"], run["levels"]
+                    self.assertEqual(res["scheduled_start_samples"], [528000])
+                    self.assertIn("drop.10", res["notes"])
+                    attack = res["melody_attack_samples_after_cue"]
+                    self.assertEqual(attack["first_nonzero"], 1)
+                    self.assertEqual((attack["minus_20_db"], attack["minus_6_db"]),
+                                     (97, 364) if name == "leaf" else (3809, 6108))
+                    if name == "stream":
+                        self.assertLess(res["group_attack_samples_after_cue"]["minus_20_db"], attack["minus_20_db"])
+                    self.assertEqual(res["chroma_after"]["loudest_pitch_class"], "D")
+                    self.assertGreater(res["chroma_after"]["d_major_triad"], 0.75)
+                    self.assertEqual(lv["frames"], 768000)
+                    self.assertEqual(lv["premaster_samples_at_or_above_full_scale"], 0)
+                    self.assertEqual(lv["master_samples_at_or_above_full_scale"], 0)
+                    self.assertLess(lv["master_true_peak_dbtp"], -1)
+                    self.assertLess(lv["last_100_ms_peak_dbfs"], -80)
+        self.assertTrue(r["leaf_vs_stream"]["melody_beats_pitches_lengths_identical"])
+        self.assertEqual({k: v[-1] for k, v in r["leaf_vs_stream"]["melody_start_samples"].items()},
+                         {"leaf": 528000, "stream": 528000})
 
     def test_lantern_is_reproducible(self):
         with tempfile.TemporaryDirectory() as d:
