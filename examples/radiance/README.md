@@ -1,42 +1,47 @@
 # Radiance · A second path to the leaf
 
-[![A bead refracting a sunlit vein. Follow the link for the two-second focus pull.](proof/drop.jpg)](proof/focus.mp4)
+[![A bead refracting a sunlit vein. Follow the link for the raw focus pull.](proof/drop.jpg)](proof/focus.mp4)
 
-[Focus pull](proof/focus.mp4) · [Matched motion, 0.15 above and Radiance below](proof/pair.mp4) · [Original experiment](../droplet/)
+[0.15 above and Radiance below](proof/pair.mp4) · [Raw 1,024](proof/focus.mp4) · [RGB 1,024](proof/focus-1024-rgb.mp4) · [RGB 256](proof/focus-256.mp4) · [Guided 1,024](proof/focus-1024-guided.mp4)
 
-Watch the lower right of the bead. The old shadow darkens the underside almost uniformly. In the new shot the vein bends through a pool of light, with a bright spot at the contact line and a shadow beyond it. Blocking transmission removes the pool. The comparison keeps the original framing, lens radius, 24 fps clock, display curve and focus endpoints. The lighting, sampler, water paths and sample counts change together. Use the separate same-seed measurements below to isolate the lighting changes.
+Watch the lower right edge of the bead. In [0.15](../droplet/) the sphere can darken the leaf but cannot focus sunlight onto it. Here a vein bends through a pool of transmitted light with a bright contact edge and a darker patch beyond it. The camera can see the lit leaf through water. The two shots share framing, aperture, focus endpoints, cadence and grade. Lighting, transport, sampler, intermediate focus positions and sample counts change together.
 
-## Run from the repository root
+![Same 256-spp contact line, transmitted sun disabled on the left and enabled on the right](proof/transmission.jpg)
 
-Use an Apple silicon Mac with Metal 3.2, Apple Clang, Python 3.12 and FFmpeg with libx264. Use a **new** directory for a new scene. The first invocation copies the example, exports the Director timeline and bakes the lighting. The runner publishes the scene directory only once the timeline and bake are complete. Restart the same command if preparation stops early. Later invocations reuse that local snapshot, including any local edits. The engine files are read from the checkout each time. Each 48-frame EXR set occupies 2.67 GB. Allow 7 GB for the commands below.
+This control changes only the flux table. At frame 24, seed 15, the contact mean rises from .029522 to .253926 while the distant leaf stays at .097217. Both pay for the lookup. The table adds a one-time 1.30 s bake to the fixed shot. A camera path ending on the submerged leaf crosses just one interface, so its radiance carries the entry factor 1/1.33². Paired entry and exit factors cancel. All evidence here uses that correction.
+
+## Reproduce the proof
+
+Use an Apple silicon Mac with Metal 3.2, Apple Clang, Python 3.12, NumPy and FFmpeg with libx264. Run from the repository root. Allow 20 GB on local storage for four 48-frame EXR sets, the old floats and temporary files. Use a fresh directory for measurements. The commands run serially.
 
 ```sh
-make build/core
+make -B build/core
 uv venv --python 3.12 build/rad-env
 uv pip install --python build/rad-env/bin/python numpy==2.5.5
-py=build/rad-env/bin/python
-root=output/radiance
-"$py" -m examples.radiance.run "$root" 1024
-"$py" -m examples.radiance.proof "$root" --encode 1024
-"$py" -m examples.radiance.run "$root" 256
+export PYTHON="$PWD/build/rad-env/bin/python"
 export OIDN_LIBRARY=/absolute/path/to/libOpenImageDenoise.dylib
-"$py" -m examples.radiance.proof "$root"
-"$py" -m examples.radiance.proof "$root" --encode 256
-"$py" -m examples.radiance.soak "$root" --frames 12
+root=$(mktemp -d /Volumes/CodebaseSSD/radiance.XXXXXXXX)
+export TMPDIR="$root"
+for spp in 1024 256; do
+  "$PYTHON" -m examples.radiance.run "$root/shot" "$spp" > "$root/run-$spp.log" 2>&1 || exit 1
+done
+sh examples/radiance/measure.sh "$root/shot"
+caffeinate -i "$PYTHON" -m examples.radiance.soak "$root/shot" --seconds 1800 > "$root/shot/soak.csv"
+"$PYTHON" -m examples.radiance.report "$root"
 ```
 
-The unfiltered 1,024-spp movie needs no denoiser. The sweep and 256-spp viewing copy call the unchanged 0.15 Metal OIDN helper. Repeat a run after an interruption to verify each completed EXR and regenerate missing or corrupt frames. The wrapper removes the old receipt list before starting a run and publishes a complete list only after Core exits successfully. The encoder checks all 48 receipts and pixel hashes, grades in a temporary directory, decodes to count frames and checks cadence and transfer before publishing. An existing good movie survives a failed replacement. This viewing copy uses the same filmic curve and 1/2.2 power as 0.15, with Rec. 709 primaries and matrix and a gamma 2.2 transfer tag. The EXRs remain unclipped linear FLOAT.
+[Measurement order](measure.sh) includes the unchanged 0.15 benchmark, single-frame references, map experiments, four encodes, a stacked comparison and independent moving references. Outputs live under `$root/shot`. The old per-frame log is `old/times.csv` (checked in as `old-times.csv`). The raw 1,024 movie is published as `focus-1024.mp4` and checked in as `focus.mp4`. For that path alone, run only the 1,024 render followed by `"$PYTHON" -m examples.radiance.proof "$root/shot" --encode 1024`. It requires no OIDN. Add `--treatment rgb` or `--treatment guided` for separate filtered movies from those same EXRs.
 
-For a single frame after preparation, or to change one segment in the local scene, call Core directly.
+[Preparation](run.py) publishes the local scene snapshot only after the timeline and bake succeed. Resume with the same command to verify completed frames and replace missing or corrupt ones. The snapshot retains its own scene and shader even across checkout edits. Start fresh to pick up example changes. The engine is read from the checkout on each run. Receipts publish only after a successful Core exit. The timings report requires all fresh frames. The encoder checks every pixel hash, grades to temporary storage and verifies the decoded movie before replacing an existing copy.
+
+**Cache migration.** All 0.2 Core cache keys change, including RGB-only scenes. Channels, bounce limits and changed driver, host and kernel digests force a full first rerender. Existing files remain on disk. Budget space for both generations. The separate preview renderer and Windward hashes are unaffected.
 
 ```sh
-"$py" -m engine.core "$root/scene.json" "$root/clock/aether.json" "$root/timeline.json" \
-  "$root/cache" 24 25 --width 1920 --height 804 --spp 64 --shutter 0
-"$py" -m tests.core
-"$py" -m tests.radiance
-"$py" -m tests.radiance_proof
+"$PYTHON" -m tests.core
+"$PYTHON" -m tests.radiance
+"$PYTHON" -m tests.radiance_proof
 sh examples/droplet/build.sh
-"$py" tests/droplet.py
+"$PYTHON" tests/droplet.py
 make test
 ```
 
@@ -48,77 +53,94 @@ The local lens takes an eye, forward and right vectors, aperture, focal distance
 
 The sky uses Rayleigh and Henyey–Greenstein phase functions in a single-scattering slab with an artistic fill and procedural grove. The enlarged warm disk has cosine radius .99885. Specular escape rays see the disk. The leaf samples the continuous sky without the disk, then estimates the disk once with a sphere visibility test. The point control collapses that cone to its axis with the same solid angle. The cosine control samples the disk with the sky direction and its cosine PDF instead. The rough leaf combines Lambert and Smith-masked GGX. Water splits exact unpolarized Fresnel branches at IOR 1.33 with chord absorption and total internal reflection.
 
-[The static solve](bake.py) draws 4,194,304 packets (seed 42) over the projected sphere and sun cone. It refracts through the cap, deposits on the leaf under water or exits once and intersects the plane. Packet power includes Fresnel transmission and neutral absorption. Tent splats accumulate projected area per leaf area on a 256² grid with spacing 1/64, then the shader interpolates irradiance for the diffuse lobe. The grid integral was 2.5793 against π incident projected area and the peak was 13.74. The table took 1.363 s to build and write once and is hashed as a Core asset. It needs rebaking if the geometry, sun direction or angular size changes. It omits reflected photon branches, discards distant hits and smooths subcell peaks. Contact sky occlusion is approximate. The direct-light solve applies only to this static close-up.
+[The static solve](bake.py) draws 4,194,304 packets (seed 42) over the projected sphere and sun cone. It refracts through the cap, deposits on the leaf under water or exits once and intersects the plane. Packet power includes Fresnel transmission and neutral absorption. Tent splats accumulate projected area per leaf area on a 256² grid with spacing 1/64, then the shader interpolates irradiance for the diffuse lobe. The grid integral was 2.5793 against π incident projected area and the peak was 13.74. The table took 1.304 s to build and write once and is hashed as a Core asset. It needs rebaking if the geometry, sun direction or angular size changes. It omits reflected photon branches, discards distant hits and smooths subcell peaks. Contact sky occlusion is approximate. The direct-light solve applies only to this static close-up.
 
 The EXR order is B, G, N.X, N.Y, N.Z, R, albedo.B, albedo.G, albedo.R. Guides average signed local first-hit normals and material colors over lens samples, with white water and zero for the environment. They can disagree with transmitted texture. The opt-in Metal tests cover pass-size invariance, damaged guide recovery, segment boundaries, Fresnel and total internal reflection. A lossless Lambert surface sampled under uniform unit radiance gave maximum absolute RGB error 0 at 48 × 20 and 37 spp. The cosine PDF cancels the cosine-weighted BRDF in this test. It checks normalization only. OpenEXR C++ decoded all nine channels of frame 24 byte-for-byte using the [Core probe](../firstlight/#exr-choice). Both preview smoke tests and the five Windward hashes matched.
 
-## Viewing check
+### If the contact changes
 
-Both checked-in H.264 files decode to 48 frames in 2.000 seconds. In the all-frame crops the upper-left glint narrows, stays present and broadens as focus passes it. The refracted vein sharpens into the concentrated patch while the foreground veins blur. The bright core clips to white in the viewing curve. The linear frame retains values above 33. Fine grain remains around the blurred foliage. The 256-spp RGB-filtered encode also kept the spot attached and the vein visible, with smoother foliage. In FFmpeg gray decode the glint crop (x 325–369, y 145–179) contained 41–140 pixels above 240 for raw 1,024 and 42–140 for filtered 256. RMS across consecutive decoded gray differences in that crop was 1.30 and 1.35 levels respectively, and .72 and .73 on the leaf (x 670–869, y 292–381). These include focus change and compression. This check cannot exclude subtle temporal noise.
+[Map runs](proof/maps.csv) · [Receipt and GPU times](proof/maps.log) · [Rebuild code](maps.py)
 
-To rebuild the comparison from the 1,024-spp clip, assume the untagged old H.264 uses the SD matrix used by its RGB conversion. The bottom image is already tagged Rec. 709.
+With the same 256-spp camera samples, repeating seed 42 exactly reproduced the serialized grid values and contact pixels. Across seeds 42, 83 and 137 the integral ranged from 2.57932 to 2.57983 and the peak from 13.74 to 14.02. RMS sample deviation was .01412 on the grid, .00369 on the linear contact and .447 code values there after grading. The latter measures map noise shared by the camera references. A fixed map freezes that noise across the shot. Independent maps per frame could turn it into shimmer.
 
-```sh
-ffmpeg -v error -xerror -i examples/droplet/proof/focus.mp4 -i "$root/focus-1024.mp4" \
-  -filter_complex '[0:v]scale=in_color_matrix=bt601:out_color_matrix=bt709[old];[old][1:v]vstack=shortest=1' \
-  -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart \
-  -x264-params colorprim=bt709:transfer=bt470m:colormatrix=bt709 "$root/pair.mp4"
-ffprobe -v error -count_frames -show_streams "$root/pair.mp4"
-```
+A separate static test raised the center from .45 to .50 in both the shader and bake, holding seed 42. Rebuilding and writing took 1.372 s, then 2.741 s to the 256-spp receipt including .683 GPU s. Contact mean reached .30206 and the crop moved by 28.64 graded levels RMS. This includes silhouette and optical changes. It measures one changed geometry, without conserving water volume.
 
-## Frame 24 · linear light
+For a moving contact, start with at most one 256² map of 4,194,304 packets per frame at shutter center, reusing packet coordinates across frames. Key it on geometry, sun, material, grid, code and seed. Reuse identical states and keep only the current and next maps resident. Reserve 1.5 s per changed frame for this solve based on four observed 1.34–1.42 s writes. Validate against higher packet counts and independently baked subframes at the fastest changes. If highlights jump or sweep during exposure, shorten the shot or revisit that bound before enabling motion blur. The current example has a single immutable map and zero shutter. Animated map binding, volume preservation, detachment and impact remain [0.7 Motion](../../docs/roadmaps/aether/README.md#07--motion) work.
 
-Apple M2 Mac mini, 16 GB, macOS 26B131, Apple Clang 21.0.0, MSL 3.2 safe math, NumPy 2.5.5, Python 3.12.9. Metal OIDN RT HDR used the [same local library](../droplet/#matched-frame-24) with SHA-256 `2d86f1ebb45cf98afab34e7d0f5c768314f276f3f1b3f18936b0232592a296f9`. No guide prefilter. The independent reference averages three raw 1,024-spp draws (731, 941, 1237). Each candidate uses seed 15. These share the static photon map, so the experiment measures camera and shading noise conditional on that one map.
+## Frame 24
 
-[Full measurements](proof/errors.csv) report RMSE across all linear RGB components. Glint and leaf use the 0.15 rectangles. The contact patch spans x 1060–1179, y 520–599. Filter seconds include packing, file I/O, a fresh process and readback after EXR decoding.
+Apple M2 Mac mini, 16 GB, macOS 26B131, Apple Clang 21.0.0, MSL 3.2 safe math, NumPy 2.5.5, Python 3.12.9. Metal OIDN RT HDR used the [same local library](../droplet/#matched-frame-24) with SHA-256 `2d86f1ebb45cf98afab34e7d0f5c768314f276f3f1b3f18936b0232592a296f9`. No guide prefilter. Each scene has its own independent reference, the linear mean of three raw 1,024-spp draws (731, 941, 1237). Candidates use seed 15. Radiance draws share the same static map.
+
+[Linear measurements](proof/errors.csv) · [Display measurements](proof/display.csv) · [0.15 rerun](proof/baseline.log) · [Sweep log](proof/sweep.log)
+
+Each cell gives **linear RGB RMSE / graded RGB RMSE** in 8-bit code values, before scaling or compression. Apply the 0.15 filmic curve and 1/2.2 power to the linear mean and each candidate separately. Rectangles in half-open pixel coordinates are glint [650,740) × [290,360), leaf [1340,1740) × [585,765) and contact [1060,1180) × [520,600). Filter time includes packing, I/O, a fresh process and readback after EXR decode.
 
 | spp and treatment | Frame | Glint | Leaf | Contact | Filter s |
 |---|---:|---:|---:|---:|---:|
-| 64 raw | .02159 | .24583 | .01046 | .02156 | — |
-| 64 RGB | .01354 | .20629 | .00230 | .00975 | 1.44 |
-| 64 guided | .01518 | .23256 | .00204 | .01131 | 2.61 |
-| 256 raw | .01135 | .13153 | .00541 | .01109 | — |
-| 256 RGB | .00878 | .13110 | .00194 | .00699 | 1.32 |
-| 256 guided | .00884 | .13201 | .00179 | .00796 | 2.33 |
-| 1,024 raw | .00621 | .07104 | .00300 | .00618 | — |
-| 1,024 RGB | .00521 | .07266 | .00173 | .00491 | 1.33 |
-| 1,024 guided | .00530 | .07414 | .00165 | .00598 | 2.38 |
+| 0.15 64 RGB | .00263 / .81 | .02705 / 1.24 | .00114 / .70 | .00045 / .69 | .76 |
+| 64 raw | .02146 / 8.27 | .24583 / 4.55 | .01046 / 8.25 | .01894 / 8.14 | — |
+| 64 RGB | .01349 / 1.73 | .20574 / 2.28 | .00231 / 1.76 | .00938 / 2.00 | 1.78 |
+| 64 guided | .01514 / 1.65 | .23228 / 2.85 | .00204 / 1.56 | .01080 / 2.05 | 3.16 |
+| 256 raw | .01128 / 4.50 | .13153 / 2.32 | .00541 / 4.40 | .00969 / 4.34 | — |
+| 256 RGB | .00876 / 1.53 | .13109 / 1.79 | .00194 / 1.54 | .00654 / 1.67 | 1.61 |
+| 256 guided | .00880 / 1.49 | .13173 / 1.85 | .00179 / 1.44 | .00740 / 1.69 | 2.64 |
+| 1,024 raw | .00617 / 2.55 | .07104 / 1.35 | .00300 / 2.48 | .00541 / 2.46 | — |
+| 1,024 RGB | .00518 / 1.42 | .07237 / 1.17 | .00173 / 1.43 | .00462 / 1.46 | 1.40 |
+| 1,024 guided | .00529 / 1.40 | .07433 / 1.17 | .00165 / 1.37 | .00550 / 1.49 | 2.55 |
 
-The three reference draws have a glint RMS sample deviation of .06007. Independent equal-variance draws imply .03468 noise in their mean and .06936 expected RMSE for one additional draw against that mean. The observed .07104 is close. This estimate comes from only three seeds. The filter reduces error on the leaf, but at high spp the glint slightly worsens. Adding guides helps the leaf at every rate while increasing whole-frame error and cost.
+Glint RMS sample deviation is .06007 against .00712 in 0.15. Independent equal-variance draws imply .03468 noise in the Radiance mean and .06936 expected error for another raw draw against it. The observed .07104 is close. After grading, individual reference SDs are 1.11, 2.13 and 2.16 levels at glint, leaf and contact. Divide by √3 for approximate mean noise, with nonlinear clipping and rounding caveats. Small differences near this floor are weak evidence. The grade clips the glint core while linear values exceed 33. Filtering slightly worsens linear glint error at 1,024 but helps the graded result.
 
-![Same 256-spp contact line, transmitted sun disabled on the left and enabled on the right](proof/transmission.jpg)
+At 256 spp explicit disk, point and cosine sampling took .670, .618 and .593 GPU s. Leaf error was .00541, .00813 and .10011. Cosine sampling produced a leaf peak of 1.58 against .36 for explicit disk and mean .09790 against .09722. The point control changes the penumbra. All keep the transmitted map. A separate white-plane cone test returned 1.75074 against the analytic 1.75.
 
-At 256 spp, zeroing the flux map reduces contact mean RGB from .28132 to .03627. The distant leaf stays at .09722. This isolates transmitted light including concentration. Both variants pay for the lookup. The measured added work is the one-off bake. Explicit disk, point and cosine variants used .676, .618 and .595 GPU seconds respectively at frame 24 ([sweep log](proof/sweep.log), with explicit disk timing in the sequence). Leaf RMSE was .00541, .00813 and .10011. The cosine estimate produces rare bright samples up to 1.58 on that leaf versus .36 for explicit sampling. Mean leaf RGB was .09790 versus .09722. A separate white-plane cone test returned 1.75074 against the analytic 1.75, checking the disk normalization independently of the reference renderer.
+## Through the pull
 
-## What survives the grade
+[Native graded crops](proof/motion.csv) · [Decoded viewing copies](proof/decoded.csv) · [Method](motion.py)
 
-The [display measurements](proof/display.csv) use the same frame, seeds, crops and filters as the linear sweep. Average the three reference images in linear light, then apply the viewing curve to the mean and to each candidate separately. The table reports RGB RMSE in 8-bit code values before scaling or H.264 compression.
+At each focus position, average independent 1,024-spp seeds 731 and 941 in linear light and grade once. Subtract that frame from the candidate in signed RGB code values. Each cell gives **RMS residual / RMS change of residual** over 48 frames and 47 transitions. This removes the reference focus change but retains its noise. Half the difference of the two individually graded draws estimates noise in the mean to first order. It cannot detect shared bias. The reference uses two draws here and three in the still test.
 
-| Treatment | Frame | Glint | Leaf | Contact |
-| --- | ---: | ---: | ---: | ---: |
-| 64 RGB | 1.76 | 2.28 | 1.76 | 2.33 |
-| 256 RGB | 1.57 | 1.79 | 1.54 | 1.97 |
-| 1,024 raw | 2.61 | 1.35 | 2.48 | 3.01 |
-| 1,024 RGB | 1.45 | 1.17 | 1.43 | 1.76 |
-| 1,024 guided | 1.44 | 1.18 | 1.37 | 1.78 |
+| Treatment | Glint | Leaf | Contact |
+|---|---:|---:|---:|
+| Estimated reference noise | .96 / 1.34 | 1.51 / 2.13 | 1.53 / 2.16 |
+| 256 RGB | 1.95 / 2.66 | 1.79 / 2.43 | 1.89 / 2.52 |
+| 1,024 raw | 1.68 / 2.39 | 2.61 / 3.70 | 2.66 / 3.75 |
+| 1,024 RGB | 1.51 / 2.12 | 1.67 / 2.30 | 1.72 / 2.36 |
+| 1,024 guided | 1.51 / 2.11 | 1.62 / 2.24 | 1.75 / 2.36 |
 
-The viewing curve clips the brightest glint values and makes small changes in dark areas more visible. Against filtered 64, raw 1,024 cuts glint error by 41% after grading and increases whole-frame error by 48%. At 1,024, RGB filtering slightly raises linear glint error but reduces graded glint error. Both filtered 1,024 treatments merit a moving test before choosing a final film setting. This single frame cannot tell us how stable the filters will be in motion.
+RGB filtering at 1,024 cuts the worst glint transition from 3.42 to 2.90. Guides improve leaf stability slightly but cost another .79 s/frame in the viewing pass and raise contact error slightly. The glint is a harder case for 256 RGB. Its RMS residual change is 25% higher than 1,024 RGB.
+
+Decoded gray differences include focus change, scaling and compression. Glint, leaf and contact RMS changes were .87/.71/.58 for 0.15, 1.31/.72/.84 for raw 1,024 and 1.30/.63/.78 for RGB 1,024. In RGB 1,024, 43–140 glint pixels and 71–89 contact pixels exceeded 240 throughout. The old contact had none. The stacked comparison uses the fresh 0.15 filtered floats and raw Radiance, both graded, scaled and encoded by the same routine before stacking. Every clip decodes to 48 frames at exact timestamps i/24 over 2 s with Rec. 709 primaries and matrix, gamma 2.2 transfer (bt470m) and yuv420p.
 
 ## Measured cost
 
-[48-frame timings](proof/times.csv) start with a fresh Core process per sequence and record intervals to each flushed receipt. They include Metal, host readback, EXR write, sync, verification and publication. GPU time sums command start-to-end intervals. It excludes gaps between passes and can include contention. Each pass is bounded to eight samples.
+[Core receipts](proof/times.csv) · [Viewing passes](proof/views.log) · [Old path](proof/baseline.log) · [Old timings](proof/old-times.csv)
 
-| 1920 × 804 | Core total s | Mean s | p95 s | Worst s | GPU total s |
+All runs were sequential on the same shared M2. Core times run from a fresh invocation through the last receipt, including readback, durable EXR write, verification and publication. GPU time sums Metal command intervals, excluding gaps between eight-sample passes. Other load can affect both. The old benchmark reports elapsed render plus RGB filtering for packed files. Its host exposes no comparable GPU clock. The view column includes input read and verification where available, any Radiance filter, grade, 960 × 402 Lanczos conversion, H.264 encode and probe. Filter seconds in the last column are already included. Per-frame costs sum separately timed stages and exclude the shared bake and all research controls.
+
+| 48 frames at 1920 × 804 | Render wall s | Core GPU s | View wall s | Combined s/frame | Filter wall s |
 |---|---:|---:|---:|---:|---:|
-| 256 | 184.21 | 3.84 | 5.34 | 5.78 | 32.97 |
-| 1,024 | 230.73 | 4.81 | 6.58 | 6.75 | 136.17 |
+| 0.15 64 RGB | 79.56 incl. filter | — | 36.47 | 2.42 | 43.75 |
+| 256 RGB | 122.15 | 32.38 | 158.17 | 5.84 | 62.37 |
+| 1,024 raw | 217.31 | 128.71 | 93.45 | 6.47 | — |
+| 1,024 RGB | 217.31 | 128.71 | 184.09 | 8.36 | 82.53 |
+| 1,024 guided | 217.31 | 128.71 | 221.93 | 9.15 | 128.03 |
 
-The 256 run overlapped CPU grading, I/O and encoding of the 1,024 copy for its first 26 frames. First and last 12-frame means were 4.79 and 2.53 s. The 1,024 run included brief regression checks and slow frames around 13–14 and 32–33. These wall times cannot isolate incremental sampling cost. The 64-spp Radiance single frame took 2.070 s to receipt (.174 GPU s). The raw 1,024 viewing pass took another 123.71 s for EXR verification, grade, encode and probe under contention. The 256 viewing pass including RGB denoising took 157.76 s and overlapped the final regression run. Summing each run’s separately timed stages gives 7.38 and 7.12 s/frame respectively for raw 1,024 and filtered 256, excluding the shared bake. These are observed stage costs under different loads.
+Core mean/p95/worst were 2.54/2.88/3.42 s at 256 and 4.53/4.59/5.01 s at 1,024. Single-frame Radiance 64 took 2.77 s to receipt including .173 GPU s. The 0.15 64 single frame took .590 s plus .758 s for the filter. File paths and durability differ. Even the same RGB filter on 1,024 and 256 took different wall times, so the end-to-end spread includes I/O and load variability.
 
-[GPU-heavy repeat](proof/soak.csv) ran 12 consecutive 4,096-spp frames through Core with fresh temporary caches and no OIDN or concurrent render of ours. Summed process time was 176.37 s including startup, durable EXR and exit, excluding per-frame directory cleanup. Metal command intervals totaled 149.58 s (84.8%). First versus last four means were 14.24 versus 16.27 s wall and 12.13 versus 14.24 s GPU. Load averages are recorded alongside each frame. There were several slow command intervals on this shared M2. CPU and storage work continued, including a small crop export. This short run does not establish thermals, exclusive GPU occupancy or overnight throughput.
+### Sustained GPU timing
 
-### Against the old shot
+![Core and GPU seconds by zero-based iteration](proof/soak.svg)
 
-After building the original example, run `"$py" -m examples.radiance.baseline "$root"`. [The local rerun](proof/baseline.log) uses the same seed policy with the old shader and its own three references. The last three rows are reference sample deviation, raw error and filtered error for the frame, glint and leaf respectively. Old raw 64 took .595 s plus .738 s RGB filtering. Filtered RMSE was .00263 overall, .02705 at the glint and .00114 on the leaf. Reference glint deviation was .00712. The old renderer writes packed RGB without durable EXR or guides. Its filter reads that packed file directly.
+[All 141 frames](proof/soak.csv) ran uninterrupted at 4,096 spp with fresh temporary caches, no OIDN and no overlapping GPU work of ours. Core invocations totaled 1,802.12 s including startup, verified output and exit. The elapsed span to the final process exit was 1,802.27 s including inter-frame cleanup. Metal intervals totaled 1,510.41 s (83.8%). Each iteration renders scene frame i modulo 48.
 
-**Choose raw 1,024 for this example.** Against the new 64-spp RGB treatment, it reduces linear glint error by 66% and preserves detail without a frame-local filter. RGB filtering at 256 is useful for iteration. The new shot meets the original 20 s/frame target on this machine. Both cost and absolute linear error exceed the old baseline. The enlarged HDR glint and transmitted pool change the signal, so the two scenes' errors against their respective references are not a pixel match or a perceptual ranking. Keep the cheaper original for its own workload.
+| Seconds per frame | First 24 | Last 24 | Mean | p95 | Worst |
+|---|---:|---:|---:|---:|---:|
+| Core wall | 12.95 | 12.64 | 12.78 | 13.01 | 13.69 |
+| Metal | 10.84 | 10.60 | 10.71 | 10.94 | 10.95 |
+
+The slowest wall iterations were 1, 0 and 87 (scene frames 1, 0 and 39) at 13.69, 13.63 and 13.18 s. GPU time peaked at iteration 96, scene frame 0. Late throughput held up on this run. These intervals measure neither exclusive occupancy nor temperature. This stress test does not establish overnight throughput or include a filtered viewing pass.
+
+## Decision for review
+
+The original [0.3 proof](../../docs/roadmaps/aether/README.md#03--radiance) stays open. **Cost parity failed.** The 20 s/frame target is met on this shot, but even 256 RGB costs 2.4× the measured 0.15 path. The different light transport also changes signal and reference noise. Absolute linear errors remain larger. Similar graded glint error alone cannot establish equal quality.
+
+Across all 48 decoded crops the glint narrows then widens, the contact patch stays attached and the vein sharpens as the foreground softens. Raw foliage shows more grain. The clipped glint and frame-local filtering leave subtle flicker and detail loss possible. For shots that need this previously unavailable transmitted pool, I recommend an explicit **1,024 RGB** baseline for review at 8.36 s/frame (3.46× 0.15), retaining raw EXRs. The lower graded motion error at the glint justifies the extra 2.52 s/frame over 256 RGB for this close-up. Use 256 RGB for iteration. Keep 0.15 for its simpler workload. The sampling choice and any change to acceptance criteria still need approval.

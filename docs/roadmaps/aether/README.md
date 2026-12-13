@@ -71,7 +71,7 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 **Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
 
-**Status · 0.3 remains open.** The [Radiance focus pull](../../../examples/radiance/) adds a static sun-through-water light map and nine-channel linear output. Three questions remain before closing this phase.
+**Status · 0.3 remains open.** The [Radiance focus pull](../../../examples/radiance/) adds a static sun-through-water light map and nine-channel linear output. The [corrected measurements](../../../examples/radiance/#decision-for-review) include the sustained run and changing-contact test. The new shot exceeds the 0.15 cost. Review the evidence below and explicitly decide the sampling baseline before closing this phase.
 
 - Compare cost and quality with 0.15 under comparable load. Measure graded error at the glint, leaf and contact as well as linear error, then check stability through the focus pull. Meeting the 20 s budget alone does not establish parity. Document any decision to change the baseline.
 - Repeat sustained GPU-bound timing for at least 30 minutes. Report early and late throughput and slow frames before using it to estimate an overnight run.

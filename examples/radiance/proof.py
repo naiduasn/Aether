@@ -6,6 +6,7 @@ import json
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 from pathlib import Path
 from time import perf_counter
 
@@ -67,7 +68,8 @@ def compare(root):
     reference = refs.mean(0)
     # Grade the mean in linear light once. Subtract in signed code values.
     display = grade(reference).astype(np.int16)
-    graded = []
+    sd = grade(refs).astype(np.float32).std(0, ddof=1)
+    graded = [["seed_sd", *(rms(sd[r]) for r in REGIONS)]]
     with (root / "errors.csv").open("w") as f:
         table = csv.writer(f, lineterminator="\n")
         table.writerow(
@@ -192,7 +194,85 @@ def sequence(root, spp):
         yield row
 
 
-def encode(root, spp):
+def verify(movie, height=402):
+    info = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_streams",
+            "-show_frames",
+            "-show_entries",
+            (
+                "frame=pts:stream=width,height,avg_frame_rate,time_base,"
+                "duration_ts,color_transfer,color_space,color_primaries,pix_fmt"
+            ),
+            "-of",
+            "json",
+            movie,
+        ]
+    )
+    data = json.loads(info)
+    (stream,) = data["streams"]
+    tick = Fraction(stream["time_base"])
+    if (
+        (stream["width"], stream["height"]) != (960, height)
+        or stream["avg_frame_rate"] != "24/1"
+        or stream["duration_ts"] * tick != 2
+        or stream["color_transfer"] != "bt470m"
+        or stream["color_space"] != "bt709"
+        or stream["color_primaries"] != "bt709"
+        or stream["pix_fmt"] != "yuv420p"
+        or [f["pts"] * tick * 24 for f in data["frames"]] != list(range(48))
+    ):
+        raise ValueError(stream)
+    return stream
+
+
+def viewing_copy(raw, movie):
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-xerror",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgb24",
+            "-s",
+            "1920x804",
+            "-r",
+            "24",
+            "-i",
+            raw,
+            "-vf",
+            "scale=960:402:flags=lanczos:out_color_matrix=bt709",
+            "-x264-params",
+            "colorprim=bt709:transfer=bt470m:colormatrix=bt709",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-crf",
+            "15",
+            "-movflags",
+            "+faststart",
+            movie,
+        ],
+        check=True,
+    )
+    verify(movie)
+
+
+def encode(root, spp, treatment=None):
+    treatment = treatment or ("raw" if spp == 1024 else "rgb")
+    if treatment not in ("raw", "rgb", "guided"):
+        raise ValueError(treatment)
+    suffix = "" if treatment == ("raw" if spp == 1024 else "rgb") else "-" + treatment
+    start = perf_counter()
+    filtering = 0
+    crops = []
     # No public output until all EXRs have passed verification and the decode is complete.
     with tempfile.TemporaryDirectory(dir=root) as folder:
         movie = Path(folder) / "focus.mp4"
@@ -200,68 +280,29 @@ def encode(root, spp):
         with raw.open("wb") as f:
             for row in sequence(root, spp):
                 planes = decode(root, row)
-                img = planes[0] if spp == 1024 else denoise(root, planes)
-                grade(img).tofile(f)
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-v",
-                "error",
-                "-xerror",
-                "-f",
-                "rawvideo",
-                "-pix_fmt",
-                "rgb24",
-                "-s",
-                "1920x804",
-                "-r",
-                "24",
-                "-i",
-                raw,
-                "-vf",
-                "scale=960:402:flags=lanczos:out_color_matrix=bt709",
-                "-x264-params",
-                "colorprim=bt709:transfer=bt470m:colormatrix=bt709",
-                "-c:v",
-                "libx264",
-                "-pix_fmt",
-                "yuv420p",
-                "-crf",
-                "15",
-                "-movflags",
-                "+faststart",
-                movie,
-            ],
-            check=True,
-        )
-        info = subprocess.check_output(
-            [
-                "ffprobe",
-                "-v",
-                "error",
-                "-count_frames",
-                "-show_streams",
-                "-of",
-                "json",
-                movie,
-            ]
-        )
-        (stream,) = json.loads(info)["streams"]
-        if (
-            stream["nb_read_frames"],
-            stream["avg_frame_rate"],
-            stream["color_transfer"],
-        ) != ("48", "24/1", "bt470m"):
-            raise ValueError(stream)
-        movie.replace(root / f"focus-{spp}.mp4")
+                img = planes[0]
+                if treatment != "raw":
+                    before = perf_counter()
+                    img = denoise(root, planes, treatment == "guided")
+                    filtering += perf_counter() - before
+                display = grade(img)
+                display.tofile(f)
+                crops.append([display[r].copy() for r in REGIONS[1:]])
+        viewing_copy(raw, movie)
+        movie.replace(root / f"focus-{spp}{suffix}.mp4")
+    print(spp, treatment, perf_counter() - start, filtering)
+    np.savez(root / f"{spp}-{treatment}.npz", *map(np.stack, zip(*crops)))
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("root", type=Path)
     p.add_argument("--encode", type=int, choices=(64, 256, 1024))
+    p.add_argument("--treatment", choices=("raw", "rgb", "guided"))
     args = p.parse_args()
+    if args.treatment and not args.encode:
+        p.error("--treatment requires --encode")
     if args.encode:
-        encode(args.root, args.encode)
+        encode(args.root, args.encode, args.treatment)
     else:
         compare(args.root)

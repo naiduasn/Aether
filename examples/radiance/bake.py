@@ -12,7 +12,7 @@ def transmit(d, n, eta):
     return t, 1 - (rs**2 + rp**2) / 2
 
 
-def bake(seed=42, batches=64):
+def bake(seed=42, batches=64, height=0.45):
     rng = np.random.default_rng(seed)
     axis = np.array([-0.65, 0.62, -0.44])
     axis /= np.linalg.norm(axis)
@@ -35,7 +35,7 @@ def bake(seed=42, batches=64):
         )
         d, power = transmit(-sun, n, 1 / 1.33)
         chord = -2 * (d * n).sum(1, keepdims=True)
-        p = n + [0, 0.45, 0]
+        p = n + [0, height, 0]
         end = p + d * chord
         exits = end[:, 1] > 0
         t, fraction = transmit(d, -(n + d * chord), 1.33)
