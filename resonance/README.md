@@ -12,6 +12,7 @@ Offline audio for Aether films. A score is a Python program that imports this pa
 | [composer.py](src/resonance/composer.py) | `Motif` with a SHA-256 `lock`, `Harmony`, `Tempo` mapping exact beats to an `At` cue, `Phrasing`, `Voice` instrument assignments, accompaniment patterns (`pad`, `broken`, `bass`, `drops`) and `Arrangement`, which composes notes by seed and performs them into a `Mixer` |
 | [foley.py](src/resonance/foley.py) | `impact` on a leaf or water, `bubble`, `rustle`, `rain`, `flow`, `wind` and `thunder`, each controlled by intensity and, where it applies, surface and seconds. Sustained sounds are synthesized whole, never looped |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
+| [spatial.py](src/resonance/spatial.py) | `place`: one mono source heard along a source and a listener `Path`, with retarded-time propagation delay and Doppler, 1/r distance, level panning on the listener's right axis and first-order image reflections. `Environment` and `Plane` describe the medium. `OPEN`, `SEA` and `underwater()` are provided. `delay_samples` rounds a fixed delay once, ties to even. Paths at half the speed of sound or faster are refused |
 
 The master applies linked compression above an absolute input RMS of 0.58 before normalizing the mix. A quieter cue like *Lantern* stays below this threshold, so its slow gain is constant. The final soft clipper and sample-peak limiter still run. Check encoded true peaks separately with FFmpeg.
 
@@ -32,6 +33,7 @@ The composer draws accompaniment from `stream(seed, f"{role}.{chord}", "pattern"
 - The master normalizes to the RMS of the complete file, so a local edit changes the gain of every master frame. Compare edits before mastering.
 - A per-sample gain or pan must have exactly the clip's length. `Mixer.play` shortens a note to the remaining sample, so its gain curve must already be cut to that length.
 - Reordering events that overlap in time can change the floating-point summation order of a bus by roundoff.
+- `place` is a modeled approximation. It uses point sources, no air absorption and level-only panning without interaural delay or front/back cues. Reflections are first-order from infinite planes, the medium is still and knots are read linearly. Fractional delays are read by linear interpolation, which rolls off highs: 1.2 dB at 8 kHz and 3 dB at 12 kHz at a half-sample position. Gain is reference / max(r, reference), flat inside the reference. The half-speed-of-sound limit applies to the fastest interval anywhere on a path. It reads exported knots and never evaluates a camera or rotates coordinates.
 
 ## Environment
 
@@ -44,4 +46,4 @@ uv run --frozen --project resonance resonance hash examples/windward/music/score
 
 The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
-Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern), the [Last Drop water crossing](../examples/lastdrop/music.md), which uses the composer, and its [opening Foley](../examples/lastdrop/foley.md).
+Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern), the [Last Drop water crossing](../examples/lastdrop/music.md), which uses the composer, and its [opening Foley](../examples/lastdrop/foley.md), and Windward's [spatial tower passes](../examples/windward/music/README.md#hear-the-towers-pass).

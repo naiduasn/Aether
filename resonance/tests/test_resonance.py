@@ -24,6 +24,7 @@ from resonance import (Arrangement, At, Bank, Harmony, Mixer, Motif, Phrasing, T
                        drops, env, filt, flow, hall, hall_ir, impact, master, pad, pcm_sha256, pitch_of, rain, reverberate,
                        rustle, stream, stream_digest, thunder, time, wind, write)
 from resonance.composer import DOM7, MAJOR, MINOR
+from resonance.spatial import AIR, OPEN, SEA, WATER, Environment, Path as Track, Plane, delay_samples, place, underwater
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
@@ -529,6 +530,184 @@ def load(name):
     return module
 
 
+def zero_crossing_hz(y, a, b, rate=48000):
+    s = y[a:b]
+    z = np.flatnonzero((s[:-1] < 0) & (s[1:] >= 0))
+    f = z + -s[z] / (s[z + 1] - s[z])
+    return (len(f) - 1) / ((f[-1] - f[0]) / rate)
+
+
+class Spatial(unittest.TestCase):
+    R = 48000
+
+    def test_a_known_distance_lightning_marker_arrives_once_on_directors_rounded_sample(self):
+        # Director's flash 5.00003125 s and delay 0.12503125 s are both half-sample ties: 240001.5 and 6001.5.
+        # 42.88571875 m at 343 m/s is exactly that delay. Each is rounded to even, then added.
+        click = np.zeros(8)
+        click[0] = 1
+        self.assertEqual(delay_samples("42.88571875", self.R, AIR), 6002)
+        first, y = place(click, At(240002), Track.still(("42.88571875", 0, 0)), Track.still((0, 0, 0)), self.R)
+        heard = first + np.flatnonzero(np.abs(y).sum(axis=1))
+        self.assertEqual(list(heard), [246004])  # not 246003 (sum rounded) nor 252006 (delay added twice)
+        self.assertAlmostEqual(np.hypot(*y[heard[0] - first]), np.sqrt(2) / 42.88571875)  # Mixer: L² + R² = 2 g²
+        self.assertEqual(y[heard[0] - first, 0], 0)  # on the listener's +x axis: right channel only
+        self.assertEqual(place(click, 240002 / self.R, Track.still((343, 0, 0)), Track.still((0, 0, 0)), self.R)[0],
+                         240002)
+
+    def test_a_moving_listener_hears_doppler_one_over_r_and_its_side(self):
+        f0, R = 1000.0, self.R
+        t = np.arange(16 * R) / R
+        ear = Track([0, 16], [(0, 0, 0), (0, 0, 160)])  # 10 m/s along +z, past a tower 10 m to the right at 8 s
+        first, y = place(np.sin(2 * np.pi * f0 * t), 0, Track.still((10, 0, 80)), ear, R, width=0.8)
+        self.assertEqual(first, 0)
+        self.assertTrue(np.isfinite(y).all())
+        for at in (6, 7, 9, 10):
+            u = np.array([10, 0, 80 - 10 * at]) / np.hypot(10, 80 - 10 * at)
+            with self.subTest(at=at):
+                self.assertAlmostEqual(zero_crossing_hz(y.sum(axis=1), at * R - 2400, at * R + 2400),
+                                       f0 * (1 + 10 * u[2] / AIR), delta=0.02)
+        power = lambda at: np.mean((y[at * R - 2400:at * R + 2400] ** 2).sum(axis=1))
+        self.assertAlmostEqual(10 * np.log10(power(8) / power(6)), 20 * np.log10(np.hypot(10, 20) / 10), delta=0.01)
+        left, right = (np.sqrt(np.mean(y[8 * R - 240:8 * R + 240, i] ** 2)) for i in (0, 1))
+        self.assertAlmostEqual(20 * np.log10(right / left), 10 * np.log10(1.8 / 0.2), delta=0.01)
+
+    def test_a_moving_source_uses_its_emission_time(self):
+        f0, R = 500.0, self.R
+        t = np.arange(8 * R) / R
+        for z0, z1, expected in ((260, 20, f0 / (1 - 30 / AIR)), (20, 260, f0 / (1 + 30 / AIR))):
+            source = Track([0, 8], [(0, 0, z0), (0, 0, z1)])  # 30 m/s straight toward or away from the listener
+            with self.subTest(z0=z0):
+                first, y = place(np.sin(2 * np.pi * f0 * t), 0, source, Track.still((0, 0, 0)), R)
+                self.assertAlmostEqual(zero_crossing_hz(y[:, 0], 4 * R, 5 * R), expected, delta=0.005)
+
+    def test_a_retime_moves_the_output_by_exactly_the_same_samples_and_repeats_are_identical(self):
+        x = np.sin(np.arange(3 * self.R) * 0.05) * np.hanning(3 * self.R)
+        a = place(x, At(96000), Track([2, 5], [(4, 1, -30), (4, 1, 30)]), Track.still((0, 1, 0)), self.R,
+                  environment=SEA)
+        b = place(x, At(120000), Track([Fraction(5, 2), Fraction(11, 2)], [(4, 1, -30), (4, 1, 30)]),
+                  Track.still((0, 1, 0)), self.R, environment=SEA)
+        self.assertEqual(b[0] - a[0], 24000)
+        self.assertTrue(np.array_equal(a[1], b[1]))
+        again = place(x, At(96000), Track([2, 5], [(4, 1, -30), (4, 1, 30)]), Track.still((0, 1, 0)), self.R,
+                      environment=SEA)
+        self.assertTrue(np.array_equal(a[1], again[1]))
+        # The tail is kept: the last emitted sample arrives inside the output, after the moving source's delay.
+        last = int(np.flatnonzero(np.abs(a[1]).sum(axis=1) > 0)[-1])
+        self.assertGreaterEqual(last, len(x) - 1 + round(np.hypot(4, 30) / AIR * self.R) - 2)
+        self.assertTrue(np.isfinite(a[1]).all())
+
+    def test_a_reflection_arrives_from_its_image_with_its_coefficient(self):
+        click = np.zeros(8)
+        click[0] = 1
+        flat = Environment("test", AIR, (Plane(1, 0, 0.5),))
+        first, y = place(click, 0, Track.still((0, 2, 10)), Track.still((0, 2, 0)), self.R, environment=flat)
+        hits = np.flatnonzero(y[:, 0])
+        image = np.sqrt(100 + 16)
+        self.assertEqual(list(hits), [delay_samples(10, self.R), delay_samples(image, self.R)])
+        self.assertTrue(np.allclose(y[hits, 0], [1 / 10, 0.5 / image]))  # straight ahead: centred, unit pan law
+        self.assertTrue(np.array_equal(y[:, 0], y[:, 1]))
+
+    def test_under_water_sound_is_faster_inverted_at_the_surface_and_low_passed(self):
+        click = np.zeros(8)
+        click[0] = 1
+        source, ear = Track.still((0, -1, 3)), Track.still((0, -1, 0))
+        surface = Environment("surface only", WATER, (Plane(1, 0, -0.9),))
+        y = place(click, 0, source, ear, self.R, environment=surface)[1][:, 0]
+        hits = np.flatnonzero(y)
+        self.assertEqual(list(hits), [delay_samples(3, self.R, WATER), delay_samples(np.sqrt(13), self.R, WATER)])
+        self.assertLess(y[hits[1]], 0)
+        self.assertEqual(hits[0], 97)  # 3 m: 97.2 samples in water, 419.8 in air
+        tone = np.sin(2 * np.pi * 4000 * np.arange(self.R) / self.R)
+        level = lambda env: np.sqrt(np.mean(place(tone, 0, source, ear, self.R, environment=env)[1][4800:-4800] ** 2))
+        self.assertLess(20 * np.log10(level(underwater(0, -4)) / level(OPEN)), -20)
+        self.assertEqual(np.flatnonzero(place(click, 0, source, ear, self.R, environment=underwater(0, -4))[1][:, 0])[0], 97)
+
+    def test_a_lone_sample_read_between_two_output_samples_is_kept(self):
+        # The listener moves, so the single sample arrives between output samples; it splits, never vanishes.
+        first, y = place([1], 0, Track.still((1, 0, 0)), Track([0, 1], [(0, 0, 0), (0, 1, 0)]), self.R)
+        hits = np.flatnonzero(np.abs(y).sum(axis=1))
+        self.assertEqual(len(hits), 2)
+        self.assertEqual(hits[1], hits[0] + 1)
+        self.assertAlmostEqual(y[hits, 1].sum(), np.sqrt(2) / np.hypot(1, 0) * 1.0, delta=0.01)  # pan right, 1/r at 1 m
+        self.assertTrue(np.isfinite(y).all())
+
+    def test_right_axis_cannot_reverse_between_samples(self):
+        source, ear = Track.still((1, 0, 0)), Track.still((0, 0, 0))
+        for n in (4801, 47999):
+            times = [0, Fraction(n, self.R)]
+            axis = Track(times, [(1, 0, 0), (-1, 0, 0)])
+            with self.subTest(n=n), self.assertRaisesRegex(ValueError, "reverse"):
+                place(np.ones(n), 0, source, ear, self.R, right=axis)
+        turn = Track(times, [(1, 0, 0), (0, 0, 1)])
+        self.assertTrue(np.isfinite(place(np.ones(n), 0, source, ear, self.R, right=turn)[1]).all())
+
+    def test_refuses_malformed_paths_parameters_and_degenerate_axes_cleanly(self):
+        here, there = Track.still((1, 0, 0)), Track.still((0, 0, 0))
+        bad = [lambda: Track([0], [(1, 2)]), lambda: Track([0], [("a", 0, 0)]), lambda: Track([0], [(np.nan, 0, 0)]),
+               lambda: Track([0], [(True, 0, 0)]), lambda: Track([0], [(1e400, 0, 0)]), lambda: Track([0, 1], [(0, 0, 0)]),
+               lambda: Track([1, 1], [(0, 0, 0), (0, 0, 1)]), lambda: Track([], []),
+               lambda: Environment("still", 0), lambda: Environment("x", float("inf")), lambda: Environment("x", -343),
+               lambda: Environment("x", AIR, cutoff=float("nan")), lambda: Plane(3, 0, 0.5), lambda: Plane(1, 0, 1.5),
+               lambda: Plane(1, float("nan"), 0.5), lambda: Plane(1, 0, 0.5, 0),
+               lambda: place([1], 0, here, there, right=(0, 0, 0)),
+               lambda: place([1], 0, here, there, right=(1, 0)),
+               lambda: place([1], 0, here, there, right=Track([0, 1], [(1, 0, 0), (0, 0, 0)])),
+               lambda: place(np.ones(48000), 0, here, there, right=Track([0, 1], [(1, 0, 0), (-1, 0, 0)])),
+               lambda: place([1], 0, here, there, reference=float("nan")), lambda: place([1], 0, here, there, reference=0),
+               lambda: place([1], 0, here, there, width=float("inf")), lambda: place([1], 0, here, there, width=1.5),
+               lambda: place([1], float("nan"), here, there), lambda: place([1], 0, here, there, rate=0),
+               lambda: place([1], 0, here, there, rate=48000.5), lambda: place([np.inf], 0, here, there),
+               lambda: place([], 0, here, there), lambda: place([1], 0, (1, 0, 0), there),
+               lambda: place([1], 0, here, there, environment=Environment("x", AIR, cutoff=30000))]
+        for i, call in enumerate(bad):
+            with self.subTest(i=i), self.assertRaises(ValueError):
+                call()
+
+    def test_refuses_orbital_speeds_inexact_times_and_broken_intervals(self):
+        with self.assertRaisesRegex(ValueError, "subsonic"):
+            place(np.ones(4), 0, Track([0, 1], [(0, 0, 0), (0, 0, 200)]), Track.still((5, 0, 0)), self.R)
+        with self.assertRaisesRegex(ValueError, "subsonic"):  # 800 m/s is fine in water, not in air
+            place(np.ones(4), 0, Track.still((0, 0, 9)), Track([0, 1], [(0, 0, 0), (0, 0, 800)]), self.R)
+        place(np.ones(4), 0, Track.still((0, 0, 900)), Track([0, 1], [(0, 0, 0), (0, 0, 700)]), self.R,
+              environment=underwater(10, -10))
+        with self.assertRaises(TypeError):
+            Track([0, 0.5], [(0, 0, 0), (0, 0, 1)])
+        with self.assertRaisesRegex(ValueError, "does not start"):
+            Track.intervals([["0", "1", [0, 0, 0], [0, 0, 1]], ["1", "2", [0, 0, 2], [0, 0, 3]]])
+        p = Track.intervals([["0", "8", [0, 3, 0], [0, 3, 80]], [[8, 1], [11, 1], [0, 3, 80], [0, 3, 110]]])
+        self.assertEqual((p.times, p.speed()), ([0, 8, 11], 10.0))
+
+    @unittest.skipUnless(shutil.which("clang++"), "the Windward CPU path export needs clang++")
+    def test_windward_cpu_export_pins_its_sources_and_passes_only_directors_real_path_profile(self):
+        sys.path.insert(0, str(ROOT / "examples" / "windward"))
+        try:
+            import paths
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as d:
+            motion, verdict = paths.export(Path(d))
+            view = json.loads((Path(d) / "paths.json").read_bytes())
+        self.assertEqual(motion["sources"], paths.SOURCES)
+        self.assertIn("examples/windward/paths.cpp", paths.SOURCES)
+        self.assertEqual(motion["frame_id"], "windward.world.x-right.y-up.z-forward")
+        self.assertEqual(view["paths"]["camera"]["frame_id"], "windward.demo.x-right.y-up.z-forward")
+        self.assertEqual(len(motion["camera_knots"]), 36 * 48 + 1)
+        self.assertEqual([round(t["camera_crossing_seconds"] * 48000) for t in motion["towers"].values()],
+                         [384375, 530943, 675686])
+        self.assertEqual(view["paths"]["pass.tower.2"]["intervals"][0][2], [-14, 2, -213])
+        self.assertEqual((verdict["d0.3"]["exit_status"], verdict["d0.3"]["accepted"]), (2, False))
+        # argparse's prog prefix varies with the Python version: compare the message after it.
+        self.assertEqual(verdict["d0.3"]["stderr"].split("error: ", 1)[1],
+                         "pass.tower.2: camera at z=-213 expected at 11 s, got no knot")
+        self.assertTrue(verdict["windward.aether.1"]["accepted"])
+        self.assertEqual([p["crossing_minus_cue_samples"] for p in verdict["windward.aether.1"]["report"]["passes"].values()],
+                         [375, 2943, 3686])
+        for stale in ("examples/windward/world.metal", "examples/windward/paths.cpp"):
+            with mock.patch.dict(paths.SOURCES, {stale: "0" * 64}):
+                with self.assertRaisesRegex(ValueError, f"source changed.*{stale}"):
+                    paths.source_pins()
+
+
 def render(cmd, cwd):
     subprocess.run([sys.executable, *cmd], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
 
@@ -835,6 +1014,101 @@ class Examples(unittest.TestCase):
         self.assertLess(m["peak_dbfs"], -3)
         self.assertLess(abs(m["balance"]["foley"]["left_minus_right_db"]), 0.5)
         self.assertGreater(m["balance"]["both"]["mono_fold_db"], -3)
+
+    @unittest.skipUnless(shutil.which("clang++") and shutil.which("ffmpeg"), "the CPU path exports need clang++")
+    def test_windward_passes_follow_director_and_aether_paths(self):
+        sys.path.insert(0, str(MUSIC))
+        try:
+            import spatial
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as d:
+            r = spatial.prove(Path(d))
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), sorted(
+                ["spatial.json", "lastdrop-underwater.m4a", "windward-spatial-passes.m4a", "windward-spatial-sea-control.m4a",
+                 *(f"windward-spatial-{v}.m4a" for v in ("authored", "fixture", "aether"))]))
+        lightning = r["lightning"]
+        self.assertEqual((lightning["flash_sample"], lightning["delay_samples"], lightning["director_arrival_sample"],
+                          lightning["click_first_nonzero_sample"]), (240002, 6002, 246004, 246004))
+        self.assertEqual(lightning["thunder_first_nonzero_sample"], 246004 + lightning["thunder_dry_first_nonzero_offset"])
+        self.assertTrue(r["orbit"]["refused"])
+        self.assertFalse(r["director"]["aether_d0.3_strict_fixture"]["accepted"])
+        self.assertIn("pass.tower.2: camera at z=-213 expected at 11 s", r["director"]["aether_d0.3_strict_fixture"]["stderr"])
+        handoff = r["director"]["aether_windward.aether.1"]
+        self.assertEqual(handoff["profile"], "windward.aether.1")
+        self.assertEqual([(p["cue_sample"], p["crossing_sample"], p["crossing_minus_cue_samples"]) for p in handoff["passes"].values()],
+                         [(384000, 384375, 375), (528000, 530943, 2943), (672000, 675686, 3686)])
+        for name in spatial.TOWERS:  # the sea image is a comb on odd multiples of c / 2Δ
+            for row in r["sea_control"][name]["rows"]:
+                self.assertLess(abs(row["deepest_vs_predicted_percent"]), 12)
+                self.assertGreater(row["peak_to_notch_db"], 15)
+        self.assertTrue(r["repeat_fixture_identical"])
+        for variant, row in r["passes"].items():
+            with self.subTest(variant=variant):
+                self.assertTrue(row["other_contributions_identical_to_authored"])
+                self.assertEqual(row["other_contributions"], 757)
+                self.assertTrue(row["all_finite"])
+                self.assertLess(row["last_nonzero_tower_sample"], 36 * 48000)
+                self.assertEqual([p["side"] for p in row["passes"].values()], ["right", "left", "right"])
+                for name, d in row.get("doppler", {}).items():
+                    for h in d["before_and_after"]:
+                        self.assertLess(abs(h["measured_hz"] - h["expected_hz"]), 0.2)
+                    self.assertLessEqual(abs(d["pitch_null_sample"] - d["closest_sample"]), 48)
+                    rise = d["level_rise_last_second_db"]
+                    self.assertLess(abs(rise["measured"] - rise["expected_1_over_r"]), 0.05)
+        for p in r["passes"]["fixture"]["passes"].values():  # open air: the pan law alone
+            self.assertLess(abs(p["right_minus_left_db_at_cue"] - p["expected_db"]), 0.05)
+        self.assertEqual((r["passes"]["fixture"]["environment"], r["passes"]["aether"]["environment"]),
+                         ("open air", "open air"))  # real against fixture, both in open air; the sea is a control
+        for p in r["passes"]["aether"]["passes"].values():
+            self.assertLess(abs(p["right_minus_left_db_at_cue"] - p["expected_db"]), 0.1)
+        self.assert_matches_committed_proof(r)
+        self.assertEqual([d["closest_sample"] for d in r["passes"]["fixture"]["doppler"].values()], [384000, 528000, 672000])
+        w = r["under_water"]
+        self.assertEqual((w["air"]["first_arrival_sample"], w["under_water"]["first_arrival_sample"]), (82, 19))
+        self.assertLess(w["under_water"]["centroid_hz"], w["air"]["centroid_hz"] / 2)
+        for clip in r["clips"]:
+            self.assertEqual(clip["samples_at_full_scale"], 0)
+            self.assertLess(clip["aac_true_peak_dbtp"], 0)
+            self.assertGreater(clip["balance"]["mono_fold_db"], -1.5)
+            if clip["clip"].startswith("windward"):  # matched with a float probe, then checked after encoding
+                self.assertLess(abs(clip["aac_lufs"] - r["clip_lufs_target"]), 0.3)
+                self.assertGreater(clip["balance"]["mono_fold_db"], -0.7)
+
+    def assert_matches_committed_proof(self, fresh):
+        """The fresh report against proof/spatial.json on fields that do not hash or print libm doubles."""
+        committed = json.loads((MUSIC / "proof" / "spatial.json").read_text())
+        for key in ("lightning", "repeat_fixture_identical", "clip_lufs_target"):
+            self.assertEqual(fresh[key], committed[key], key)
+        self.assertEqual(fresh["aether_export"]["sources"], committed["aether_export"]["sources"])
+        self.assertEqual(fresh["director"]["fixture_revision"], committed["director"]["fixture_revision"])
+        self.assertEqual(fresh["director"]["fixture_passes"], committed["director"]["fixture_passes"])
+        stable = ("side", "cue_sample", "crossing_sample", "crossing_minus_cue_samples", "crossing_knots",
+                  "closest_knot", "closest_sample")
+        for name, row in committed["director"]["aether_windward.aether.1"]["passes"].items():
+            new = fresh["director"]["aether_windward.aether.1"]["passes"][name]
+            self.assertEqual({k: new[k] for k in stable}, {k: row[k] for k in stable}, name)
+            for k in ("crossing_distance_m", "lateral_right_axis_m", "closest_distance_m"):
+                self.assertAlmostEqual(new[k], row[k], delta=0.002)
+        for variant, row in committed["passes"].items():
+            new = fresh["passes"][variant]
+            self.assertEqual((new["other_contributions"], new.get("environment")),
+                             (row["other_contributions"], row.get("environment")), variant)
+            for name, p in row["passes"].items():
+                self.assertEqual(new["passes"][name]["side"], p["side"])
+                self.assertAlmostEqual(new["passes"][name]["right_minus_left_db_at_cue"],
+                                       p["right_minus_left_db_at_cue"], delta=0.05)
+            for name, d in row.get("doppler", {}).items():
+                self.assertEqual(new["doppler"][name]["closest_sample"], d["closest_sample"])
+                self.assertLessEqual(abs(new["doppler"][name]["pitch_null_sample"] - d["pitch_null_sample"]), 2)
+        self.assertEqual([c["clip"] for c in fresh["clips"]], [c["clip"] for c in committed["clips"]])
+        for name in ("pass.tower.1", "pass.tower.2", "pass.tower.3"):
+            self.assertEqual([x["odd_multiple"] for x in fresh["sea_control"][name]["rows"]],
+                             [x["odd_multiple"] for x in committed["sea_control"][name]["rows"]])
+        self.assertEqual(fresh["under_water"]["air"]["first_arrival_sample"],
+                         committed["under_water"]["air"]["first_arrival_sample"])
+        self.assertEqual(fresh["under_water"]["under_water"]["first_arrival_sample"],
+                         committed["under_water"]["under_water"]["first_arrival_sample"])
 
     def test_lantern_is_reproducible(self):
         with tempfile.TemporaryDirectory() as d:

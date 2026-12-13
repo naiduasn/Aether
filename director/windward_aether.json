@@ -1,0 +1,25 @@
+{
+  "profile": "windward.aether.1",
+  "format": "aether.windward.1",
+  "frame_id": "windward.world.x-right.y-up.z-forward",
+  "unit": "m",
+  "listener": "camera",
+  "knots_per_second": 48,
+  "sources": {
+    "engine/base.metal": "5a523f816b6d10484f259451017b5d9c22cc988b8a808b2ea17f4362c5faa384",
+    "examples/windward/world.metal": "eba83d0509b3b32df8486f2e7c2c006131dcd3b29cb0018cfd2faab92c867271",
+    "examples/windward/flight.metal": "13a10bc5cfe7a024fbfefd96a8792c60f1904d7e3a4e031f66621d4c9c835185",
+    "engine/cinema.hpp": "b2a5d95e5a61d9be443a891de21f152473b15f859cb3ef131a96f3012b368a87",
+    "examples/windward/paths.cpp": "f1eed5625ca6781df3fb6bd40a36b7fb9e534faf2017d6d7676727de43d8ae37"
+  },
+  "crossing_agreement_samples": 0.01,
+  "geometry_tolerance_m": 0.005,
+  "towers": {
+    "pass.tower.1": {"shader_index": 4, "side": "right", "crossing_sample": 384375,
+                     "crossing_distance_m": 13.280, "lateral_right_axis_m": 12.390},
+    "pass.tower.2": {"shader_index": 9, "side": "left", "crossing_sample": 530943,
+                     "crossing_distance_m": 13.928, "lateral_right_axis_m": -12.625},
+    "pass.tower.3": {"shader_index": 12, "side": "right", "crossing_sample": 675686,
+                     "crossing_distance_m": 13.475, "lateral_right_axis_m": 12.387}
+  }
+}

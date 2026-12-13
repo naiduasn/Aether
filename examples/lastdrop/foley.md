@@ -77,7 +77,7 @@ The contact’s first nonzero sample is 518,000 in both seeds, 10,000 before the
 | Integrated loudness, true peak | −18.0 LUFS, −4.6 dBTP | −18.0 LUFS, −4.5 dBTP |
 | Left minus right RMS, correlation, mono fold | −0.95 dB, 0.379, −1.62 dB | −0.94 dB, 0.380, −1.62 dB |
 
-Before, nothing marked first contact. The impact now raises the 2–16 kHz level by 20.0 dB in the first 50 ms, while the Foley stays 31 dB below the music in the 200 Hz to 5 kHz band during the landing. The Foley alone is balanced within 0.02 dB and folds to mono with a 1.05 dB loss. The leaf release is panned slightly left. The rest of the effects are centred. The 0.95 dB right lean belongs to R0.3’s Leaf arrangement.
+Before, nothing marked first contact. The impact now raises the 2–16 kHz level by 20.0 dB in the first 50 ms. That figure depends on the band filter. Run forward and backward, the Butterworth pass band is 6.02 dB down at 2 and 16 kHz, not 3 dB, and its skirts still count some energy outside the band, for example at −40.8 dB at 1,414 Hz. A different filter would give a different number. Treat it as a measure of this filter, not an absolute band level. The Foley stays 31 dB below the music in the 200 Hz to 5 kHz band during the landing. The Foley alone is balanced within 0.02 dB and folds to mono with a 1.05 dB loss. The leaf release is panned slightly left. The rest of the effects are centred. The 0.95 dB right lean belongs to R0.3’s Leaf arrangement.
 
 **Standalone clips.** The opening, effects, ambience and edit clips are raised 8 dB above film level, the same for every layer, so the quiet opening can be heard. The opening then measures −32.7 LUFS and −7.5 dBTP. The comparison and palette are not raised. All clips are 128 kb/s AAC and the 16 s clips decode to 768,000 frames.
 
@@ -87,12 +87,12 @@ The first implementation was checked by measurement. During review a model audit
 
 In the clay picture the underside first meets the water at frame 259. The bead sinks through frame 264, and the first clear ring appears at 265. The splash leads the ring by six frames (250 ms). Keep the splash at contact for this preview. Its sharp attack feels stronger than the slow settling motion, so revisit it when the fall and ring animation are coupled. With music, the splash is mostly a high tick. Its lower plop is clearer in the Foley-only clip.
 
-The isolated slide and fall still sound airy. The rain and thunder stay in the separate palette. Check the rightward balance of Leaf on stereo speakers and headphones before the final mix. The mono audition cannot judge that balance.
+The isolated slide and fall still sound airy. The rain and thunder stay in the separate palette. Check the rightward balance of Leaf on stereo speakers and headphones before the final mix. The 16 kHz mono audition could not judge stereo balance at all, and its 8 kHz Nyquist limit hid the splash energy above 8 kHz, which is where intensity raises the impact most (6–16 kHz). Those judgments remain open for full-band stereo playback.
 
 ## Limits
 
 - The cues are provisional. The fall eases to a stop instead of accelerating, and the rings are timed separately. Revisit contact Foley when the fall and rings share a physical model.
-- The effects have fixed pan positions. Movement, distance, Doppler and delay belong to R0.5.
+- The effects have fixed pan positions. R0.5 adds movement, distance, Doppler, delay and reflections in [`resonance.place`](../../resonance/src/resonance/spatial.py). This opening does not use them yet, so its stems are unchanged. R0.5 plays the same contact from [under the water](../windward/music/README.md#under-water) as a modeled comparison. The contact at 518,000 and the first ring six frames later stay provisional.
 - The opening has no reverb. Foley and music share no room yet.
 - `rain` calls `impact` once per drop. Six seconds of heavy rain on water take about 3 s to render on an M2.
 - The model is simple: a leaf has two damped modes, and wind and thunder are filtered noise under slow random curves.
