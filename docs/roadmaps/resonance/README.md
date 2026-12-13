@@ -4,7 +4,7 @@
 
 **Current baseline — film-specific audio.** [Windward's score](../../../examples/windward/music/score.py) already sequences orchestral samples, synthesizes effects and mixes a stereo master. Its arrangement and cue times live in one Python program. Resonance is a proposed standalone audio engine. All milestones below are planned.
 
-**First priority — R0.1 Foundation.** Preserve the sound of *Windward* while separating its musical decisions from the reusable audio code. The score should render without Metal or a video render.
+**First priority — R0.1 Foundation.** Lock the environment and reproduce the original mix before extracting the engine. Introduce independent random streams in a separate, reviewed change before retiming cues. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -12,34 +12,46 @@ Build an offline Python package with a command-line entry point. Keep a film's s
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Runtime | Keep Python 3.12 and uv. Start with the [Windward dependency pins](../../../examples/windward/music/README.md) and lock the extracted package's dependencies. | A known working score gives us a reference for detecting changes during extraction. |
-| Composition | Represent notes, motifs, tempo changes and instrument assignments as Python data. Use named cues and independently seeded variations. | A composer can lock a melody while changing the arrangement. Editing one section should leave unrelated passages reproducible. |
-| Signal processing | Use NumPy float64 buffers and SciPy for resampling, filters and convolution. Keep the original random sequence during R0.1. | This preserves the existing mix arithmetic. Profile long renders before introducing a native extension. |
-| Instruments | Load WAV samples through SoundFile. Track source revision, file hash, license and pitch mapping in a manifest. Keep procedural sound generators alongside the sampler. | A clean checkout can recover the same instruments and account for their provenance. |
-| Mixing and delivery | Use 48 kHz stereo, 32-bit float WAV stems and a 24-bit PCM WAV master. Use FFmpeg for loudness and true-peak checks and AAC for viewing copies. | Floating-point stems preserve mix headroom. Re-encoding video does not require regenerating the score. |
-| Verification | Use Python tests for cue offsets, deterministic note sequences and PCM comparisons. Audition the decoded film on headphones and speakers. | Timing checks catch drift. Listening catches masking, clicks, unnatural phrasing and audible loops. |
+| Runtime | Keep Python 3.12 and uv. Move the [Windward pins](../../../examples/windward/music/README.md) into a project with a committed lockfile and frozen installs. | Lock transitive dependencies and avoid per-run package overlays. |
+| Composition | Represent notes, motifs and instrument choices in Python. Use stable event IDs for scheduling and random streams. | A timing edit can preserve the performance and room response. |
+| Signal processing | Keep NumPy float64 buffers, the original sample interpolation and SciPy filters and convolution. | Preserve the original arithmetic during extraction. Profile before adding native code. |
+| Instruments | Load WAV files through SoundFile. Record source revisions, hashes, licenses and pitch mappings. | A clean checkout can reproduce the same instrument bank. |
+| Delivery | Use 48 kHz stereo, float32 WAV stems, 24-bit PCM masters and FFmpeg for loudness checks and AAC previews. | Keep headroom until mastering. A visual edit can reuse the soundtrack. |
 
-**When to revisit the stack.** If profiling shows a bottleneck, first isolate the expensive filter, convolution or sample-rendering loop. A native implementation must demonstrate a measured gain and pass the same audio comparisons. Real-time playback is outside the initial production target.
+**Rust decision.** Stay with Python for offline audio. Measure startup, WAV reads, DSP and export separately. If a 60-second score takes over two minutes after optimizing I/O and vectorizing, isolate the dominant loop. A feedback delay or time-varying filter could justify a Rust worker exchanging files. Require a fivefold end-to-end improvement and at most one 24-bit PCM step of error on matched deterministic inputs before adoption. Real-time audition would merit a separate design.
 
 ## How the tracks connect
 
-[Director](../director/README.md) supplies sample positions for named events. [Aether](../aether/README.md) can contribute motion paths for spatial effects. Resonance applies authored offsets and propagation delays once, then reports the actual onset of each sound. A local cue fixture keeps composition and testing independent of the other tracks.
+[Director](../director/README.md) owns duration, sample rate and integer cue positions. Resonance owns musical offsets, propagation and mastering. Use local fixtures until Director's exports and [Aether's CPU motion paths](../aether/README.md) are available.
 
-For the first shared test, move the *Windward* sunrise from 21.40 to 21.90 seconds. The linked orchestral entrance moves from sample 1,027,200 to 1,051,200. The three earlier tower passes must stay fixed. Compare the isolated events before reverb and master processing.
+Use exact signed offsets, with ties rounded to the even sample. Apply acoustic delay once and report it separately. Distinguish scheduled time from measured audible onset because attacks can be gradual.
+
+```text
+scheduled_sample = cue_sample + round_even(offset_seconds × sample_rate_hz)
+arrival_sample   = scheduled_sample + delay_samples
+```
+
+In the [sunrise test](../director/README.md#windward-cue-map), the cue moves from sample 1,027,200 to 1,051,200. The crash starts 480 samples early in both versions. The rhythmic grid begins 1,200 samples early, before instrument-specific phrasing.
 
 ## Milestones
 
 ### R0.1 · Foundation
 
-Extract sample loading, note playback, seeded synthesis, mixing, reverb and WAV export. Keep the arrangement, orchestration and instrument choices in the example. Record sample provenance and dependency versions with the build.
+Record the original PCM checksum, then lock the environment and hash the instruments. Extract sample loading, playback, synthesis, mixing, reverb and WAV export. Preserve the original draw order and seed during this step. Leave orchestration in the example.
 
-**Proof** — Rebuild the [original score](../../../examples/windward/music/README.md) before and after extraction in the same environment. Compare decoded PCM samples and duration. Preserve the 36-second, 48 kHz, 24-bit stereo master and explain any intentional differences.
+**Proof** — Rebuild the [original score](../../../examples/windward/music/README.md) before and after extraction in the same environment. Require the same [decoded PCM checksum](#windward-audio-reference) and 1,728,000 stereo sample frames. Resolve differences before changing randomness.
+
+### R0.1a · Independent random streams
+
+The [current generator](../../../examples/windward/music/score.py#L13) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
+
+**Proof** — Insert, reorder and retime a cue. Compare unaffected dry events and the room impulse response byte for byte. Audition the new mix against the original, document intentional differences and preserve both reference hashes. Use the reviewed new mix for R0.2.
 
 ### R0.2 · Cue playback
 
-Accept named cues from a small local fixture or an exported timeline. Convert cue times to sample positions once. Keep deliberate musical offsets separate from event timestamps.
+Consume exported integer positions or a matching fixture. Replace tests against literal start times with event IDs. Apply the offset rule above to each linked sound and automation point.
 
-**Proof** — Move the *Windward* reveal cue by half a second. Verify that its linked sounds move exactly 24,000 samples at 48 kHz and that unrelated sounds stay fixed.
+**Proof** — Move the reveal by half a second. All linked events move exactly 24,000 samples. The earlier tower passes, gate sounds and room response stay fixed. Check isolated events before reverb and master processing. Test negative offsets and half-sample ties.
 
 ### R0.3 · Composer
 
@@ -57,7 +69,7 @@ Build procedural rain, droplet impacts, stream noise, wind and thunder for *The 
 
 Use listener and source motion for stereo placement, distance attenuation, Doppler shift and propagation delay. Add underwater filtering and environment-specific reflections.
 
-**Proof** — Reproduce *Windward's* right, left and right passes at 8, 11 and 14 seconds. Test a lightning cue with a specified source distance and verify the expected thunder delay in the waveform.
+**Proof** — Reproduce *Windward's* right, left and right passes at 8, 11 and 14 seconds from a fixture, then repeat with Aether 0.4 paths validated by Director D0.3. Test a lightning cue at a specified distance and measure thunder delay in the waveform.
 
 ### R0.6 · Conductor
 
@@ -69,7 +81,7 @@ Map authored emotional changes to arrangement, orchestration and dynamics. Prese
 
 Export music, effects, ambience and reverb stems alongside the mix. Record loudness, true peak, channel balance and tail length.
 
-**Proof** — Recombine the stems before master processing and compare them with the original mix at that stage. Check the encoded soundtrack for clipping, abrupt tails and mono compatibility.
+**Proof** — Sum four post-gain, pre-master float32 stems in float64. Target a maximum absolute difference of 0.000001 of full scale against the original float64 bus. Investigate larger errors using float64 comparison stems. Check clipping, tails and mono compatibility after encoding.
 
 ### R1.0 · Production
 
@@ -79,4 +91,12 @@ Deliver a reproducible *The Last Drop* soundtrack, stems, cue sheet, asset credi
 
 ## Scope
 
-Resonance owns musical choices, synthesis, acoustic delays and mastering. It can consume timing and motion data independently of the renderer. Surround output, learned composition models and a dedicated real-time backend can wait until the offline workflow is proven.
+Keep surround output, learned composition models and a real-time backend outside the first offline release.
+
+## Windward audio reference
+
+At `1c6114c`, the 36-second stereo master at 48 kHz has SHA-256 `fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77` over interleaved signed 24-bit little-endian PCM. The WAV header is excluded. Run from the repository root after building the score.
+
+```sh
+ffmpeg -v error -i examples/windward/music/score.wav -f s24le - | shasum -a 256
+```

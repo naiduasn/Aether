@@ -4,74 +4,95 @@
 
 **Current baseline — timing lives in each example.** *Windward* specifies timing in its [camera shader](../../../examples/windward/flight.metal), [score](../../../examples/windward/music/score.py) and [export script](../../../examples/windward/render.zsh). Director is a proposed lightweight way to share those decisions. All milestones below are planned.
 
-**First priority — D0.1 Clock and cues.** Agree on time, duration and event identity before adding automation. A timeline should be readable and testable without a GPU, instrument samples or a finished film.
+**First priority — D0.1 Clock and cues.** Inventory *Windward's* timing before moving any events. A filmmaker should be able to review a timing change and export it without a GPU, sample library or render.
 
 ## Technology choices
 
-Build a small offline command-line tool. A filmmaker should be able to review a timing change in a Git diff and regenerate the picture and sound instructions without rendering either one.
+Build an offline Python 3.12 CLI with uv and the standard library. Keep the interchange format readable in a Git diff.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Runtime | Use Python 3.12, uv and the standard library with `argparse`, `dataclasses` and `json`. | Timing and validation can run independently of Metal, NumPy and audio assets. |
-| Authoring | Use versioned UTF-8 JSON with stable event IDs, explicit units and integer numerator and denominator pairs. | The same documents are readable from Python and the Objective-C++ host. Fractional frame rates remain exact. |
-| Time arithmetic | Use `fractions.Fraction` until export. Calculate each position from absolute time. | Repeatedly adding a rounded frame duration would accumulate timing error over a film. |
-| Validation | Use explicit schema-version checks, field and range validation, and Python `unittest` fixtures. Reject duplicate keys and event IDs. | Report an invalid cue by ID and field before either engine starts a long job. |
-| Revisions | Hash normalized JSON with SHA-256. Sort object keys, reduce fractions and exclude generated timestamps from the hash. | A formatting edit should leave the revision stable. A timing edit should identify the outputs that need rebuilding. |
-| Handoff | Export JSON cue lists for each engine, a CSV cue sheet for review and a JSON sync report. Use FFprobe on the finished video. | Artists can inspect the same events that automated checks use. The engines can consume the files separately. |
+| Authoring | Versioned UTF-8 JSON, stable event IDs, decimal strings for seconds and integer pairs for fps. | A filmmaker can type `"21.40"`. A rate such as `[24000, 1001]` stays exact. |
+| Clock | Parse decimal strings directly with `fractions.Fraction`. Derive every position from absolute time. | Avoid binary float conversion and drift from repeatedly adding rounded frame lengths. |
+| Validation | Use `argparse`, `dataclasses`, `json` and `unittest`. Validate versions, fields, units, ordering, references and ranges. | Report duplicate keys or IDs and invalid cues before starting a render. |
+| Revisions | SHA-256 over normalized UTF-8 JSON with sorted keys, fixed separators, reduced fractions and no generated timestamps. | Equivalent times such as `"21.4"` and `"21.40"` share a revision. |
+| Handoff | Export versioned per-engine JSON, a CSV cue sheet and a JSON sync report. Check encoded timestamps with FFprobe. | Each consumer can run independently from the same inputs. |
+
+**Rust decision.** Keep the standard-library CLI. Reconsider Rust if users need a standalone binary without Python or an interactive editor. Any replacement must pass the same clock fixtures. A downstream worker consumes the exported integer positions.
 
 ## How the tracks connect
 
-Director owns the source event. [Aether](../aether/README.md) interprets it as a lighting or camera instruction. [Resonance](../resonance/README.md) interprets it as a musical or acoustic cue. Each engine reports its input revision and the events it used.
+Director owns duration, frame rate, audio sample rate, named events and revisions. Aether and Resonance report the cues and revision they consumed. For timeline-driven runs, rendering, scoring, encoding and verification must all read the exported project settings.
 
-This **proposed D0.1 fixture** shows the *Windward* reveal. The timeline reader is planned.
+- [Aether](../aether/README.md) owns lighting, camera and object paths, coordinate transforms and frame recovery. It exports motion without initializing Metal starting in 0.4.
+- [Resonance](../resonance/README.md) owns musical offsets, acoustic delays and mastering. Director validates the reported positions and preserves the original event time.
+
+### Proposed D0.1 fixture
 
 ```json
 {
   "schema_version": 1,
   "project": "windward",
-  "duration_seconds": [36, 1],
+  "duration_seconds": "36",
   "fps": [24, 1],
   "sample_rate_hz": 48000,
   "events": [
-    {"id": "sunrise", "time_seconds": [107, 5]}
+    {"id": "sunrise", "time_seconds": "21.40"}
   ]
 }
 ```
 
-Use zero-based positions and half-open ranges. For an event at time `t`, take the floor of `t × fps` for the containing frame. Round `t × sample_rate_hz` to the nearest sample, breaking ties to the even index. Preserve the exact time in both exports. Reject an event at the exclusive end or a rounded sample outside the output range.
+Use zero-based positions and half-open ranges. Export exact time as a reduced integer pair alongside `frame = floor(t × fps)` and `cue_sample = round_even(t × sample_rate_hz)`. Reject cues at the exclusive end or with rounded positions outside the project. Resonance adds separately rounded signed offsets to that integer. Aether uses the exact time for shutter samples. Until Aether supports rational fps, reject fractional render requests explicitly.
 
 | Sunrise cue | Exact seconds | Containing frame | Audio sample |
 | --- | --- | ---: | ---: |
 | Original | 107/5 | 513 | 1,027,200 |
 | Half a second later | 219/10 | 525 | 1,051,200 |
 
-Change only the event time for this test. Leave the glider path, camera and earlier tower passes untouched. The cue moves by 12 frames and 24,000 samples. Snapping the sound to the start of frame 513 would put the original entrance 1,200 samples early.
+The cue moves by 12 frames and 24,000 samples. Starting the sound at frame 513 would put it 1,200 samples early.
+
+### Windward cue map
+
+These are proposed bindings for the first retiming test. The current shaders and score still contain literal times. Retain each ramp's shape and duration. Shift only the entries marked **Linked**. All offsets are in seconds relative to `sunrise`.
+
+| Source | Original timing | Binding |
+| --- | --- | --- |
+| [Sun direction and daylight](../../../examples/windward/light.metal#L3-L4) | Sun 17–27, main daylight 19.90–22.85 | **Linked** from −4.40 to +5.60 and −1.50 to +1.45 respectively. Keep the early 3–16 ramp fixed. |
+| [Flight and roll](../../../examples/windward/world.metal#L1-L13), [camera](../../../examples/windward/flight.metal#L52-L76) and [fleet](../../../examples/windward/flock.h) | Climb and launch at 21, fleet visibility at 22.70 | **Fixed**. Compare transforms at identical shutter times. |
+| [Gate light and sparks](../../../examples/windward/flight.metal#L84-L88), [embers](../../../examples/windward/world.metal#L259) and [cloud fade](../../../examples/windward/vapor.metal#L13) | Gate fades through 21.70, cloud fade 22.80–28 | **Fixed** to the flight. Reflected sunlight still follows the sun. |
+| [Orchestral entry](../../../examples/windward/music/score.py#L323), melody, drum, cymbal and [bass release](../../../examples/windward/music/score.py#L646) | 21.40 | **Linked** at zero offset. Preserve phrasing within each event. |
+| [Rhythmic grid](../../../examples/windward/music/score.py#L374-L397), [crash and gong](../../../examples/windward/music/score.py#L523-L524) | 21.375 and 21.39 | **Linked** at −0.025 and −0.010. Use event IDs for phrase selection. Keep the earlier gate mute fixed. |
+| [Air layers](../../../examples/windward/music/score.py#L542-L543) and [swells](../../../examples/windward/music/score.py#L642-L659) | 21.34, 20.97 and 20.99 | **Linked** at −0.06, −0.43 and −0.41 respectively. |
+| [Music, reverb and mix automation](../../../examples/windward/music/score.py#L693-L702) | Music 21.27, 21.40. Reverb 21.35, 21.80. Mix 21.08, 21.36, 22.67. | **Linked** at −0.13, 0 for music, −0.05, +0.40 for reverb, −0.32, −0.04, +1.27 for mix. Keep the gate hush and ending fixed. |
+| [Passes](../../../examples/windward/music/score.py#L612-L641) and [paper flutter](../../../examples/windward/music/score.py#L570) | Towers 8, 11, 14, gate 19–20.31, flutter 21.02 | **Fixed** to physical motion. |
+
+Keep unlisted events fixed for this test. Check the transition into the next phrase after retiming and report unintended overlaps. Compare unaffected sounds before master processing.
 
 ## Milestones
 
 ### D0.1 · Clock and cues
 
-Define a small versioned document with a project ID, duration, rational frame rate, audio sample rate and named events. Preserve exact cue times until export. Number frames and samples from zero and treat range ends as exclusive.
+Implement the fixture and cue map. Inventory each timestamp in the example and classify it as linked, independent or a project setting. Preserve offsets with the binding. Remove competing duration and rate defaults from the timeline-driven workflow.
 
-**Proof** — Describe *Windward* at 24 fps and 48 kHz. Its 36 seconds contain 864 frames and 1,728,000 sample positions per channel. The reveal at 21.40 seconds falls **inside frame 513**, at sample **1,027,200**. Keep the original time when exporting audio so the cue retains its subframe position.
+**Proof** — Resolve 36 seconds into 864 frames and 1,728,000 sample positions per channel. Export both sunrise variants above. Verify the main daylight ramp moves to 20.40–23.35 seconds and the glider climb stays at 21 seconds.
 
 ### D0.2 · Validation and exports
 
-Validate IDs, units, time ranges, references and event order. Export frame ranges for picture and sample positions for sound. Specify how to round events between samples and how to select a containing frame.
+Reject invalid input with the cue ID and field. Export frame ranges and sample positions with the project's exact rate and duration. Never silently coerce a rate to an integer.
 
-**Proof** — Reject duplicate IDs and cues outside the film. Test time zero, an exact frame boundary, a subframe cue, the final valid sample and the exclusive end. Include a fractional frame-rate fixture to detect cumulative drift.
+**Proof** — Reject duplicate IDs and out-of-range events. Test zero, a frame boundary, the last sample, the exclusive end and both even and odd half-sample ties. At 24,000/1,001 fps, 1,440 frames span 60.06 seconds and 2,882,880 samples at 48 kHz.
 
 ### D0.3 · Motion and markers
 
-Represent segments, camera markers and optional source and listener paths. Declare coordinate units and transformations between local spaces. Keep the original event time available when an audio effect applies a propagation delay.
+Validate and stamp Aether's exported camera, listener and source paths. Check timestamps, units, coordinate frame IDs and continuity. Leave evaluation and coordinate conversion in Aether. Use a small fixture until the CPU exporter is available.
 
-**Proof** — Export the three *Windward* tower passes and the gate reveal from one fixture. Verify the expected pass order and direction, then check that changing coordinate origins leaves the relative source position continuous.
+**Proof** — Verify right, left and right tower passes at 8, 11 and 14 seconds. Reject missing intervals or a stale path file. Confirm the original lightning time survives a separate acoustic delay.
 
 ### D0.4 · Revision and synchronization
 
-Track the timeline revision used for each preview, frame range and audio stem. Support retiming a segment while keeping selected cues fixed. Show which outputs became stale.
+Track the full revision for provenance and a separate digest of the resolved inputs used by each consumer. Send changes to the affected tracks. Aether decides which frames to reuse. Resonance decides which stems to regenerate.
 
-**Proof** — Move one impact by 0.5 seconds at 24 fps and 48 kHz. Confirm that both exports move by 12 frames and 24,000 samples respectively. Flag mismatched revisions and preserve unrelated cues.
+**Proof** — Retime the sunrise by 0.5 seconds. Verify both exports, unchanged camera paths and fixed passes. A mix-only edit must reuse all picture frames. A formatting-only edit must leave the normalized revision unchanged. Flag mismatched artifacts without recomputing valid ones.
 
 ### D1.0 · Production handoff
 
@@ -81,4 +102,4 @@ Deliver the approved timeline, cue sheet and synchronization report for *The Las
 
 ## Scope
 
-Director owns **when** an event happens and how that time maps to picture and audio. It leaves camera optics and rendering to Aether, and musical interpretation and sound propagation to Resonance. Keep the first implementation file-based. A visual editor, task scheduler and general scene graph are outside this roadmap.
+Keep the first implementation file-based. A visual editor, scheduler, scene graph and coordinate transformation engine are outside this roadmap.
