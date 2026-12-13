@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — R0.1a independent streams.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event now has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement and cue times still live in each example. Milestones after R0.1a are planned.
+**Current baseline — R0.2 cue playback.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. `score.py --timeline` now plays a verified Director D0.4 export: moving sunrise to 21.90 moves every linked sound and automation knot by exactly 24,000 samples and preserves the other isolated performances and the room impulse response. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement still lives in each example. Milestones after R0.2 are planned.
 
-**Next priority — R0.2 cue playback.** Use Director's exported integer positions to retime the reveal in the v1 mix. Keep audio rendering independent of Metal.
+**Next priority — R0.3 composer.** Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -72,6 +72,15 @@ Consume exported integer positions or a matching fixture. Replace tests against 
 
 **Proof** — Move the reveal by half a second. All linked events move exactly 24,000 samples. The earlier tower passes, gate sounds and room response stay fixed. Check isolated events before reverb and master processing. Test negative offsets and half-sample ties.
 
+**Result.** [sunrise.py](../../../examples/windward/music/sunrise.py) exports 21.40 and 21.90 with Director's own command and renders both through `score.py`'s timeline path. See [Play a Director export](../../../examples/windward/music/README.md#play-a-director-export).
+
+- Director's reader verifies the manifest, hashes, revision and resolved inputs. The four warnings of the 21.90 cut are refused until `--review` names revision `bbfc9861…`, then printed and played as exported. An unsupported clock, a missing or retyped cue, a span that disagrees with the score's bar length and a tampered or stale export are refused before rendering.
+- All 40 linked events (48 contributions) and the seven bound knots move exactly 24,000 samples. All 501 other events, including the tower passes and the gate, and the room impulse response are identical. The grid still starts 1,200 samples and the crash 480 samples before sunrise.
+- Before the first changed automation ramp, at sample 986,400, the pre-master mixes differ by at most 2.3 × 10⁻¹². The master's whole-file gain then spreads the change, by up to 18,184 24-bit steps in the first second.
+- `resonance.At` holds an exact sample and a signed musical offset that is rounded once, ties to even. Director's offsets arrive already rounded in its samples. Orchestration now follows bar IDs and roles, so moving the reveal row no longer drops the 25 ms grid lead or adds six violas, and the default and legacy hashes are unchanged.
+
+**Limits.** The score supports only Windward's 36 s, 48 kHz clock and its current cue set. Events Director does not export keep authored seconds. Master gain is still whole-file. The reveal clips were compared by level and timing only. Human playback review of the overlaps the edit creates remains open.
+
 ### R0.3 · Composer
 
 Represent motifs, harmony, tempo, phrasing and instrument assignments independently. Give composers a way to lock a phrase and vary the accompaniment with a seed.
@@ -120,6 +129,8 @@ Hashes are SHA-256 over interleaved signed 24-bit little-endian PCM of the 36-se
 | --- | --- | --- |
 | Original, since `1c6114c` | `score.py --streams legacy` | `fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77` |
 | Stream contract v1, R0.1a | `score.py` | `489170b9d2a7691fb51f599f8a9b44490d5c452bec2be00740fd9b2c3f76e7e8` |
+| Director baseline export, R0.2 | `score.py --timeline DIR` | `41039cf37384d0dbffe938557000b56cec68132f42988dbeeb9f233bf62918fc` |
+| Sunrise at 21.90, R0.2 | `score.py --timeline DIR --review bbfc9861…` | `84794878e651d6c2d9cfe5b65d78df60a8a95f0f57894362d45bbb73d3276aa4` |
 
 Run from the repository root after building the score.
 
