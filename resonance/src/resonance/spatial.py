@@ -197,8 +197,14 @@ def place(x, start, source, listener, rate=RATE, *, environment=OPEN, right=(1, 
         right = np.array(_point(right), float)
         if not np.linalg.norm(right) > 0:
             raise ValueError("the right axis must not be zero")
-    elif (np.linalg.norm(right.xyz, axis=1) == 0).any():
-        raise ValueError("the right axis must not be zero at any knot")
+    else:
+        lengths = np.linalg.norm(right.xyz, axis=1)
+        if (lengths == 0).any() or not np.isfinite(lengths).all():
+            raise ValueError("the right axis must have finite nonzero length at every knot")
+        # Opposite directions interpolate through zero, possibly between output samples.
+        axes = right.xyz / lengths[:, None]
+        if (np.linalg.norm(axes[1:] + axes[:-1], axis=1) < 1e-12).any():
+            raise ValueError("the right axis must not reverse between knots")
     c = environment.speed
     for name, path in (("source", source), ("listener", listener)):
         if path.speed() >= MAX_MACH * c:

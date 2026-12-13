@@ -170,16 +170,18 @@ def check(raw, result, contract):
                 if abs(value - number(pinned[key], key)) > tolerance:
                     raise ValueError(f"{key} {value:.4f}, pinned {pinned[key]} within {tolerance}")
 
-            # Closest approach: a local minimum among knots, and no farther than the crossing.
+            # Closest approach: a later local minimum among knots, nearer than the crossing.
             j = knot_of(tower["closest_knot"], "closest_knot", count)
+            if j <= k + 1:
+                raise ValueError(f"closest_knot {j} must follow the crossing interval")
             distance = lambda i: math.dist(at, eye[i])
             if not 0 < j < count - 1 or not distance(j) <= min(distance(j - 1), distance(j + 1)):
                 raise ValueError(f"closest_knot {j} is not a local minimum of distance")
             closest = Fraction(number(tower["closest_approach_seconds"], "closest_approach_seconds"))
             if abs(closest * per - j) > 1:
                 raise ValueError(f"closest_approach_seconds {float(closest)} is not beside knot {j}")
-            if distance(j) > math.dist(at, camera):
-                raise ValueError("closest approach is farther than the crossing")
+            if distance(j) >= math.dist(at, camera):
+                raise ValueError("closest approach must be nearer than the crossing")
         except (ValueError, KeyError, TypeError, IndexError) as error:
             raise ValueError(f"towers.{name}: {error}") from error
         if previous is not None and not (sample > previous[0] and cue_sample > previous[1]):

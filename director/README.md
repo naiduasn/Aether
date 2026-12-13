@@ -120,13 +120,13 @@ Both times and playable samples must fit the project.
 
 ### Windward's real camera: profile windward.aether.1
 
-D0.3 stays strict and illustrative. [windward_aether.py](windward_aether.py) is a second, opt-in validation profile. It checks the full-precision export of the film's own camera from [examples/windward/paths.py](../examples/windward/paths.py), in its own frame `windward.world.x-right.y-up.z-forward`, against an independently pinned [contract](windward_aether.json). The contract holds the hashes of the three shaders, `engine/cinema.hpp` and `paths.cpp`, tower IDs, sides, crossing samples, distances and right-axis offsets, but no hash of the export. Acceptance certifies the real path. The score anchors, z-plane crossings and closest approaches stay three separate things.
+D0.3 stays strict and illustrative. [windward_aether.py](windward_aether.py) is a second, opt-in validation profile. It checks the full-precision export of the film's own camera from [examples/windward/paths.py](../examples/windward/paths.py), in its own frame `windward.world.x-right.y-up.z-forward`, against an independently pinned [contract](windward_aether.json). The contract holds the hashes of the three shaders, `engine/cinema.hpp` and `paths.cpp`, tower IDs, sides, crossing samples, distances and right-axis offsets, but no hash of the export. Director checks the structure of every knot and compares geometry with independent measurements around the three crossings. Elsewhere it trusts Aether’s exporter and declared source hashes. A modified export can still contain detours or gradual rolls between passes. The score anchors, z-plane crossings and closest approaches stay three separate things.
 
 - Each scored cue must still be D0.3's 8, 11 or 14 s on the project clock. A timeline re-stamped after moving one is refused; an unrelated sunrise retime keeps the handoff.
 - Director finds each z-plane crossing with a cubic through the four surrounding knots and requires 384,375, 530,943 and 675,686. Aether's reported crossing must agree within 0.01 sample, and each crossing must clear its rounding boundary by more. Two-knot linear interpolation would miss by up to 0.18 sample, and on tower 3 it sits 0.01 sample from the other rounding.
 - Distances at the crossings, 13.280, 13.928 and 13.475 m, and signed right-axis offsets, +12.390, −12.625 and +12.387 m, must match within 5 mm.
 - It keeps the authored cues 384,000, 528,000 and 672,000 separate and reports the differences, 375, 2,943 and 3,686 samples.
-- It distinguishes the later closest approach.
+- The closest knot must follow the crossing interval, be a local distance minimum and be nearer than the crossing. Aether reports `closest_sample`. Director bounds the time to within one knot (1,000 samples) of that minimum.
 - It checks the right axis used for panning against world x.
 
 It is specific to Windward. See [Hear the towers pass](../examples/windward/music/README.md#hear-the-towers-pass).

@@ -152,6 +152,13 @@ class WindwardAether(unittest.TestCase):
         self.refused("lateral_right_axis_m", contract=lambda c: c["towers"]["pass.tower.2"].update(lateral_right_axis_m=12.625))
         # a tower 1 cm wider is caught by the pinned geometry
         self.refused(r"crossing_distance_m 13\.29", lambda d: towers(d)["pass.tower.1"]["xyz"].__setitem__(0, d["towers"]["pass.tower.1"]["xyz"][0] + 0.01))
+
+        def before_crossing(d):
+            tower = towers(d)["pass.tower.1"]
+            d["camera_knots"][378]["xyz"][0] += 4  # a nearer local minimum before the crossing
+            tower.update(closest_knot=378, closest_approach_seconds=378 / 48)
+
+        self.refused("closest_knot 378 must follow", before_crossing)
         self.refused("closest_knot 531", lambda d: towers(d)["pass.tower.2"].update(closest_knot=531))
         self.refused("closest_approach_seconds", lambda d: towers(d)["pass.tower.2"].update(closest_approach_seconds=12))
         self.refused("side", contract=lambda c: c["towers"]["pass.tower.2"].update(side="right"))

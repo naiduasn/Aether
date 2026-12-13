@@ -631,6 +631,16 @@ class Spatial(unittest.TestCase):
         self.assertAlmostEqual(y[hits, 1].sum(), np.sqrt(2) / np.hypot(1, 0) * 1.0, delta=0.01)  # pan right, 1/r at 1 m
         self.assertTrue(np.isfinite(y).all())
 
+    def test_right_axis_cannot_reverse_between_samples(self):
+        source, ear = Track.still((1, 0, 0)), Track.still((0, 0, 0))
+        for n in (4801, 47999):
+            times = [0, Fraction(n, self.R)]
+            axis = Track(times, [(1, 0, 0), (-1, 0, 0)])
+            with self.subTest(n=n), self.assertRaisesRegex(ValueError, "reverse"):
+                place(np.ones(n), 0, source, ear, self.R, right=axis)
+        turn = Track(times, [(1, 0, 0), (0, 0, 1)])
+        self.assertTrue(np.isfinite(place(np.ones(n), 0, source, ear, self.R, right=turn)[1]).all())
+
     def test_refuses_malformed_paths_parameters_and_degenerate_axes_cleanly(self):
         here, there = Track.still((1, 0, 0)), Track.still((0, 0, 0))
         bad = [lambda: Track([0], [(1, 2)]), lambda: Track([0], [("a", 0, 0)]), lambda: Track([0], [(np.nan, 0, 0)]),
