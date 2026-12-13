@@ -44,6 +44,8 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 ### 0.15 · Feasibility
 
+[Droplet experiment, focus clip and M2 measurements](../../../examples/droplet/)
+
 1. Keep *Windward* on its existing sampling and grading path. Check the [reference frames](#windward-reference-frames) before changing shared code.
 2. Build an isolated droplet on a tilted leaf with an analytic sky, sun, thin lens, water index 1.33 and four bounces. Add only the sampling and float output needed for the experiment. Split the 1,024-sample reference into bounded passes with global sample indices.
 3. Render at 16, 32, 64, 256 and 1,024 samples per pixel. Compare raw and denoised linear RGB error against the reference. Record elapsed time, peak memory, settings and artifacts. Inspect 48 consecutive frames of a focus change at the candidate settings.
