@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The milestones below are planned.
+**Current baseline — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
 
-**First priority — 0.15 Feasibility.** Preserve the existing look, then measure the hardest close-up in *The Last Drop*. Use the result to select a production configuration before investing in frame recovery. The phase labels follow the order below.
+**Next milestone · 0.2 Core.** The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. Choose final sampling settings in 0.3.
 
 ## Technology choices
 
@@ -36,13 +36,15 @@ For the [sunrise test](../director/README.md#windward-cue-map), evaluate the sun
 
 *The Last Drop* follows a droplet from a leaf to a stream, rises through a valley and clouds, and ends with a planet echoing the opening composition. Keep the camera journey continuous across scales.
 
-Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a 16 GB M2 allows 25 seconds per frame on average across 1,440 frames, including denoising and export. This is a planning budget. The cost of path tracing on this scene is still unknown.
+Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a 16 GB M2 allows 25 seconds per frame on average across 1,440 frames, including denoising and export. This is a planning budget. The isolated droplet is within budget. The rest of the film remains unmeasured.
 
 **Iteration target.** Aim for a playable 960 × 402 preview with sound in under 20 seconds after an edit. Time from invocation through muxing with a warm build and local samples. Include regeneration of changed audio. Report cold-start time separately. This target applies to the simplified preview of the whole cut.
 
 ## Milestones
 
 ### 0.15 · Feasibility
+
+[Droplet experiment, focus clip and M2 measurements](../../../examples/droplet/)
 
 1. Keep *Windward* on its existing sampling and grading path. Check the [reference frames](#windward-reference-frames) before changing shared code.
 2. Build an isolated droplet on a tilted leaf with an analytic sky, sun, thin lens, water index 1.33 and four bounces. Add only the sampling and float output needed for the experiment. Split the 1,024-sample reference into bounded passes with global sample indices.
@@ -62,6 +64,8 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 ### 0.3 · Radiance
 
 After Core, promote the selected experiment into reusable thin-lens, sky, rough-surface and dielectric shading functions. Export normals and albedo. Allow each segment to choose its bounce limit.
+
+The 0.15 lighting uses a shadow approximation. Measure the cost and appearance of a sun-through-water caustic and check the glint and leaf on the moving shot. Compare higher sampling rates with the 64-spp baseline, evaluate guide quality, and repeat sustained timing with a GPU-bound workload.
 
 **Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
 

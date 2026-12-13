@@ -30,7 +30,8 @@ class Windward(unittest.TestCase):
             ([], [107, 5], 513, 1027200),
             (["--set", "sunrise", "21.90"], [219, 10], 525, 1051200),
         ]:
-            result = json.loads(subprocess.check_output(command + edit + ["--json"]))
+            encoded = subprocess.run(command + edit + ["--json"], text=True, capture_output=True, check=True)
+            result = json.loads(encoded.stdout)
             self.assertEqual((result["frames"], result["samples_per_channel"]), (864, 1728000))
             self.assertEqual(result["cues"]["sunrise"]["points"], [
                 {"seconds": exact, "frame": frame, "cue_sample": sample}
@@ -38,12 +39,18 @@ class Windward(unittest.TestCase):
             sunrise = result["cues"]["sunrise"]["points"][0]
             frame_start = sunrise["frame"] / Fraction(*result["fps"])
             self.assertEqual(sunrise["cue_sample"] - frame_start * result["sample_rate_hz"], 1200)
-            grid.append(result["cues"]["sound.grid"])
-            table = subprocess.check_output(command + edit, text=True)
+            cue = result["cues"]["sound.grid"]
+            grid.append({key: cue[key] for key in ("kind", "event", "offsets_seconds", "points")})
+            run = subprocess.run(command + edit, text=True, capture_output=True, check=True)
+            table = run.stdout
+            self.assertNotIn("WARNING", table)
+            self.assertEqual(run.stderr, encoded.stderr)
+            self.assertEqual(run.stderr.splitlines(), ["WARNING " + w["message"] for w in result["warnings"]])
             self.assertIn("light.daylight", table)
             self.assertEqual(table.count("(exclusive end)"), 2)
             self.assertIn(str(sample), table)
         example = (ROOT / "director/README.md").read_text(encoding="utf-8")
+        example = example.split('cues["sound.grid"]', 1)[1]
         self.assertEqual(grid, json.loads(example.split("```json")[1].split("```")[0]))
 
     def test_file_owns_clock(self):
@@ -69,7 +76,7 @@ class Windward(unittest.TestCase):
             "bus.mix_attack": "21.08 21.36", "bus.mix_decay": "21.36 22.67",
         }
         self.assertEqual(self.before.keys(), self.after.keys())
-        self.assertEqual(len(self.before), 52)
+        self.assertEqual(len(self.before), 54)
         for name, old in self.before.items():
             new = self.after[name]
             if name == "sunrise":
@@ -108,6 +115,9 @@ class Windward(unittest.TestCase):
         for name, start in [("camera.end", 29), ("bus.reverb_extent", 0)]:
             self.assertEqual(times(self.after[name]), [start, 36])
             self.assertEqual(self.after[name]["points"][1], end)
+        # Isolate the lighting bounds from independent score constraints.
+        self.data["bindings"] = self.data["bindings"][:1]
+        self.data["checks"] = dict.fromkeys(self.data["checks"], [])
         latest = resolve(self.data, ("sunrise", "30.40"))["cues"]
         self.assertEqual(latest["light.sun"]["points"][1], end)
         earliest = resolve(self.data, ("sunrise", "4.40"))["cues"]
@@ -117,12 +127,48 @@ class Windward(unittest.TestCase):
                 resolve(self.data, ("sunrise", value))
 
     def test_grid_mute_excludes_both_endpoints(self):
-        mute = self.after["grid.mute"]
-        self.assertEqual(mute["kind"], "open_span")
-        start, stop = times(mute)
-        self.assertEqual([start, stop], [Fraction("20.34"), 21])
+        grid = next(row for row in self.data["bindings"] if row["id"] == "sound.grid")
+        grid.pop("event")
+        grid.pop("offsets_seconds")
+        self.data["checks"]["grids"][0]["count"] = 1
         for t, muted in [("20.34", False), ("20.340001", True), ("20.999999", True), ("21", False)]:
-            self.assertEqual(start < Fraction(t) < stop, muted)
+            grid["times_seconds"] = [t]
+            result = resolve(self.data)
+            self.assertIs(result["cues"]["sound.grid"]["ticks"][0]["muted"], muted)
+            self.assertEqual([w["code"] for w in result["warnings"]], ["muted_tick"] if muted else [])
+
+    def test_rules_follow_data(self):
+        self.assertEqual(self.original["warnings"], [])
+        rows = {row["id"]: row for row in self.data["bindings"]}
+        rows["bus.mix_after"]["times_seconds"] = ["22.67"]
+        with self.assertRaisesRegex(ValueError, "bus.mix_decay.*bus.mix_after"):
+            resolve(self.data)
+        rows["bus.mix_after"]["times_seconds"] = ["22.670001"]
+        with self.assertRaisesRegex(ValueError, "samples 1088160 vs 1088160"):
+            resolve(self.data)
+        rows["bus.mix_after"]["times_seconds"] = ["24"]
+        rows["bus.mix_decay"]["offsets_seconds"][0] = "-0.03"
+        with self.assertRaisesRegex(ValueError, "bus.mix_attack.*bus.mix_decay.*shared knot"):
+            resolve(self.data)
+        rows["bus.mix_decay"]["offsets_seconds"][0] = "-0.04"
+        rows["orchestra.next"]["times_seconds"] = ["23.8125"]
+        warnings = resolve(self.data)["warnings"]
+        self.assertEqual([w["code"] for w in warnings], ["phrase_overlap", "late_tick"])
+        self.assertEqual(warnings[-1]["tick"], 13)
+
+    def test_bad_fields(self):
+        for row, key, value, pattern in [
+            (self.data["events"][0], "time_seconds", "36", "sunrise: time_seconds"),
+            (self.data["bindings"][0], "owner", "other", "light.sun: owner"),
+            (self.data["bindings"][0], "offsets_seconds", ["0", "bad"], r"light.sun: offsets_seconds\[1\]"),
+            (self.data["checks"]["grids"][0], "mute", "missing", "checks.grids.*missing"),
+            (self.data["checks"]["grids"][0], "count", True, "sound.grid.*count"),
+        ]:
+            old = row[key]
+            row[key] = value
+            with self.assertRaisesRegex(ValueError, pattern):
+                resolve(self.data, ("sunrise", "21.9"))
+            row[key] = old
 
     def test_malformed_edits(self):
         for edit in [(), [], ("sunrise",), ["sunrise", "21", "22"], "ab",
