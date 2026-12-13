@@ -69,7 +69,9 @@ class Sync(unittest.TestCase):
         before = self.snapshot()
         self.assertIn("--review", self.cli("sync", edit, self.out, code=2))
         self.assertEqual(before, self.snapshot())
-        new = self.cli("sync", edit, self.out, "--review")
+        self.assertIn("--expected-revision", self.cli("sync", edit, self.out, "--review", code=2))
+        pin = load(edit / "report.json")["revision"]
+        new = self.cli("sync", edit, self.out, "--review", "--expected-revision", pin)
         self.assertEqual(len(new["warnings"]), 4)
         self.assertIn("--review", self.cli("sync", edit, self.out, "--check", code=2))
         self.assertNotEqual(old["revision"], new["revision"])
@@ -94,11 +96,23 @@ class Sync(unittest.TestCase):
         self.data["events"][0]["time_seconds"] = "21.900"
         authored = self.cut("authored")
         with patch("director.sync.schedule", side_effect=AssertionError):
-            self.assertEqual(sync(authored, self.out, review=True)["revision"], new["revision"])
+            self.assertEqual(sync(authored, self.out, review=True, expected_revision=pin)["revision"], new["revision"])
             self.data["checks"]["phrases"].clear()
-            fewer = sync(self.cut("warnings"), self.out, review=True)
+            replacement = self.cut("warnings")
+            with self.assertRaisesRegex(ValueError, "stale export"):
+                sync(replacement, self.out, review=True, expected_revision=pin)
+            fewer = sync(replacement, self.out, review=True,
+                         expected_revision=load(replacement / "report.json")["revision"])
             self.assertNotEqual(fewer["revision"], new["revision"])
             self.assertEqual(len(fewer["warnings"]), 2)
+
+    def test_preflight_later_destination(self):
+        cut = self.cut("base")
+        self.out.mkdir()
+        self.file("resonance").symlink_to(self.root / "absent")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            sync(cut, self.out)
+        self.assertFalse(self.file("aether").exists())
 
     def test_mix_only(self):
         base = sync(self.cut("base"), self.out)

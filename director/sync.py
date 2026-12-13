@@ -22,6 +22,8 @@ def read(path, expected=None):
 
 
 def load(directory, review, expected_revision):
+    if review and expected_revision is None:
+        raise ValueError("--review requires --expected-revision")
     manifest = read(directory / "manifest.json")
     fields(manifest, {"manifest_version", "revision", "files"})
     if manifest["manifest_version"] != 1:
@@ -80,6 +82,8 @@ def schedule(job):
 def inspect(path, track, key):
     if path.is_symlink():
         raise ValueError(f"{path.name}: refusing output symlink")
+    if path.exists() and not path.is_file():
+        raise ValueError(f"{path.name}: expected regular file")
     if not path.exists():
         return "missing"
     try:
@@ -122,6 +126,8 @@ def publish(path, job, key):
 
 def sync(directory, output, *, check=False, review=False, expected_revision=None):
     report, jobs = load(directory, review, expected_revision)
+    if output.is_symlink() or (output.exists() and not output.is_dir()):
+        raise ValueError("expected dedicated schedule directory")
     if output.resolve() == directory.resolve():
         raise ValueError("use a separate schedule directory")
     if "motion" not in jobs and (output / "motion.schedule.json").exists():
@@ -134,10 +140,12 @@ def sync(directory, output, *, check=False, review=False, expected_revision=None
         action = "reuse"
         if reason:
             action = "invalid" if check else "generate"
-            if not check:
-                output.mkdir(parents=True, exist_ok=True)
-                publish(path, job, key)
         results[track] = dict(file=path.name, input_sha256=key, action=action, reason=reason)
+    # Inspect every destination before replacing even the first schedule.
+    for track, row in results.items():
+        if row["action"] == "generate":
+            output.mkdir(parents=True, exist_ok=True)
+            publish(output / row["file"], jobs[track], row["input_sha256"])
     return dict(sync_version=1, revision=report["revision"], warnings=report["warnings"],
                 outputs=results)
 

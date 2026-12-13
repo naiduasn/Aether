@@ -1,4 +1,9 @@
-# Director D0.4 · Synchronize Windward schedules offline
+# Director · Offline timeline and handoff
+
+[D1.0 work in progress · Verify a lossless master](handoff.md) includes a reproducible
+encoded example and a one-sample failure. Final-film acceptance remains open.
+
+## D0.4 · Synchronize Windward schedules offline
 
 A mix edit can now leave the entire picture schedule untouched. A sunrise
 edit can reuse the reviewed camera, listener and tower evidence. The
@@ -49,14 +54,16 @@ python3.12 -S -m director.motion director/windward.json director/paths.json dire
 python3.12 -S -m director.sync output/original output/schedules
 python3.12 -S -m director.motion director/windward.json director/paths.json director/contract.json \
   --delay-seconds 0.12503125 --set sunrise 21.90 --export output/edited > /dev/null
-python3.12 -S -m director.sync output/edited output/schedules --review > output/sync.json
-python3.12 -S -m director.sync output/edited output/schedules --review --check
+pin=bbfc9861dc4fd5035f069e6181e6aa76720d333928bddf401bd88ed7857e4f3d
+python3.12 -S -m director.sync output/edited output/schedules --review --expected-revision "$pin" > output/sync.json
+python3.12 -S -m director.sync output/edited output/schedules --review --expected-revision "$pin" --check
 ```
 
 Sync refuses warnings even on a cache hit unless explicitly reviewed.
-Use `--expected-revision SHA256` with a previously recorded full revision
-to reject a different complete export. Otherwise the supplied cut is
-authoritative. `--check` writes nothing and exits 1 for schedule mismatches.
+Every sync `--review` requires `--expected-revision SHA256` with a previously
+recorded full revision. The comparison demo pins its two identical edits
+internally. Without warnings or a pin the supplied cut is authoritative.
+Sync checks all schedule destinations before replacing any file. `--check` writes nothing and exits 1 for schedule mismatches.
 Normal sync replaces only missing, corrupt, swapped or stale schedules.
 The JSON report on stdout names each file, expected digest, action and
 reason. Invalid exports fail with status 2 before schedule writes.
