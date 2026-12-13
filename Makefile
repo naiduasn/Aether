@@ -27,3 +27,8 @@ lantern:
 
 film: build/windward
 	./examples/windward/render.zsh film
+
+# Opt-in linear renderer. Keep the preview build independent.
+build/core: engine/core.mm Makefile
+	mkdir -p build
+	$(CXX) $(CXXFLAGS) -fobjc-arc -DCORE_FLAGS='"$(CXXFLAGS) -fobjc-arc"' $< -framework Metal -framework Foundation -o $@

@@ -1,0 +1,19 @@
+test_absolute_time (__main__.Core.test_absolute_time) ... ok
+test_dependencies (__main__.Core.test_dependencies) ... ok
+test_invalid_cache (__main__.Core.test_invalid_cache) ... ok
+test_recovery (__main__.Core.test_recovery) ... 24 1 21.426292419433594 21.426292562484743
+24000 1001 21.447717666625977 21.447718855047228
+30000 1001 17.15817642211914 17.158175084037783
+1024 spp control seconds 0.3292597078252584
+ok
+test_rejections (__main__.Core.test_rejections) ... ok
+test_renderer_identity (__main__.Core.test_renderer_identity) ... ok
+test_retime (__main__.Core.test_retime) ... ok
+test_sampler (__main__.Core.test_sampler) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 7.444s
+
+OK
+decoded SHA-256 ['50f7820a5c8b03d4689a0983e5991f6e2a41141ccd20e6aea45da2d07eb3265c', '331f116a1809e9e124d5a5fdbd96e36abb2b93e3f94c9c5091e26bbc10c56363', '3cb60719ed70e792b660fffe2c7d12f1791d940d56bc384fc27303690b9c23e7']
+retimed [470, 471, 472, 473, 474, 475, 476, 477, 478, 479]
