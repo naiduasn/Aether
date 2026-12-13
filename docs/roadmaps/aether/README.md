@@ -4,7 +4,7 @@
 
 **Preview — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
 
-**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. The 0.3 example uses raw 1,024 spp for the focus pull. Final film sampling remains open.
+**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. The final sampling decision remains open in 0.3.
 
 ## Technology choices
 
@@ -65,11 +65,17 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 ### 0.3 · Radiance
 
-[Radiance focus pull, matched 0.15 comparison and M2 measurements](../../../examples/radiance/)
+After Core, promote the selected experiment into reusable thin-lens, sky, rough-surface and dielectric shading functions. Export normals and albedo. Allow each segment to choose its bounce limit.
 
-Use the resumable Core path for thin-lens shots with per-segment water limits, a sampled sky and solar disk, rough leaf and dielectric transport. Export signed first-hit normals and albedo alongside linear RGB. The example uses a static transmitted-light map. Revisit the solve before moving the contact line.
+The 0.15 lighting uses a shadow approximation. Compare high-sample glint error against multiple independent reference seeds to estimate the noise floor. Test explicit direct sun sampling against the current split sky and disk, checking for double counting and rare bright paths. Treat focused caustics as a variance and runtime risk. Measure the cost and appearance of a sun-through-water caustic and check the glint and leaf on the moving shot. Compare higher sampling rates with the 64-spp baseline, evaluate guide quality, and repeat sustained timing with a GPU-bound workload.
 
-**Proof** — At 1920 × 804, 48 raw 1,024-spp frames took 230.73 s through verified EXR output on a shared M2. Glint RMSE against three independent seeds fell from .2063 at 64 spp with RGB filtering to .0710 raw at 1,024. Explicit disk sampling reduced rare bright paths on the leaf. Guides helped the leaf but increased whole-frame linear error. After grading, filtering at 1,024 spp reduced both glint and whole-frame error in the test still. The diffuse furnace returned unit radiance within 1%. The new shot fits the 20 s/frame budget. It costs more and has higher absolute linear error than 0.15 under different lighting. Keep that baseline reproducible, test filtered 1,024 in motion and repeat sustained timing before budgeting an overnight render.
+**Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
+
+**Status · 0.3 remains open.** The [Radiance focus pull](../../../examples/radiance/) adds a static sun-through-water light map and nine-channel linear output. Three questions remain before closing this phase.
+
+- Compare cost and quality with 0.15 under comparable load. Measure graded error at the glint, leaf and contact as well as linear error, then check stability through the focus pull. Meeting the 20 s budget alone does not establish parity. Document any decision to change the baseline.
+- Repeat sustained GPU-bound timing for at least 30 minutes. Report early and late throughput and slow frames before using it to estimate an overnight run.
+- Measure how much the light map varies across independent bakes and budget updates for changing geometry. The current static map only applies to a fixed contact line. Motion needs a validated update strategy before the drop can move.
 
 ### 0.4 · Cinema
 

@@ -131,6 +131,40 @@ Surface transport(Sample s, device const float*, uint) {
         self.assertEqual(p[48], 1)
         self.assertEqual(p[0], 1)
 
+    def test_submerged_leaf_radiance(self):
+        # At normal incidence the leaf is 1.45 units below the top of the bead.
+        # Remove the front reflection, chord absorption and leaf shading. The
+        # remaining throughput must include the single radiance index factor.
+        self.shader.write_text("#define transport focusShot\n" + self.shader.read_text() + """
+#undef transport
+Surface transport(Sample s, device const float* data, uint count) {
+    float3 up(0,1,0);
+    Lighting light = {up,float3(1),up,data};
+    Ray ray = {2*up,-up};
+    float3 observed = traceDrop(ray,light,4).rgb;
+    float reflectance = (.33f/2.33f)*(.33f/2.33f);
+    float3 base = leaf(float2(0),up,light).rgb*exp(-float3(.15,.054,.024)*1.45f);
+    return {(observed-reflectance*environment(up))/base,0,up};
+}""")
+        ((_, _, pixels),) = self.run_core()
+        for channel in (0, 1, 5):
+            self.assertAlmostEqual(pixels[channel * 48], (1 - (.33 / 2.33)**2) / 1.33**2, delta=1e-5)
+
+    def test_cosine_sampler_moments(self):
+        # The furnace alone cancels the cosine against its PDF, even for
+        # directions drawn from the wrong distribution.
+        self.shader.write_text("""
+Surface transport(Sample s, device const float*, uint) {
+    float3 n = normalize(float3(-1,2,3));
+    float3 l = cosineDirection(n,float2(random01(s,4),random01(s,5)));
+    float mu = dot(n,l);
+    return {float3(mu,mu*mu,length(l)),0,n};
+}""")
+        ((_, _, p),) = self.run_core()
+        for plane, expected in ((5, 2/3), (1, .5), (0, 1)):
+            mean = sum(p[(9*y+plane)*48+x] for y in range(20) for x in range(48)) / 960
+            self.assertAlmostEqual(mean, expected, delta=.006)
+
     def test_sun_normalization(self):
         # A uniform cone centered on a white plane normal integrates to
         # radiance * sin(radius)^2 after the Lambert factor.

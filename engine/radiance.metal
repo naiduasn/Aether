@@ -66,7 +66,8 @@ float3 roughSurface(float3 a, float3 n, float3 v, float3 l, float rough, float f
 struct Split { float3 reflected, transmitted; float reflectance; };
 
 // n faces the incident medium. eta = incident IOR / transmitted IOR.
-// Paired entry/exit radiance index factors cancel.
+// Split returns power fractions. For radiance traced from the camera, scale
+// unpaired transmission by eta squared. Paired entry/exit factors cancel.
 Split dielectric(float3 d, float3 n, float eta) {
     float3 t = refract(d,n,eta);
     float ci = saturate(-dot(n,d)), ct = -dot(n,t);

@@ -1,5 +1,6 @@
 // Local leaf coordinates, +Y up. Lighting map from bake.py.
 constant float3 center(0,.45,0);
+constant float waterIOR = 1.33f;
 constant Sun sun = {float3(-.65,.62,-.44)/1.00024997, float3(800,674,498), .99885};
 uint hash32(uint x) {
     x ^= x >> 16;
@@ -88,16 +89,8 @@ Surface outside(float3 o, float3 d, Lighting light) {
     return {environment(d),0,0};
 }
 
-Surface transport(Sample s, device const float* data, uint count) {
-    if (count != 65536) return {float3(NAN),0,0};
-    float3 forward = normalize(float3(0,-.39,-1));
-    Lens lens = {float3(.36,.59,0)-8*forward,forward,normalize(float3(.98,-.2,.078)),
-                 .127,mix(6.46f,8.2f,s.ramp)+s.camera,.86*804/1920};
-    Ray ray = thinLens(lens,s.uv,float2(random01(s,4),random01(s,5)));
+Surface traceDrop(Ray ray, Lighting light, uint bounces) {
     float3 o = ray.o, d = ray.d;
-    float3 l = cosineDirection(float3(0,1,0),float2(random01(s,6),random01(s,7)));
-    Lighting light = {l,daylight(l),
-                      sampleSun(sun,float2(random01(s,8),random01(s,9))),data};
     float3 oc = o-center;
     float b = dot(oc,d), det = b*b-dot(oc,oc)+1;
     float t = -b-sqrt(max(0.f,det));
@@ -105,24 +98,38 @@ Surface transport(Sample s, device const float* data, uint count) {
 
     o += t*d;
     float3 n = normalize(o-center);
-    Split path = dielectric(d,n,1/1.33f);
+    Split path = dielectric(d,n,1/waterIOR);
     Surface result = {path.reflectance*outside(o,path.reflected,light).rgb,float3(1),n};
     float3 weight = float3(1-path.reflectance);
     d = path.transmitted;
-    for (uint bounce=1; bounce<s.bounces; ++bounce) {
+    for (uint bounce=1; bounce<bounces; ++bounce) {
         float chord = -2*dot(o-center,d);
         float distance = d.y<0 ? min(chord,-o.y/d.y) : chord;
         weight *= exp(-float3(.15,.054,.024)*distance);
         o += distance*d;
         if (distance<chord) {
-            result.rgb += weight*leaf(o.xz,-d,light).rgb;
+            // This camera path ends underwater. There is no second
+            // interface to cancel the entry radiance scale.
+            result.rgb += weight*leaf(o.xz,-d,light).rgb/(waterIOR*waterIOR);
             break;
         }
-        path = dielectric(d,normalize(center-o),1.33f);
+        path = dielectric(d,normalize(center-o),waterIOR);
         if (path.reflectance<1)
             result.rgb += weight*(1-path.reflectance)*outside(o,path.transmitted,light).rgb;
         weight *= path.reflectance;
         d = path.reflected;
     }
     return result;
+}
+
+Surface transport(Sample s, device const float* data, uint count) {
+    if (count != 65536) return {float3(NAN),0,0};
+    float3 forward = normalize(float3(0,-.39,-1));
+    Lens lens = {float3(.36,.59,0)-8*forward,forward,normalize(float3(.98,-.2,.078)),
+                 .127,mix(6.46f,8.2f,s.ramp)+s.camera,.86*804/1920};
+    Ray ray = thinLens(lens,s.uv,float2(random01(s,4),random01(s,5)));
+    float3 l = cosineDirection(float3(0,1,0),float2(random01(s,6),random01(s,7)));
+    Lighting light = {l,daylight(l),
+                      sampleSun(sun,float2(random01(s,8),random01(s,9))),data};
+    return traceDrop(ray,light,s.bounces);
 }
