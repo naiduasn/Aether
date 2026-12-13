@@ -4,7 +4,7 @@
 
 ![A bead slides off a leaf, rings spread, stones and trees give way to a winding valley, clouds clear and a blue planet fills the bead’s place.](proof/sequence.png)
 
-The camera follows the bead until impact at 11 s. It pulls back past the same leaf,
+The camera follows the bead until its centre reaches the water at 11 s. It pulls back past the same leaf,
 travels upstream, climbs above the trees and clears the cloud bank. The opening
 and closing circles align horizontally. The planet sits about ten pixels lower. Timing is illustrative. This clay animatic
 uses one pinhole ray per pixel at the centre of each frame. Focus sets camera
@@ -101,11 +101,19 @@ illustrative 48 kHz clock. The source stays at impact after 11 s.
 `camera_knots` supplies forward vectors, focus and exposure on that same grid.
 Keep positions in double precision until subtracting a local origin.
 `projection` describes a centred, square-pixel 960 × 402 pinhole image with
-a focal length of 1.05 picture widths (1,008 px). Camera right is the
+a focal length of 1.05 picture widths (1,008 px). The principal point is
+(480, 201) in pixels from the top left. Pixel centres start at (0.5, 0.5)
+and row numbers increase downwards. Camera right is the
 normalized cross product of world up and forward. Screen up is forward
 cross right. The illustrative `drop.impact` marker is a rational time
 of [11, 1] seconds, the start of frame 264 and sample 528,000. The checker
-verifies that the source reaches the water there and stays on it.
+requires the bead centre to remain above the water at all earlier knots
+and on the plane from this marker onward. The first exported knot with the
+bead’s underside touching or below the plane is 518 of the 48 Hz grid
+(10.792 s, frame 259, sample 518,000). The 11 s cue marks the centre
+reaching the plane five frames later. Use it for the musical resolution.
+Revisit first contact for Foley once the fall and rings share a physical model.
+The current shader times the rings independently.
 The listener follows the camera even at orbital speeds. A sound designer
 will need a separate acoustic trajectory or time mapping for Doppler and delay.
 Use the C++ evaluator for intermediate times.

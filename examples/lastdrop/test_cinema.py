@@ -1,4 +1,5 @@
 """CPU regressions. Run from examples/lastdrop with python3 -S -m unittest."""
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -36,6 +37,20 @@ class Cinema(unittest.TestCase):
         seconds, denominator = data["markers"]["drop.impact"]
         self.assertEqual(seconds * data["fps"][0], 264 * denominator * data["fps"][1])
         self.assertEqual(seconds * data["sample_rate_hz"], 528000 * denominator)
+
+    def test_early_submersion(self):
+        # Keep interval boundaries continuous and recompute the checksum. Only
+        # the motion check should catch the centre dipping early and returning.
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            data = json.loads((self.root / "motion.json").read_bytes())
+            drop = data["paths"]["drop"]["intervals"]
+            drop[399][3][1] = drop[400][2][1] = 6371000 - .01
+            raw = json.dumps(data).encode()
+            (root / "motion.json").write_bytes(raw)
+            (root / "motion.sha256").write_text(sha256(raw).hexdigest())
+            with self.assertRaisesRegex(ValueError, "impact contact"):
+                motion(root)
 
     def test_remote_macro_precision(self):
         # A subject 64 km east of the reference pole defeats a fixed pole origin.

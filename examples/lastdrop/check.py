@@ -45,7 +45,7 @@ def motion(directory):
             require(len(start) == len(end) == 3 and all(map(math.isfinite, start+end)), name)
     drop = paths["drop"]["intervals"]
     impact = times.index(data["markers"]["drop.impact"])
-    require(drop[impact-1][2][1] > 6371000 and
+    require(all(row[2][1] > 6371000 for row in drop[:impact]) and
             all(row[2][1] == row[3][1] == 6371000 for row in drop[impact:]), "impact contact")
     knots = data["camera_knots"]
     require([k["seconds"] for k in knots] == times, "camera grid")
