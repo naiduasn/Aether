@@ -2,9 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — timing lives in each example.** *Windward* specifies timing in its [camera shader](../../../examples/windward/flight.metal), [score](../../../examples/windward/music/score.py) and [export script](../../../examples/windward/render.zsh). Director is a proposed lightweight way to share those decisions. All milestones below are planned.
-
-**First priority — D0.1 Clock and cues.** Inventory *Windward's* timing before moving any events. A filmmaker should be able to review a timing change and export it without a GPU, sample library or render.
+**D0.1 is standalone.** [Resolve the Windward fixture](../../../director/) and review the [time ownership inventory](inventory.md) without a GPU, sample library or render. The original picture, score and export scripts still use their own timing. Later milestones are planned.
 
 ## Technology choices
 
@@ -27,7 +25,7 @@ Director owns duration, frame rate, audio sample rate, named events and revision
 - [Aether](../aether/README.md) owns lighting, camera and object paths, coordinate transforms and frame recovery. It exports motion without initializing Metal starting in 0.4.
 - [Resonance](../resonance/README.md) owns musical offsets, acoustic delays and mastering. Director validates the reported positions and preserves the original event time.
 
-### Proposed D0.1 fixture
+### Minimal D0.1 fixture
 
 ```json
 {
