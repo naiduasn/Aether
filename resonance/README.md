@@ -9,6 +9,7 @@ Offline audio for Aether films. A score is a Python program that imports this pa
 | [mixer.py](src/resonance/mixer.py) | `Mixer`: stereo buses, constant-power panning, a reverb send, sample playback, gain curves and an optional tap that sees each contribution as summed. `At`: an exact timeline sample plus a signed offset, rounded once, ties to even |
 | [reverb.py](src/resonance/reverb.py) | `hall_ir`: separate stereo noise impulse responses with band-dependent decay and early reflections. `reverberate` applies them, and `hall` does both |
 | [streams.py](src/resonance/streams.py) | `stream`, `stream_digest`: stream contract v1 |
+| [composer.py](src/resonance/composer.py) | `Motif` with a SHA-256 `lock`, `Harmony`, `Tempo` mapping exact beats to an `At` cue, `Phrasing`, `Voice` instrument assignments, accompaniment patterns (`pad`, `broken`, `bass`, `drops`) and `Arrangement`, which composes notes by seed and performs them into a `Mixer` |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
 
 The master applies linked compression above an absolute input RMS of 0.58 before normalizing the mix. A quieter cue like *Lantern* stays below this threshold, so its slow gain is constant. The final soft clipper and sample-peak limiter still run. Check encoded true peaks separately with FFmpeg.
@@ -20,6 +21,8 @@ Randomness comes only from the NumPy generator a score passes in. Each function 
 `stream(seed, event, purpose)` returns a NumPy generator seeded from SHA-256 over `b"resonance.stream"`, the contract version as a 64-bit big-endian integer, then each field preceded by its 64-bit big-endian byte length: the seed as ASCII decimal, then event and purpose as UTF-8. The seed must be a non-negative `int`. Event and purpose must be non-empty, NFC-normalized strings. Length prefixes keep `("ab", "c")` and `("a", "bc")` distinct. The digest seeds `SeedSequence` and `PCG64`, which the numpy pin fixes. A test pins one digest and its first draw.
 
 Nothing else enters a stream: no clock, event time, list position, timeline revision, Python `hash()`, path or shared draw count. A score gives each event a stable ID and each kind of draw a purpose, and gives the room its own stream. A new version of this encoding or of the generator needs a new contract version and new reference hashes.
+
+The composer draws accompaniment from `stream(seed, f"{role}.{chord}", "pattern")` and each note's humanization from `stream(seed, note_id, "phrasing")`. The motif draws nothing, so changing the seed leaves the melody bit-identical, and editing one chord changes only that chord's accompaniment. A note on the tempo's cue beat stays on the cue sample. Beats must be `int`, `Fraction` or a string, never a float.
 
 *Windward* uses one stream per event and purpose and keeps its original shared generator behind `--streams legacy`. *Lantern* keeps one generator.
 
@@ -40,4 +43,4 @@ uv run --frozen --project resonance resonance hash examples/windward/music/score
 
 The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
-Examples: [Windward](../examples/windward/music) and [Lantern](../examples/lantern).
+Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern) and the [Last Drop contact cue](../examples/lastdrop), which uses the composer.
