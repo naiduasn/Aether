@@ -4,6 +4,8 @@
 
 [Hear the same opening with piano or horn](music.md) · [Leaf](proof/leaf.mp4) · [Stream](proof/stream.mp4)
 
+[Hear the first splash](foley.md) · [Foley only](proof/foley-opening.mp4) · [Foley with Leaf](proof/foley-leaf-seed1.mp4)
+
 ![A bead slides off a leaf, rings spread, stones and trees give way to a winding valley, clouds clear and a blue planet fills the bead’s place.](proof/sequence.png)
 
 The camera follows the bead until its centre reaches the water at 11 s. It pulls back past the same leaf,

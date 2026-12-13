@@ -39,7 +39,7 @@ LASTDROP = {  # contact cue masters, R0.3
     ("stream", 2): "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
 }
 FOLEY = {  # Last Drop opening stems, float64, R0.4
-    "effects": "3cdf13c5b50abb8ff756f1edab6690a67be1556db849472f133ef2ea7b6968c4",
+    "effects": "ce4ea4f8e07cae80278af39abf100077b4ebcaf3a48f4c1f47afae1115f48285",
     "ambience": "c700759776b4ac8060bb919e22846442043d1761d23f1f98696c4718141344a9",
 }
 have_instruments = (MUSIC / "instruments").is_dir()
@@ -294,6 +294,31 @@ class Foley(unittest.TestCase):
         self.assertFalse(np.array_equal(impact(stream(1, "x", "foley"), "leaf"), impact(stream(1, "x", "foley"), "water")))
         with self.assertRaisesRegex(ValueError, "surface"):
             impact(stream(1, "x", "foley"), "stone")
+
+    def test_zero_intensity_and_short_durations(self):
+        for make in (rustle, wind, flow, rain, thunder):
+            with self.subTest(sound=make.__name__):
+                rng = stream(2, "short", "foley")
+                self.assertFalse(make(rng, 0.1, 0).any())
+                with self.assertRaisesRegex(ValueError, "seconds"):
+                    make(rng, 0)
+                with self.assertRaisesRegex(ValueError, "intensity"):
+                    make(rng, 0.1, float("nan"))
+        for duration in (0.1, 1, 1.6):
+            y = thunder(stream(1, "short", "foley"), duration)
+            self.assertEqual(y.shape, (round(48000 * duration), 2))
+            self.assertTrue(np.isfinite(y).all() and y.any())
+            self.assertFalse(y[-1].any())
+
+    def test_invalid_foley_controls_fail_before_random_draws(self):
+        rng = stream(1, "invalid", "foley")
+        with self.assertRaisesRegex(ValueError, "surface"):
+            rain(rng, 0.1, 0, "stone")
+        with self.assertRaisesRegex(ValueError, "size"):
+            impact(rng, size=0)
+        with self.assertRaisesRegex(ValueError, "radius"):
+            bubble(np.arange(100), -1)
+        self.assertEqual(rng.random(), stream(1, "invalid", "foley").random())
 
     def test_bubble_rings_at_the_minnaert_frequency_from_its_start(self):
         t = (np.arange(4800) - 100) / 48000
@@ -746,7 +771,16 @@ class Examples(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
                            stdout=subprocess.DEVNULL)
-            r = foley.prove(Path(d) / "motion.json")
+            motion = Path(d) / "motion.json"
+            r = foley.prove(motion)
+            data = json.loads(motion.read_bytes())
+            data["paths"]["drop"]["intervals"][5][0] = [1, 2]
+            motion.write_text(json.dumps(data))
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                foley.cues(motion)
+            (Path(d) / "motion.sha256").write_text(hashlib.sha256(motion.read_bytes()).hexdigest())
+            with self.assertRaisesRegex(ValueError, "drop time"):
+                foley.cues(motion)
         self.assertEqual(r["cues"], {"release": 384000, "contact": 518000, "centre": 528000})
         self.assertEqual(r["stem_sha256"], FOLEY)
         self.assertEqual(r["repeat"], {"effects": True, "ambience": True, "mix": True})

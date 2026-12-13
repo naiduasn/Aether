@@ -11,6 +11,7 @@ speed of the bead. Effects and ambience render to separate stems. --prove DIR wr
 import argparse
 import copy
 import hashlib
+import io
 import json
 import subprocess
 from pathlib import Path
@@ -18,6 +19,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 import cue
+from check import motion as checked_motion
 from resonance import At, Mixer, env, flow, impact, noise, rain, rustle, stream, thunder, time, wind, write
 
 RATE, SECONDS = 48000, 16
@@ -40,13 +42,9 @@ PARAMS = {
 
 def cues(motion):
     """Release, contact and centre samples and per-sample slide and fall speeds (m/s) from motion.json."""
-    raw = Path(motion).read_bytes()
-    pin = (Path(motion).parent / "motion.sha256").read_text().split()[0]
-    if hashlib.sha256(raw).hexdigest() != pin:
-        raise ValueError("motion.json does not match motion.sha256")
-    m = json.loads(raw)
-    if m["sample_rate_hz"] != RATE or m["format"] != "aether.cinema.1":
-        raise ValueError("expected an aether.cinema.1 export on a 48 kHz clock")
+    if Path(motion).name != "motion.json":
+        raise ValueError("expected the Cinema export motion.json")
+    m = checked_motion(Path(motion).parent)
     iv = m["paths"]["drop"]["intervals"]
     knots = np.array([iv[0][2]] + [i[3] for i in iv])
     step = RATE * iv[0][1][0] // iv[0][1][1]  # samples per knot, exact
@@ -56,9 +54,13 @@ def cues(motion):
     contact = int(np.flatnonzero(y - BEAD <= 0)[0]) * step
     num, den = m["markers"]["drop.impact"]
     centre = RATE * num // den
+    if (release, contact, centre) != (RELEASE, CONTACT, CENTRE):
+        raise ValueError("unexpected cue times for this opening")
     speed = np.abs(np.diff(knots, axis=0)) * RATE / step
     mid = (np.arange(len(speed)) + 0.5) * step
     at = np.arange(SECONDS * RATE)
+    if not speed[:release // step, 0].any():
+        raise ValueError("expected a moving bead before release")
     return {"release": release, "contact": contact, "centre": centre,
             "slide_speed": np.interp(at, mid, speed[:, 0]), "fall_speed": np.interp(at, mid, speed[:, 1])}
 
@@ -191,8 +193,8 @@ def edit_report(c, base, parts):
         "edit": "bead.contact intensity 0.6 -> 1.0",
         "first_changed_sample": int(changed[0]), "last_changed_sample": int(changed[-1]),
         "unchanged_events": sorted(same), "ambience_stem_identical": bool(np.array_equal(stems["ambience"], base["ambience"])),
-        "mix_identical_outside_change": bool(np.array_equal(np.delete(stems["mix"], np.s_[changed[0]:changed[-1] + 1], 0),
-                                                            np.delete(base["mix"], np.s_[changed[0]:changed[-1] + 1], 0))),
+        "mix_identical_outside_change": bool(np.array_equal(stems["mix"][:a], base["mix"][:a]) and
+                                             np.array_equal(stems["mix"][b:], base["mix"][b:])),
         "contact_peak_dbfs": [db(np.abs(base["effects"][a:b]).max()), db(np.abs(stems["effects"][a:b]).max())],
         "mix_rms_first_300_ms_dbfs": [db(np.sqrt(np.mean(base["mix"][a:b] ** 2))), db(np.sqrt(np.mean(stems["mix"][a:b] ** 2)))],
         "mix_6_to_16_khz_first_50_ms_dbfs": [band_db(base["mix"], a, a + 2400, 6000, 16000),
@@ -218,7 +220,11 @@ def leaf_music():
     """R0.3's Leaf seed 1 master at its clip gain, with 20 ms edge fades, exactly as proof/lastdrop-leaf-seed1.m4a."""
     report = json.loads((HERE / "proof" / "report.json").read_text())
     gain = next(r["gain_db"] for r in report["clips"] if r["clip"] == "lastdrop-leaf-seed1.m4a")
-    x = cue.render(cue.LEAF, 1)["master"]
+    # Composer reads its packed 24-bit master before applying the clip fade and gain.
+    with io.BytesIO() as wav:
+        sf.write(wav, cue.render(cue.LEAF, 1)["master"], RATE, format="WAV", subtype="PCM_24")
+        wav.seek(0)
+        x, _ = sf.read(wav)
     fade = np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1]) / (0.02 * RATE))[:, None]
     return x * fade * 10 ** (gain / 20), gain
 
@@ -303,12 +309,13 @@ def prove(motion, clips=None, music=True):
         report["stems_float32_recombined_max_abs_error"] = float(np.abs(back - base["mix"]).max())
         decoded = decode(clips / "foley-opening-effects.m4a")
         hit = c["contact"]
-        peak = np.abs(decoded[hit - 2400:hit + 4800]).max()
-        level = lambda x, p: int(np.flatnonzero(np.abs(x[hit - 2400:]).max(axis=1) >= 0.25 * p)[0]) - 2400
+        def level(x):
+            window = np.abs(x[hit - 2400:hit + 4800]).max(axis=1)
+            return int(np.flatnonzero(window >= 0.25 * window.max())[0]) - 2400
         report["decoded"] = {"aac_frames": len(decoded),
-                             "contact_quarter_peak_offset_isolated": level(base["effects"], np.abs(base["effects"][hit - 2400:hit + 4800]).max()),
-                             "contact_quarter_peak_offset_aac": level(decoded, peak),
-                             "contact_quarter_peak_offset_24_bit_wav": level(sf.read(clips / "foley-opening-effects.wav")[0], peak)}
+                             "contact_quarter_peak_offset_isolated": level(base["effects"]),
+                             "contact_quarter_peak_offset_aac": level(decoded),
+                             "contact_quarter_peak_offset_24_bit_wav": level(sf.read(clips / "foley-opening-effects.wav")[0])}
         report["clips"] = rows
     return report
 
@@ -320,6 +327,13 @@ def main():
     ap.add_argument("--out", type=Path, help="write the mix and float32 stems with this prefix")
     ap.add_argument("--prove", type=Path, help="write the report's clips here and print the report")
     args = ap.parse_args()
+    try:
+        render(args)
+    except (ValueError, KeyError, IndexError, TypeError, OSError) as error:
+        ap.error(str(error))
+
+
+def render(args):
     if args.prove:
         print(json.dumps(prove(args.motion, args.prove), indent=1))
         return
