@@ -20,7 +20,7 @@ HERE = Path(__file__).parent
 W, H = 1920, 804
 
 
-def prepare(root):
+def prepare(root, *, lighting="", bake_options=None):
     """Only a complete bake and timeline may become a reusable scene."""
     root.parent.mkdir(parents=True, exist_ok=True)
     if root.exists():
@@ -28,11 +28,11 @@ def prepare(root):
     with tempfile.TemporaryDirectory(dir=root.parent) as tmp:
         stage = Path(tmp) / "scene"
         stage.mkdir()
-        _populate(stage)
+        _populate(stage, lighting, bake_options)
         stage.rename(root)
 
 
-def _populate(root):
+def _populate(root, lighting, bake_options):
     for name in ("white.txt", "scene.json", "drop.metal", "timeline.json"):
         shutil.copy(HERE / name, root)
     subprocess.run(
@@ -46,8 +46,11 @@ def _populate(root):
         check=True,
         stdout=subprocess.DEVNULL,
     )
+    if lighting:
+        shader = root / "drop.metal"
+        shader.write_text(lighting + "\n" + shader.read_text())
     start = perf_counter()
-    grid = bake()
+    grid = bake(**(bake_options or {}))
     np.savetxt(root / "flux.txt", grid, fmt="%.8g")
     print(
         "bake seconds, peak, integral",

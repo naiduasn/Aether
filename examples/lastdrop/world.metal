@@ -4,7 +4,9 @@ struct Params {
     float4 eye, forward, water, source;
 };
 constant float R = 6371000.;
+#ifndef ATMOSPHERE
 constant float3 sun = float3(-.68, .64, .36);
+#endif
 constant float3 mist = float3(.99, .79, .58);
 constant float faraway = 1e10;
 
@@ -66,8 +68,12 @@ float3 valley(float3 eye, float3 d, float water, thread float& distance) {
             float3 rock = mix(float3(.26, .28, .35), float3(.96, .86, .69),
                               smoothstep(350., 520., p.y + heath * 110.));
             distance = s;
+#ifdef ATMOSPHERE
+            return illuminate(mix(grass, rock, smoothstep(100., 360., p.y)), n, float3(0, 1, 0));
+#else
             return mix(clay(mix(grass, rock, smoothstep(100., 360., p.y)), n), mist,
                        1. - exp(-s * .00046));
+#endif
         }
         previous = s;
         s += max(.009 + s * .012, min(max(.24, p.y * .46), gap * .53));
@@ -83,7 +89,11 @@ float3 valley(float3 eye, float3 d, float water, thread float& distance) {
                    .5 * bank + .48 * mix(noise(p * 1.4), .5, smoothstep(80., 460., water)));
     c += .26 * smoothstep(.76, .98, foam) * (1. - smoothstep(9., 42., water));
     c *= 1. - .24 * smoothstep(.45, 1., bank);
+#ifdef ATMOSPHERE
+    return illuminate(c, float3(0, 1, 0), float3(0, 1, 0));
+#else
     return mix(c, mist, .52 * pow(1. - abs(d.y), 4.) + .51 * smoothstep(40., 3200., water));
+#endif
 }
 
 float3 atlas(float3 n, float h, float3 d) {
@@ -94,19 +104,28 @@ float3 atlas(float3 n, float h, float3 d) {
     float3 sea = mix(float3(.024, .14, .31), float3(.086, .57, .64), smoothstep(.25, .54, f));
     float3 land = mix(float3(.13, .45, .31), float3(.87, .7, .38), smoothstep(.5, .78, f));
     float3 col = mix(sea, land, smoothstep(.53, .54, f));
+#ifndef ATMOSPHERE
     float clouds = relief(p * float2(4., 7.) + 1.4 * curl);
     col = mix(col, float3(.98, .958, .86), smoothstep(.52, .73, clouds));
+#endif
     // Progressively resolve the larger weather systems into the painted globe.
     float2 q = n.xz * 260.;
     float bands = relief(q + float2(0, noise(q * .46)));
     float3 shelf = mix(float3(.09, .34, .41), float3(.47, .65, .4), smoothstep(.35, .59, bands));
+#ifndef ATMOSPHERE
     float wisps = relief(q * float2(1.7, 5.) + bands * 2.);
     shelf = mix(shelf, float3(.96, .905, .78), smoothstep(.52, .72, wisps));
+#endif
     col = mix(shelf, col, smoothstep(60000., 490000., h));
+#ifdef ATMOSPHERE
+    return illuminate(col, n, n);
+#else
     float edge = 1. - max(0., dot(n, -d));
     return clay(col, n) + float3(.24, .46, .56) * pow(edge, 2.6);
+#endif
 }
 
+#ifndef ATMOSPHERE
 kernel void picture(device uchar4* out [[buffer(0)]], constant Params& p [[buffer(1)]],
                     device const float4* objects [[buffer(2)]],
                     device const uint* offsets [[buffer(3)]],
@@ -223,3 +242,4 @@ kernel void picture(device uchar4* out [[buffer(0)]], constant Params& p [[buffe
     col *= p.forward.w * (1.015 - .43 * dot(uv, uv));
     out[pixel.y * 960 + pixel.x] = uchar4(uchar3(saturate(col) * 255.), 255);
 }
+#endif
