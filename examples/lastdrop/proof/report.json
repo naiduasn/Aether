@@ -88,8 +88,24 @@
       "scheduled_start_samples": [
        528000
       ],
-      "first_nonzero_sample_after_cue": 1,
-      "audible_onset_samples_after_cue": 98,
+      "group_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 98,
+       "minus_6_db": 387,
+       "peak_rms": 3146
+      },
+      "melody_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 97,
+       "minus_6_db": 364,
+       "peak_rms": 1227
+      },
+      "accompaniment_chroma_after": {
+       "d_major_triad": 0.578,
+       "c_sharp": 0.062,
+       "g": 0.003,
+       "loudest_pitch_class": "D"
+      },
       "chroma_before": {
        "d_major_triad": 0.019,
        "c_sharp": 0.728,
@@ -138,8 +154,24 @@
       "scheduled_start_samples": [
        528000
       ],
-      "first_nonzero_sample_after_cue": 1,
-      "audible_onset_samples_after_cue": 97,
+      "group_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 97,
+       "minus_6_db": 380,
+       "peak_rms": 1223
+      },
+      "melody_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 97,
+       "minus_6_db": 364,
+       "peak_rms": 1227
+      },
+      "accompaniment_chroma_after": {
+       "d_major_triad": 0.565,
+       "c_sharp": 0.018,
+       "g": 0.003,
+       "loudest_pitch_class": "A"
+      },
       "chroma_before": {
        "d_major_triad": 0.047,
        "c_sharp": 0.761,
@@ -172,6 +204,7 @@
     "melody_notes_identical": true,
     "melody_performance_identical": true,
     "melody_contributions_identical": true,
+    "accompaniment_shared": 69,
     "accompaniment_notes": [
      69,
      69
@@ -189,9 +222,9 @@
    "seeds": {
     "1": {
      "notes": 100,
-     "note_sequence_sha256": "9a7d5fb8ebbebf84938403a82eb14a6a639b18ca5e10dbb049b70766f46311bf",
-     "premaster_float64_sha256": "1bec5851bf91cbbe4c2ccb4dadfa34837a0bfe9059a57513427b92a88c348dd8",
-     "master_pcm_sha256": "8d1828a56afc8a610797fadd4d40cb3db34770c190d34041ce9a4e00f7a410c3",
+     "note_sequence_sha256": "26370b6c7a40a6a202512a8926736e175f7ad6e036898db7269cd22337956621",
+     "premaster_float64_sha256": "fd134463cd6eae419c611ac43f16ff2d0560bdc0642f8eedd894c2c77866deb1",
+     "master_pcm_sha256": "e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d",
      "repeat": {
       "note_sequence_identical": true,
       "premaster_identical": true
@@ -209,8 +242,24 @@
       "scheduled_start_samples": [
        528000
       ],
-      "first_nonzero_sample_after_cue": 1,
-      "audible_onset_samples_after_cue": 306,
+      "group_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 306,
+       "minus_6_db": 2402,
+       "peak_rms": 8247
+      },
+      "melody_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 3809,
+       "minus_6_db": 6108,
+       "peak_rms": 8743
+      },
+      "accompaniment_chroma_after": {
+       "d_major_triad": 0.825,
+       "c_sharp": 0.024,
+       "g": 0.013,
+       "loudest_pitch_class": "D"
+      },
       "chroma_before": {
        "d_major_triad": 0.035,
        "c_sharp": 0.083,
@@ -227,22 +276,22 @@
      "melody_over_accompaniment_db": 6.64,
      "levels": {
       "frames": 768000,
-      "premaster_peak_dbfs": -3.48,
+      "premaster_peak_dbfs": -3.51,
       "premaster_samples_at_or_above_full_scale": 0,
-      "master_peak_dbfs": -4.2,
+      "master_peak_dbfs": -4.22,
       "master_samples_at_or_above_full_scale": 0,
       "master_lufs": -15.4,
       "master_true_peak_dbtp": -4.2,
       "first_sample_above_minus_100_dbfs": 48025,
-      "last_sample_above_minus_100_dbfs": 759076,
-      "last_100_ms_peak_dbfs": -113.86
+      "last_sample_above_minus_100_dbfs": 758485,
+      "last_100_ms_peak_dbfs": -114.24
      }
     },
     "2": {
      "notes": 102,
-     "note_sequence_sha256": "f1a7ac4e520b3338d7d7fbbe7dba3b86e04ff9c84a386dcabef9232962535adc",
-     "premaster_float64_sha256": "85f183555f2b1ee4389378aa37228963f81f8d267716c6acac8f9743012f709a",
-     "master_pcm_sha256": "86ac76c2f5e37161bff8224ce38b64dfb61b8cc18723a7abd33c26fc5199e4fc",
+     "note_sequence_sha256": "43b6af4224f96bc7ba35ef04d18010fb42e87dd3db43ac9d9045b867a376e28c",
+     "premaster_float64_sha256": "ee575ffed7cc86fd56fef7afc7e8ff9758bf2b26f3374ed0dfe98441b247a60e",
+     "master_pcm_sha256": "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
      "repeat": {
       "note_sequence_identical": true,
       "premaster_identical": true
@@ -259,8 +308,24 @@
       "scheduled_start_samples": [
        528000
       ],
-      "first_nonzero_sample_after_cue": 1,
-      "audible_onset_samples_after_cue": 861,
+      "group_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 861,
+       "minus_6_db": 2399,
+       "peak_rms": 8246
+      },
+      "melody_attack_samples_after_cue": {
+       "first_nonzero": 1,
+       "minus_20_db": 3809,
+       "minus_6_db": 6108,
+       "peak_rms": 8743
+      },
+      "accompaniment_chroma_after": {
+       "d_major_triad": 0.784,
+       "c_sharp": 0.017,
+       "g": 0.006,
+       "loudest_pitch_class": "D"
+      },
       "chroma_before": {
        "d_major_triad": 0.1,
        "c_sharp": 0.079,
@@ -274,7 +339,7 @@
        "loudest_pitch_class": "D"
       }
      },
-     "melody_over_accompaniment_db": 7.12,
+     "melody_over_accompaniment_db": 7.14,
      "levels": {
       "frames": 768000,
       "premaster_peak_dbfs": -4.19,
@@ -284,8 +349,8 @@
       "master_lufs": -15.3,
       "master_true_peak_dbtp": -4.7,
       "first_sample_above_minus_100_dbfs": 48238,
-      "last_sample_above_minus_100_dbfs": 758428,
-      "last_100_ms_peak_dbfs": -116.35
+      "last_sample_above_minus_100_dbfs": 758413,
+      "last_100_ms_peak_dbfs": -116.26
      }
     }
    },
@@ -293,14 +358,15 @@
     "melody_notes_identical": true,
     "melody_performance_identical": true,
     "melody_contributions_identical": true,
+    "accompaniment_shared": 84,
     "accompaniment_notes": [
      89,
      91
     ],
-    "accompaniment_pitches_changed": 47,
-    "accompaniment_performances_changed": 86,
-    "accompaniment_ids_in_one_only": 8,
-    "premaster_max_abs_difference": 0.5199474107700682
+    "accompaniment_pitches_changed": 45,
+    "accompaniment_performances_changed": 84,
+    "accompaniment_ids_in_one_only": 12,
+    "premaster_max_abs_difference": 0.5089553221119126
    }
   }
  },
@@ -357,7 +423,7 @@
    "gain_db": -2.6,
    "lufs": -18.0,
    "true_peak_dbtp": -6.8,
-   "aac_true_peak_dbtp": -6.6,
+   "aac_true_peak_dbtp": -7.0,
    "aac_seconds": 16.0
   },
   {
@@ -365,7 +431,7 @@
    "gain_db": -2.7,
    "lufs": -18.0,
    "true_peak_dbtp": -7.4,
-   "aac_true_peak_dbtp": -7.3,
+   "aac_true_peak_dbtp": -7.4,
    "aac_seconds": 16.0
   }
  ]

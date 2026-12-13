@@ -1,6 +1,6 @@
 # The Last Drop · Music for the water crossing
 
-An original eleven-note motif in two arrangements built with the [Resonance composer](../../resonance/src/resonance/composer.py). Both resolve as the bead’s centre reaches the water in the [clay preview](README.md#motion-handoff), at **sample 528,000 (11 s at 48 kHz)**. The underside first reaches the water on the exported grid five frames earlier. This timing is provisional and illustrative until Director exports *The Last Drop*. Both arrangements use one locked melody. A seed changes only the accompaniment.
+An original eleven-note motif in two arrangements built with the [Resonance composer](../../resonance/src/resonance/composer.py). Both schedule the final D as the bead’s centre reaches the water in the [clay preview](README.md#motion-handoff), at **sample 528,000 (11 s at 48 kHz)**. The underside first reaches the water on the exported grid five frames earlier. This timing is provisional and illustrative until Director exports *The Last Drop*. Both arrangements use one locked melody. A seed changes only the accompaniment.
 
 [Watch Leaf](proof/leaf.mp4) or [watch Stream](proof/stream.mp4). Both play seed 1 over the same first 384 frames of the camera move. Compare the leap to D as the bead moves, then listen for the final D as it sinks and the rings appear.
 
@@ -9,7 +9,11 @@ An original eleven-note motif in two arrangements built with the [Resonance comp
 | **Leaf** · piano, violas and cello at 72 bpm | [lastdrop-leaf-seed1.m4a](proof/lastdrop-leaf-seed1.m4a) | [lastdrop-leaf-seed2.m4a](proof/lastdrop-leaf-seed2.m4a) |
 | **Stream** · horn, spiccato celli, high violins and piano at 96 bpm | [lastdrop-stream-seed1.m4a](proof/lastdrop-stream-seed1.m4a) | [lastdrop-stream-seed2.m4a](proof/lastdrop-stream-seed2.m4a) |
 
-Each clip covers the same 16 seconds of film time, from 0 to 16 s. The music enters near 1.0 s and resolves at 11.000 s. Its tail decays below −80 dBFS before the clip ends. The clips have 20 ms edge fades and are matched to −18 LUFS before AAC encoding at 128 kb/s. They were checked for level, timing and pitch content only. Nobody has auditioned them by ear, and they have no artistic approval.
+Each clip covers the same 16 seconds of film time, from 0 to 16 s. The music enters near 1.0 s and the final chord starts at 11.000 s. Its tail decays below −80 dBFS before the clip ends. The clips have 20 ms edge fades and are matched to −18 LUFS before AAC encoding at 128 kb/s. The two videos are second-generation clay previews without Foley.
+
+## Listening notes
+
+The orchestrator auditioned the audio from both preview movies and both seed 2 clips as 16 kHz mono downmixes. The repeated opening notes, leap and descending answer remain recognizable across both tempos. Leaf’s exposed piano gives the clearest cue at the crossing. In Stream the repeated cello strokes compete with the horn’s first notes, then the horn opens up over the rings. The final chord feels settled in both. Keep the horn on the beat so it swells into the ripples. Leaf seed 1 is the preferred opening for the next sound comparison. This model audition covers the musical example. Human review and full-band stereo balance remain open for the film.
 
 ## The motif
 
@@ -20,7 +24,7 @@ Two repeated drops on A, a leap to D, then a descent through F♯ and E to the l
 | Note in D | A4 | A4 | D5 | C♯5 | A4 | F♯4 | G4 | F♯4 | E4 | C♯4 | **D4** |
 | Beats | ½ | ½ | 1½ | ½ | 1 | 1 | ½ | ½ | 1½ | ½ | 4 |
 
-`Motif("drop", rows, lock="4cf7119a…")` refuses to build if any pitch, onset or length changes. Neither arrangement can alter it. Each one chooses the following settings separately.
+`Motif("drop", rows, lock="4cf7119a…")` refuses to build if any pitch, onset or length changes. The lock checks the supplied rows at construction. They are immutable. The composer can still supply a new motif, change the tonic or choose a different performance. Leaf and Stream use the following settings.
 
 | | Leaf | Stream |
 | --- | --- | --- |
@@ -52,18 +56,24 @@ done
 | Notes | 80 | 80 | 100 | 102 |
 | Note sequence and pre-master PCM after a repeat | identical | identical | identical | identical |
 | Resolution notes scheduled at 528,000 | 6 of 6 | 6 of 6 | 7 of 7 | 6 of 6 |
-| Samples after the cue until the 5 ms RMS of resolution notes reaches −20 dB | 98 | 97 | 306 | 861 |
+| All beat-8 notes, samples to −20 dB | 98 | 97 | 306 | 861 |
+| Final melody D alone, samples to −20 dB | 97 | 97 | 3,809 | 3,809 |
+| Final melody D alone, samples to −6 dB | 364 | 364 | 6,108 | 6,108 |
+| Final melody D alone, samples to peak RMS | 1,227 | 1,227 | 8,743 | 8,743 |
 | Loudest pitch class, 0.75 s before → 0.05–0.8 s after | C♯ → D | C♯ → D | E → D | E → D |
 | D-major triad share of 65–2,100 Hz energy after the cue | 0.81 | 0.80 | 0.89 | 0.91 |
+| Dry accompaniment alone, D-major triad share after the cue | 0.578 | 0.565 | 0.825 | 0.784 |
 | Melody over accompaniment, dry RMS from motif start to 12 s | +7.5 dB | +7.5 dB | +6.6 dB | +7.1 dB |
 | Pre-master peak | −2.0 dBFS | −2.5 dBFS | −3.5 dBFS | −4.2 dBFS |
 | Master loudness and true peak | −15.4 LUFS, −2.0 dBTP | −15.4 LUFS, −2.2 dBTP | −15.4 LUFS, −4.2 dBTP | −15.3 LUFS, −4.7 dBTP |
 | Samples at full scale, pre-master and master | 0 | 0 | 0 | 0 |
-| First and last sample above −100 dBFS | 47,101 · 764,608 | 47,219 · 764,542 | 48,025 · 759,076 | 48,238 · 758,428 |
+| First and last sample above −100 dBFS | 47,101 · 764,608 | 47,219 · 764,542 | 48,025 · 758,485 | 48,238 · 758,413 |
 
-Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. The resolution onset depends on the attack. The piano note in Leaf takes about 2 ms. In Stream, a horn attack of 60 ms and a violin attack of 700 ms carry the resolution. Seed 1 also adds a piano drop on beat 8. The −20 dB point is therefore later than the scheduled sample. Humanized viola and cello entrances put the first audible Leaf sample about 19 ms before 1.0 s.
+Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. For each isolated dry signal we measure the louder channel at each sample, take a centred 5 ms RMS and report offsets relative to the cue at fractions of that signal’s peak RMS. The first nonzero sample of the isolated final D is 528,001 in all four takes. Leaf’s piano reaches −20 dB after 2 ms. Stream’s horn reaches it after 79 ms, reaches −6 dB after 127 ms and peaks after 182 ms. In Stream the group reaches −20 dB before the horn, especially with seed 1’s extra piano drop on beat 8. These thresholds describe how the sound builds. Perceived timing requires listening.
 
-**Seed 1 compared with seed 2.** In both arrangements, all 11 melody notes, their performed samples and velocities, and their isolated dry audio are bit-identical. In Leaf, 44 of 69 accompaniment notes change pitch, and every accompaniment note changes timing or velocity. In Stream, 47 of 86 shared accompaniment notes change pitch, 86 change performance, and 8 IDs sound under only one seed because the piano drops are random. The room uses its own stream, seeded 11, so changing the arrangement seed does not alter it.
+The full mix emphasizes the locked melody. In the isolated dry accompaniment, A is the strongest pitch class in Leaf seed 2 and D leads the other three takes. Chroma alone cannot establish whether the cadence feels resolved.
+
+**Seed 1 compared with seed 2.** In both arrangements, all 11 melody notes, their performed samples and velocities, and their isolated dry audio are bit-identical. In Leaf, 44 of 69 accompaniment notes change pitch, and every accompaniment note changes timing or velocity. In Stream, 45 of 84 shared accompaniment notes change pitch and all 84 change performance. Four piano-drop positions sound under both seeds, and 12 sound under just one. A rest reserves its step index in each chord. The proof rejects matching IDs at different beats or in different roles. This changed the phrasing of some piano drops and both Stream master hashes. Leaf was unchanged. The room uses its own stream, seeded 11, so changing the arrangement seed does not alter it.
 
 **Leaf compared with Stream.** The melody beats, pitches and written lengths are identical. Sample positions and performance lengths follow the tempo and phrasing, and both final D notes begin at sample 528,000.
 
@@ -71,12 +81,12 @@ Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. The resol
 | --- | --- |
 | `cue.py leaf --seed 1` | `edc9419daa9674ff690c690f98914f72cef461964ce75c1419f1142fef2aacb4` |
 | `cue.py leaf --seed 2` | `29bbcf014f723f689b2e1c5a8b643e613d199c0b719caae092b8e49e6c6287c1` |
-| `cue.py stream --seed 1` | `8d1828a56afc8a610797fadd4d40cb3db34770c190d34041ce9a4e00f7a410c3` |
-| `cue.py stream --seed 2` | `86ac76c2f5e37161bff8224ce38b64dfb61b8cc18723a7abd33c26fc5199e4fc` |
+| `cue.py stream --seed 1` | `e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d` |
+| `cue.py stream --seed 2` | `4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558` |
 
 ## Limits
 
 - The centre crossing at 11 s is provisional. Swap `CONTACT` for Director's exported sample when *The Last Drop* has a timeline. Nothing else in the cue depends on its value.
-- Chroma shares measure pitch content, not perceived resolution. Human listening review of recognizability, balance and the cadence remains open.
+- The music example uses a fixed melody performance. Optional timing and velocity variation on the melody use seed 0 independently of the accompaniment.
 - The master still normalizes the whole file, so masters of different seeds differ everywhere. Compare variations before mastering.
 - A sample is used up to 6 s. The 4-beat final notes, plus their release, fit within that limit.

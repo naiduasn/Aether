@@ -71,13 +71,24 @@ def lufs(path):
     return value("I:"), value("Peak:")
 
 
+def attack(r, ids):
+    """Offsets from the cue, using centred 5 ms RMS of the louder channel at each sample."""
+    iso = np.abs(isolate(r, ids)).max(axis=1)
+    win = round(0.005 * R)
+    env = np.sqrt(np.convolve(iso**2, np.ones(win) / win, mode="same"))
+    return {
+        "first_nonzero": int(np.flatnonzero(iso > 0)[0]) - C,
+        "minus_20_db": int(np.flatnonzero(env > 0.1 * env.max())[0]) - C,
+        "minus_6_db": int(np.flatnonzero(env > 10**(-6 / 20) * env.max())[0]) - C,
+        "peak_rms": int(env.argmax()) - C,
+    }
+
+
 def measure(arrangement, r):
     x, m = r["premaster"], r["master"]
     cadence = [n.id for n in r["notes"] if n.beat == arrangement.tempo.cue_beat]
     starts = sorted({a for i, role, a, *_ in r["rows"] if i in cadence})
-    iso = np.abs(isolate(r, cadence)).max(axis=1)
-    win = round(0.005 * R)
-    env = np.sqrt(np.convolve(iso**2, np.ones(win) / win, mode="same"))
+    final = [n.id for n in r["notes"] if n.role == arrangement.melody and n.id in cadence]
     melody = isolate(r, [n.id for n in r["notes"] if n.role == arrangement.melody])
     accomp = isolate(r, [n.id for n in r["notes"] if n.role != arrangement.melody])
     span = slice(arrangement.tempo.at(0).index(R), C + R)
@@ -91,8 +102,9 @@ def measure(arrangement, r):
         "resolution": {
             "notes": cadence,
             "scheduled_start_samples": starts,
-            "first_nonzero_sample_after_cue": int(np.flatnonzero(iso > 0)[0]) - C,
-            "audible_onset_samples_after_cue": int(np.flatnonzero(env > 0.1 * env.max())[0]) - C,  # 5 ms RMS, -20 dB
+            "group_attack_samples_after_cue": attack(r, cadence),
+            "melody_attack_samples_after_cue": attack(r, final),
+            "accompaniment_chroma_after": chroma(accomp.mean(axis=1), C + round(0.05 * R), C + round(0.8 * R)),
             "chroma_before": chroma(mono, C - round(0.75 * R), C),
             "chroma_after": chroma(mono, C + round(0.05 * R), C + round(0.8 * R)),
         },
@@ -129,10 +141,13 @@ def compare(a, b, melody):
     acc_a = [i for i, n in ma.items() if n.role != melody]
     acc_b = [i for i, n in mb.items() if n.role != melody]
     shared = set(acc_a) & set(acc_b)
+    if any((ma[i].role, ma[i].beat) != (mb[i].role, mb[i].beat) for i in shared):
+        raise ValueError("shared accompaniment ID changed role or beat")
     return {
         "melody_notes_identical": [ma[i] for i in mel] == [mb.get(i) for i in mel],
         "melody_performance_identical": [ra[i] for i in mel] == [rb.get(i) for i in mel],
         "melody_contributions_identical": all(same(i) for i in mel),
+        "accompaniment_shared": len(shared),
         "accompaniment_notes": [len(acc_a), len(acc_b)],
         "accompaniment_pitches_changed": sum(ma[i].pitch != mb[i].pitch for i in shared),
         "accompaniment_performances_changed": sum(ra[i] != rb[i] for i in shared),

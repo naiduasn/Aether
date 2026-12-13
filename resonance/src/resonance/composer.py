@@ -94,6 +94,8 @@ class Tempo:
     def __post_init__(self):
         if _beat(self.bpm) <= 0 or type(self.beats_per_bar) is not int or self.beats_per_bar <= 0:
             raise ValueError("tempo and beats per bar must be positive")
+        if not isinstance(self.cue, At):
+            raise TypeError("tempo cue must be an At position")
         _beat(self.cue_beat)
 
     def seconds(self, beats):
@@ -131,7 +133,10 @@ class Voice:
 
 
 def _tones(pcs, lo, hi):
-    return [p for p in range(lo, hi + 1) if p % 12 in pcs]
+    tones = [p for p in range(lo, hi + 1) if p % 12 in pcs]
+    if not tones:
+        raise ValueError(f"no chord tones in pitch range [{lo}, {hi}]")
+    return tones
 
 
 def _steps(b, e, step):
@@ -142,7 +147,7 @@ def _steps(b, e, step):
     return [(b + i * step, min(step, e - b - i * step)) for i in range(n)]
 
 
-# Accompaniment patterns: pattern(rng, start, end, pcs, bass) -> [(beat, pitch, beats, velocity)].
+# Accompaniment patterns: pattern(rng, start, end, pcs, bass) -> [(beat, pitch, beats, velocity) or None].
 # Separate streams keep draws local to each role and chord index.
 
 
@@ -151,6 +156,8 @@ def pad(lo, hi, voices=3, velocity=0.5):
 
     def play(rng, b, e, pcs, bass):
         t = _tones(pcs, lo, hi)
+        if type(voices) is not int or not 1 <= voices <= len(t):
+            raise ValueError(f"pad needs 1 to {len(t)} voices in pitch range [{lo}, {hi}]")
         k = int(rng.integers(0, len(t) - voices + 1))
         return [(b, p, e - b, velocity) for p in t[k : k + voices]]
 
@@ -194,7 +201,9 @@ def bass(step, lo, choices=("root", "fifth", "octave"), velocity=0.6):
 
 
 def drops(step, lo, hi, chance, velocity=0.3):
-    """Sparse chord tones in [lo, hi]: each step draws a uniform, and a sounding step draws its tone."""
+    """Sparse chord tones in [lo, hi]. A rest reserves its step number for stable note IDs."""
+    if not 0 <= chance <= 1:
+        raise ValueError("chance must be between 0 and 1")
     step = _beat(step)
 
     def play(rng, b, e, pcs, bass):
@@ -202,6 +211,8 @@ def drops(step, lo, hi, chance, velocity=0.3):
         for t0, d in _steps(b, e, step):
             if rng.random() < chance:
                 out.append((t0, t[int(rng.integers(0, len(t)))], 2 * d, velocity))
+            else:
+                out.append(None)
         return out
 
     return play
@@ -228,7 +239,7 @@ class Arrangement:
         for role, pattern in self.parts.items():
             for i, b, e, pcs, low in self.harmony.spans():
                 rows = pattern(stream(seed, f"{role}.{i}", "pattern"), b, e, pcs, low)
-                notes += [Note(f"{role}.{i}.{k}", role, *row) for k, row in enumerate(rows)]
+                notes += [Note(f"{role}.{i}.{k}", role, *row) for k, row in enumerate(rows) if row is not None]
         if len({n.id for n in notes}) != len(notes):
             raise ValueError("duplicate note ID")
         return sorted(notes, key=lambda n: (n.beat, n.id))

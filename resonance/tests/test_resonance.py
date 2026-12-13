@@ -35,8 +35,8 @@ LANTERN = "9e79cc6bd12bc9b82c47a6ca0ea62cab2964d3e456d2f2c8c45079ce27c1b07f"
 LASTDROP = {  # contact cue masters, R0.3
     ("leaf", 1): "edc9419daa9674ff690c690f98914f72cef461964ce75c1419f1142fef2aacb4",
     ("leaf", 2): "29bbcf014f723f689b2e1c5a8b643e613d199c0b719caae092b8e49e6c6287c1",
-    ("stream", 1): "8d1828a56afc8a610797fadd4d40cb3db34770c190d34041ce9a4e00f7a410c3",
-    ("stream", 2): "86ac76c2f5e37161bff8224ce38b64dfb61b8cc18723a7abd33c26fc5199e4fc",
+    ("stream", 1): "e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d",
+    ("stream", 2): "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
 }
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
@@ -343,6 +343,25 @@ class Composer(unittest.TestCase):
         # spans shorter than a step are cut, never dropped or spilled into the next chord
         self.assertEqual([(n.beat, n.beats) for n in one if n.id.startswith("bass.1.")], [(0, 1)])
 
+    def test_sparse_drops_keep_their_step_ids_across_rests(self):
+        a = tiny()
+        a.parts = {"drops": drops("1/2", 72, 84, 1)}
+        grid = {n.beat: n.id for n in a.compose(1) if n.role == "drops"}
+        a.parts = {"drops": drops("1/2", 72, 84, 0.5)}
+        for seed in range(8):
+            selected = {n.beat: n.id for n in a.compose(seed) if n.role == "drops"}
+            self.assertLess(len(selected), len(grid))
+            self.assertEqual(selected, {beat: grid[beat] for beat in selected})
+
+    def test_bad_pattern_ranges_fail_even_when_every_step_rests(self):
+        with self.assertRaisesRegex(TypeError, "At position"):
+            Tempo(60, 100)
+        a = tiny()
+        for pattern in (drops(1, 61, 61, 0), broken(1, 61, 61), pad(60, 65, voices=4)):
+            a.parts = {"bad": pattern}
+            with self.assertRaisesRegex(ValueError, "pitch range"):
+                a.compose(1)
+
     def test_each_chord_span_draws_from_its_own_stream(self):
         a = tiny()
         base = {n.id: n for n in a.compose(5)}
@@ -628,16 +647,21 @@ class Examples(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate event ID: intro.1"):
             score.render({"intro": [row, row]})
 
-    def test_lastdrop_locks_the_motif_varies_the_accompaniment_and_resolves_on_contact(self):
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg measures the Last Drop masters")
+    def test_lastdrop_locks_the_motif_varies_the_accompaniment_and_resolves_on_crossing(self):
         sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
-        import prove
+        try:
+            import prove
+        finally:
+            sys.path.pop(0)
 
         r = prove.prove()
         for name, arr in r["arrangements"].items():
             v = arr["seed_1_vs_2"]
             self.assertTrue(v["melody_notes_identical"] and v["melody_performance_identical"])
             self.assertTrue(v["melody_contributions_identical"])
-            self.assertGreater(v["accompaniment_pitches_changed"], 20)
+            self.assertEqual((v["accompaniment_shared"], v["accompaniment_pitches_changed"],
+                              v["accompaniment_ids_in_one_only"]), (69, 44, 0) if name == "leaf" else (84, 45, 12))
             for seed, run in arr["seeds"].items():
                 with self.subTest(name=name, seed=seed):
                     self.assertEqual(run["master_pcm_sha256"], LASTDROP[name, seed])
@@ -645,6 +669,12 @@ class Examples(unittest.TestCase):
                     res, lv = run["resolution"], run["levels"]
                     self.assertEqual(res["scheduled_start_samples"], [528000])
                     self.assertIn("drop.10", res["notes"])
+                    attack = res["melody_attack_samples_after_cue"]
+                    self.assertEqual(attack["first_nonzero"], 1)
+                    self.assertEqual((attack["minus_20_db"], attack["minus_6_db"]),
+                                     (97, 364) if name == "leaf" else (3809, 6108))
+                    if name == "stream":
+                        self.assertLess(res["group_attack_samples_after_cue"]["minus_20_db"], attack["minus_20_db"])
                     self.assertEqual(res["chroma_after"]["loudest_pitch_class"], "D")
                     self.assertGreater(res["chroma_after"]["d_major_triad"], 0.75)
                     self.assertEqual(lv["frames"], 768000)
