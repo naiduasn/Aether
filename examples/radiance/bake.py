@@ -12,9 +12,9 @@ def transmit(d, n, eta):
     return t, 1 - (rs**2 + rp**2) / 2
 
 
-def bake(seed=42, batches=64, height=0.45):
+def bake(seed=42, batches=64, height=0.45, *, direction=(-0.65, 0.62, -0.44), cap=0.00115):
     rng = np.random.default_rng(seed)
-    axis = np.array([-0.65, 0.62, -0.44])
+    axis = np.array(direction, dtype=float)
     axis /= np.linalg.norm(axis)
     x = np.cross(axis, [0, 1, 0])
     x /= np.linalg.norm(x)
@@ -23,7 +23,7 @@ def bake(seed=42, batches=64, height=0.45):
     count = 65536
     for _ in range(batches):
         a, r, b, mu = rng.random((4, count, 1))
-        mu = 1 - 0.00115 * mu
+        mu = 1 - cap * mu
         sun = mu * axis + np.sqrt(1 - mu**2) * (
             np.cos(2 * np.pi * b) * x + np.sin(2 * np.pi * b) * z
         )

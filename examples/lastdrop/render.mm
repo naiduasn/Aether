@@ -76,8 +76,10 @@ static void fail(NSString* message) {
 int main(int argc, char** argv) {
     @autoreleasepool {
         bool control = argc == 6 && !strcmp(argv[5], "--world-float");
-        bool pairs = argc == 6 && !strcmp(argv[5], "--boundary-pairs");
-        if (argc != 5 && !control && !pairs)
+        bool airPairs = argc == 6 && !strcmp(argv[5], "--atmosphere-pairs");
+        bool pairs = airPairs || (argc == 6 && !strcmp(argv[5], "--boundary-pairs"));
+        bool atmosphere = airPairs || (argc == 6 && !strcmp(argv[5], "--atmosphere"));
+        if (argc != 5 && !control && !pairs && !atmosphere)
             return 1;
         int first = atoi(argv[1]), end = atoi(argv[2]), stride = atoi(argv[3]);
         if (first < 0 || end > frames || end <= first || stride < 1 || stride > frames)
@@ -87,7 +89,7 @@ int main(int argc, char** argv) {
             return 1;
         auto device = MTLCreateSystemDefaultDevice();
         NSError* err = nil;
-        auto code = [NSString stringWithContentsOfFile:@"world.metal"
+        auto code = [NSString stringWithContentsOfFile:atmosphere ? @"flight.metal" : @"world.metal"
                                               encoding:NSUTF8StringEncoding
                                                  error:&err];
         if (!device || !code)
@@ -108,8 +110,35 @@ int main(int argc, char** argv) {
             return b;
         };
         auto output = buffer(960 * 402 * 4);
-        auto scene = landscape();
-        auto objects = buffer(scene.size() * 2 * sizeof(Float4));
+        id<MTLTexture> volume = nil;
+        if (atmosphere) {
+            constexpr int side = 128;
+            auto data = [NSData dataWithContentsOfFile:@"noise.bin"];
+            if (data.length != side * side * side)
+                fail(@"invalid noise volume");
+            auto desc = [MTLTextureDescriptor new];
+            desc.textureType = MTLTextureType3D;
+            desc.pixelFormat = MTLPixelFormatR8Unorm;
+            desc.width = desc.height = desc.depth = side;
+            desc.mipmapLevelCount = 8;
+            desc.storageMode = MTLStorageModeShared;
+            volume = [device newTextureWithDescriptor:desc];
+            if (!volume)
+                fail(@"noise allocation failed");
+            [volume replaceRegion:MTLRegionMake3D(0, 0, 0, side, side, side)
+                      mipmapLevel:0 slice:0 withBytes:data.bytes
+                      bytesPerRow:side bytesPerImage:side * side];
+            auto cmd = [queue commandBuffer];
+            auto blit = [cmd blitCommandEncoder];
+            [blit generateMipmapsForTexture:volume];
+            [blit endEncoding];
+            [cmd commit];
+            [cmd waitUntilCompleted];
+            if (cmd.status != MTLCommandBufferStatusCompleted)
+                fail(cmd.error.localizedDescription);
+        }
+        auto scene = atmosphere ? std::vector<Object>{} : landscape();
+        auto objects = buffer(std::max(size_t(1), scene.size()) * 2 * sizeof(Float4));
         constexpr int cols = 60, rows = 26;
         auto offsets = buffer((cols * rows + 1) * 4);
         std::vector<std::vector<unsigned>> tiles(cols * rows);
@@ -193,6 +222,8 @@ int main(int argc, char** argv) {
                 [enc setBuffer:objects offset:0 atIndex:2];
                 [enc setBuffer:offsets offset:0 atIndex:3];
                 [enc setBuffer:indices offset:0 atIndex:4];
+                if (volume)
+                    [enc setTexture:volume atIndex:0];
                 [enc dispatchThreads:MTLSizeMake(960, 402, 1)
                     threadsPerThreadgroup:MTLSizeMake(16, 8, 1)];
                 [enc endEncoding];

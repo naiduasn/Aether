@@ -1,7 +1,11 @@
 // Local leaf coordinates, +Y up. Lighting map from bake.py.
 constant float3 center(0,.45,0);
 constant float waterIOR = 1.33f;
+#ifdef ATMOSPHERE
+#define sun daylightSun()
+#else
 constant Sun sun = {float3(-.65,.62,-.44)/1.00024997, float3(800,674,498), .99885};
+#endif
 uint hash32(uint x) {
     x ^= x >> 16;
     x *= 0x7feb352du;
@@ -35,8 +39,12 @@ float3 blade(float2 p) {
 
 // Broad cool fill stands in for multiple scattering and reflected skylight.
 float3 daylight(float3 d) {
+#ifdef ATMOSPHERE
+    return clearSky(normalize(float3(d.x,max(0.f,d.y),d.z)),sun.axis);
+#else
     return skyRadiance(sun,d,float3(.14,.32,.78),.095,.74)
            + mix(float3(.59,.47,.36),float3(.13,.32,.55),saturate(d.y));
+#endif
 }
 
 float3 environment(float3 d) {
@@ -125,8 +133,16 @@ Surface traceDrop(Ray ray, Lighting light, uint bounces) {
 Surface transport(Sample s, device const float* data, uint count) {
     if (count != 65536) return {float3(NAN),0,0};
     float3 forward = normalize(float3(0,-.39,-1));
+#ifdef ATMOSPHERE
+    // Fixed physical camera. Only the tracer and baked leaf are in bead units.
+    Lens lens = {(float3(.000486,.0007965,0)-.0108*forward)/beadMetres,
+                 forward,normalize(float3(.98,-.2,.078)),.00017145/beadMetres,
+                 (mix(.008721f,.01107f,s.ramp)+s.camera*.00135)/beadMetres,.86*804/1920};
+
+#else
     Lens lens = {float3(.36,.59,0)-8*forward,forward,normalize(float3(.98,-.2,.078)),
                  .127,mix(6.46f,8.2f,s.ramp)+s.camera,.86*804/1920};
+#endif
     Ray ray = thinLens(lens,s.uv,float2(random01(s,4),random01(s,5)));
     float3 l = cosineDirection(float3(0,1,0),float2(random01(s,6),random01(s,7)));
     Lighting light = {l,daylight(l),

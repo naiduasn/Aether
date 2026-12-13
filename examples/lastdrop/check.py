@@ -9,7 +9,10 @@ import struct
 import subprocess
 import tempfile
 
-from run import CLOCK, FRAME_ID, FRAMES, HERE, build
+if __package__:
+    from .run import CLOCK, FRAME_ID, FRAMES, HERE, build
+else:
+    from run import CLOCK, FRAME_ID, FRAMES, HERE, build
 
 
 def require(condition, reason):
@@ -78,22 +81,24 @@ def lateral_acceleration(data):
     return peak
 
 
-def check_boundaries(directory, changes):
+def check_boundaries(directory, changes, *, atmosphere=False):
     """Measure paired raw pixels, independently of temporal motion and compression."""
-    trace = (directory / "journey.trace").read_text().splitlines()
+    first = 960 if atmosphere else 0
+    flag = "--atmosphere-pairs" if atmosphere else "--boundary-pairs"
+    trace = (directory / ("flight.trace" if atmosphere else "journey.trace")).read_text().splitlines()
     with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as raw:
         paired = Path(tmp) / "paired.trace"
-        subprocess.run([build(directory, True), "0", str(FRAMES), "1", paired, "--boundary-pairs"],
-                       cwd=HERE, stdout=raw, check=True)
+        subprocess.run([build(directory, True), str(first + 1 if atmosphere else first), str(FRAMES), "1", paired, flag],
+                       cwd=directory if atmosphere else HERE, stdout=raw, check=True)
         rows = paired.read_text().splitlines()
         require(len(rows) == 2*len(changes), "missing boundary pair")
         raw.seek(0)
         changed = over_one = peak = 0
         size = 960 * 402 * 4
         for i, frame in enumerate(changes):
-            require(rows[2*i] == trace[frame], f"current grid {frame}")
+            require(rows[2*i] == trace[frame - first], f"current grid {frame}")
             other = rows[2*i+1].split()
-            require(other[0] == str(frame) and other[1:4] == trace[frame-1].split()[1:4],
+            require(other[0] == str(frame) and other[1:4] == trace[frame - first - 1].split()[1:4],
                     f"previous grid {frame}")
             a, b = raw.read(size), raw.read(size)
             require(len(a) == len(b) == size, f"short pair {frame}")
@@ -111,13 +116,13 @@ def check_boundaries(directory, changes):
     require(over_one / total < 1e-5, "inspect grid-dependent changes")
 
 
-def compare(data, trace):
+def compare(data, trace, first=0):
     rows = trace.read_text().splitlines()
-    require(len(rows) == FRAMES, "incomplete trace")
+    require(len(rows) == FRAMES - first, "incomplete trace")
     previous = None
     changes = []
     maxima = {}
-    for frame, line in enumerate(rows):
+    for frame, line in enumerate(rows, first):
         tick = 2*frame+1
         k = data["camera_knots"][tick]
         index, *values = map(float, line.split())
