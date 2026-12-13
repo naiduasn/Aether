@@ -30,7 +30,8 @@ class Windward(unittest.TestCase):
             ([], [107, 5], 513, 1027200),
             (["--set", "sunrise", "21.90"], [219, 10], 525, 1051200),
         ]:
-            result = json.loads(subprocess.check_output(command + edit + ["--json"]))
+            encoded = subprocess.run(command + edit + ["--json"], text=True, capture_output=True, check=True)
+            result = json.loads(encoded.stdout)
             self.assertEqual((result["frames"], result["samples_per_channel"]), (864, 1728000))
             self.assertEqual(result["cues"]["sunrise"]["points"], [
                 {"seconds": exact, "frame": frame, "cue_sample": sample}
@@ -40,11 +41,16 @@ class Windward(unittest.TestCase):
             self.assertEqual(sunrise["cue_sample"] - frame_start * result["sample_rate_hz"], 1200)
             cue = result["cues"]["sound.grid"]
             grid.append({key: cue[key] for key in ("kind", "event", "offsets_seconds", "points")})
-            table = subprocess.check_output(command + edit, text=True)
+            run = subprocess.run(command + edit, text=True, capture_output=True, check=True)
+            table = run.stdout
+            self.assertNotIn("WARNING", table)
+            self.assertEqual(run.stderr, encoded.stderr)
+            self.assertEqual(run.stderr.splitlines(), ["WARNING " + w["message"] for w in result["warnings"]])
             self.assertIn("light.daylight", table)
             self.assertEqual(table.count("(exclusive end)"), 2)
             self.assertIn(str(sample), table)
         example = (ROOT / "director/README.md").read_text(encoding="utf-8")
+        example = example.split('cues["sound.grid"]', 1)[1]
         self.assertEqual(grid, json.loads(example.split("```json")[1].split("```")[0]))
 
     def test_file_owns_clock(self):

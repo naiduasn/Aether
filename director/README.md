@@ -1,7 +1,74 @@
-# Director D0.2 · Review and hand off a sunrise edit
+# Director D0.3 · Check motion and markers offline
+
+Run from the repository root with Python 3.12 and its standard library.
+The [paths](paths.json) are **illustrative** until Aether 0.4 can export motion
+on the CPU. No Metal, renderer, score or sample library runs here.
+
+```sh
+python3.12 -S -m director.motion director/windward.json director/paths.json director/contract.json \
+  --delay-seconds 0.12503125 --export output/motion
+python3.12 -S -m unittest discover -s tests -p 'test_director*.py' -v
+```
+
+With uv, replace `python3.12` with `uv run --python 3.12.9 python`.
+Omit `--export` to validate and print the same report without writing files.
+Use a new destination. Validation precedes publication. Errors go to stderr
+with exit status 2 and empty stdout. Successful runs print JSON and send any
+warnings to stderr. **Refuse a nonempty `warnings` list by default.** The
+[example reader](../tests/test_director_export.py) requires `review=True` to
+inspect such an export and still skips muted ticks.
+
+Each worker JSON and the report carry the same optional `motion` object.
+Check `motion_version == 1` and `illustrative == true`. A motion consumer
+must require that object. The original timeline CLI and cue CSV remain
+cue-only. For example, read these fields directly from `resonance.json`.
+
+```json
+{
+  "lightning": {"seconds":[160001,32000],"frame":120,"cue_sample":240002},
+  "delay_seconds":[4001,32000],
+  "arrival_sample":246004
+}
+```
+
+Lightning is a synthetic test marker in the [contract](contract.json).
+Resonance would supply the acoustic delay separately. At 48 kHz the marker
+and delay are 240001.5 and 6001.5 samples. Round each to nearest even and
+add 240002 + 6002. Rounding the sum gives 246003 and loses one sample.
+Rerun with `--delay-seconds 0` to get arrival 240002 at the identical flash.
+Both times and playable samples must fit the project.
+
+## What the path evidence proves
+
+The [shader](../examples/windward/world.metal#L112-L125) selects towers
+4, 9 and 12 with alternating signs and the [score](../examples/windward/music/score.py)
+uses those same times and signs. The fixture models a straight pass in its
+own frame. It does not reproduce the shader's track, camera or tower positions.
+
+| motion.passes key | Seconds | Frame | Sample | Source x minus camera / listener x (m) | Side |
+| --- | ---: | ---: | ---: | ---: | --- |
+| pass.tower.1 | 8 | 192 | 384000 | +11 / +10 | right |
+| pass.tower.2 | 11 | 264 | 528000 | −11 / −12 | left |
+| pass.tower.3 | 14 | 336 | 672000 | +11 / +10 | right |
+
+- Each path declares metres and the same named frame (+x right, +y up, +z forward). Rows are `[start_seconds, end_seconds, from_xyz, to_xyz]` with decimal strings and integer triples. Ordered intervals must tile [0, duration) on the camera grid. Adjacent endpoints must agree exactly in time and position. The final position closes coverage.
+- Each source is stationary. Both observers advance strictly in z. Locate the unique supplied knot where observer z equals tower z. Check its exact time against the fixed timeline point and score reference, then derive side from the signed x difference for each observer. No interpolation, velocity checks, coordinate conversion or inference about motion between knots.
+- The path header pins the resolved project, duration, fps, sample rate and all cues via [timeline_stamp](motion.py) (SHA-256 of compact sorted UTF-8 JSON). Even a sunrise retime requires new evidence. The independently reviewed contract pins the exact path file bytes, including whitespace. Check both stamps after structural validation so broken intervals get local diagnostics. To replace the fixture, regenerate the header from the resolved timeline, review the new evidence and update the contract with `shasum -a 256 director/paths.json`. These checks assume a trusted contract. They cannot detect unreported renderer changes or authenticate the producer.
+
+Try two failures in a temporary directory. The first removes listener
+coverage from 8 to 11. The second keeps coverage continuous but moves a
+listener boundary off the camera grid. Both fail before any output appears.
+
+```sh
+python3.12 -S -m unittest -v \
+  tests.test_director_motion.Motion.test_bad_paths_even_with_new_pin \
+  tests.test_director_motion.Motion.test_mismatched_grid_and_malformed_knots
+```
+
+## D0.2 · Review and hand off a sunrise edit
 
 Run from the repository root with uv and Python 3.12. The tool reads only the
-[fixture](windward.json). It writes a table or JSON to stdout and can publish a handoff to a new directory. No media is generated.
+[fixture](windward.json). It writes a table or JSON to stdout and can publish a handoff to a new directory. As of D0.3, both modes print warning lines to stderr. JSON also preserves the structured warnings. No media is generated.
 
 ```sh
 uv run --python 3.12.9 python -S director/timeline.py director/windward.json

@@ -9,6 +9,7 @@ import json
 import math
 from pathlib import Path
 import re
+import sys
 from tempfile import TemporaryDirectory
 
 
@@ -340,6 +341,11 @@ def report(result):
                   f"{decimal_time(point['seconds']):>12} {indices}")
 
 
+def show_warnings(result):
+    for warning in result["warnings"]:
+        print("WARNING", warning["message"], file=sys.stderr)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("timeline", type=Path)
@@ -354,12 +360,11 @@ def main():
             export(result, args.export)
     except (OSError, ValueError) as error:
         parser.error(str(error))
+    show_warnings(result)
     if args.json:
         print(json.dumps(result, indent=2))
     else:
         report(result)
-        for warning in result["warnings"]:
-            print("WARNING", warning["message"])
 
 
 if __name__ == "__main__":

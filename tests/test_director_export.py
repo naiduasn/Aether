@@ -14,10 +14,12 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "director/windward.json"
 
 
-def consume(directory, track):
+def consume(directory, track, *, review=False):
     data = json.loads((directory / f"{track}.json").read_text(encoding="utf-8"))
     if data["export_version"] != 1 or data["track"] != track:
         raise ValueError("unsupported handoff")
+    if data["warnings"] and not review:
+        raise ValueError("review export requires explicit opt-in")
     frames, samples = {}, {}
     for name, cue in data["cues"].items():
         if cue["owner"] not in (track, "director"):
@@ -66,8 +68,12 @@ class Handoff(unittest.TestCase):
             (edited, 525, 1051200, {"event": "sunrise", "original_seconds": [107, 5],
                                    "replacement_seconds": [219, 10]})
         ]:
-            picture, frames, _ = consume(folder, "aether")
-            audio, _, samples = consume(folder, "resonance")
+            if change:
+                for track in ("aether", "resonance"):
+                    with self.assertRaisesRegex(ValueError, "review export"):
+                        consume(folder, track)
+            picture, frames, _ = consume(folder, "aether", review=change is not None)
+            audio, _, samples = consume(folder, "resonance", review=change is not None)
             report = json.loads((folder / "report.json").read_text())
             self.assertEqual(report["cues"], picture["cues"] | audio["cues"])
             for data in (picture, audio, report):
@@ -92,6 +98,41 @@ class Handoff(unittest.TestCase):
         self.assertEqual([p["seconds"] for p in ticks[-2:]], [[193, 8], [389, 16]])
         for pos in (1158000, 1167000):
             self.assertIn("sound.grid", samples[pos])
+
+    def test_muted_review_and_json(self):
+        source = self.root / "mute.json"
+        data = json.loads(FIXTURE.read_text())
+        mute = next(row for row in data["bindings"] if row["id"] == "grid.mute")
+        mute["times_seconds"] = ["21.3", "21.5625"]
+        source.write_text(json.dumps(data))
+        folder = self.root / "review"
+        run = subprocess.run([sys.executable, "-S", ROOT / "director/timeline.py", source,
+                              "--export", folder, "--json"], capture_output=True, text=True, check=True)
+        warning, = json.loads(run.stdout)["warnings"]
+        self.assertEqual(warning["code"], "muted_tick")
+        self.assertIn(warning["message"], run.stderr)
+        with self.assertRaisesRegex(ValueError, "review export"):
+            consume(folder, "resonance")
+        _, _, samples = consume(folder, "resonance", review=True)
+        self.assertEqual([s for s in samples if "sound.grid" in samples[s]],
+                         [1026000 + 9000 * i for i in range(1, 14)])
+
+    def test_refuse_existing_and_legacy(self):
+        dest = self.publish("existing")
+        before = {p.name: p.read_bytes() for p in dest.iterdir()}
+        run = subprocess.run([sys.executable, "-S", ROOT / "director/timeline.py", FIXTURE,
+                              "--export", dest, "--set", "sunrise", "21.9"],
+                             capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertIn("new export directory", run.stderr)
+        self.assertEqual(run.stdout, "")
+        self.assertEqual(before, {p.name: p.read_bytes() for p in dest.iterdir()})
+        source = self.root / "legacy.json"
+        data = json.loads(FIXTURE.read_text())
+        data.update(schema_version=1)
+        del data["bindings"], data["checks"]
+        source.write_text(json.dumps(data))
+        self.assertIn("requires schema_version 2", self.publish("legacy", source=source, fails=True))
 
     def test_last_sample_and_ties(self):
         source = self.root / "ties.json"
