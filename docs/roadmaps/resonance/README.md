@@ -10,9 +10,13 @@
 
 [foley.py](../../../resonance/src/resonance/foley.py) synthesizes droplet impacts on a leaf or water, leaf rustle, rain, a flowing stream, wind and thunder, with intensity, surface and duration controls and a random stream per event. [The Last Drop opening](../../../examples/lastdrop/foley.md) times a quiet leaf, the falling bead and its stream impact from the Cinema export, without music, and renders separate effects and ambience stems. R0.4 merged in #14.
 
-**Current baseline — R0.5 Spatial audio**
+**R0.5 Spatial audio**
 
-[spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. They move the same way along a CPU export of the film's own camera. D0.3's strict fixture refuses that export. Director's opt-in `windward.aether.1` profile accepts it, and the profile reports its camera crossing each tower 375, 2,943 and 3,686 samples after the authored cues. The next priority is R0.6 Conductor. Keep audio rendering independent of Metal.
+[spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. They move the same way along a CPU export of the film's own camera. D0.3's strict fixture refuses that export. Director's opt-in `windward.aether.1` profile accepts it, and the profile reports its camera crossing each tower 375, 2,943 and 3,686 samples after the authored cues. R0.5 merged in #16.
+
+**Current baseline — R0.6 Conductor**
+
+[conductor.py](../../../resonance/src/resonance/conductor.py) turns authored picture beats into arrangement, orchestration, dynamics and silence. [Ascent and Release](../../../examples/lastdrop/conductor.md) score Atmosphere's storm-to-orbit flight with the same locked motif over the same picture stream. Both land the final D at sample 2,648,000, when the planet's edge enters the frame. Each holds one second of silence before it, exact zero in PCM. Both scores still need an audition. The next priority is R0.7 Studio. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -148,6 +152,15 @@ Use listener and source motion for stereo placement, distance attenuation, Doppl
 Map authored emotional changes to arrangement, orchestration and dynamics. Preserve locked motifs, cue times and deliberate silence as the score evolves.
 
 **Proof** — Score the climb from storm to orbit two ways. Review both against the same picture and verify that the final reveal and silence remain aligned.
+
+**Result.** Composer already supported beat-based dynamics. [R0.3’s Leaf control](../../../examples/lastdrop/conductor.md#before-and-after) starts 5.15 s into the excerpt and plays through the intended pause. Conductor adds instrument changes keyed to five camera events, a held pause before the reveal and an exact PCM silence that also cuts the hall tail. Director’s `Clock` converts Cinema’s camera knots to samples.
+
+- **Two scores.** In equal 32,000-frame windows of pre-master audio, the 66 bpm Ascent rises 20.5 dB from storm to space. Its horn enters at 46.4 s. The 84 bpm Release drops the brass at breakthrough and brings in piano at 47.95 s. Its reveal begins 3.6 dB below the storm and 1.0 dB above the phrase before the fade. Both keep the same 11 melody rows and schedule the final D at sample 2,648,000. The Ascent piano accent depends on the seed.
+- **Silence.** Each note plays into its own segment's mixer. `hush()` fades each segment to exact zero over 12,000 samples and bounds it on both sides, so no note or reverb tail crosses the silence. The window is all zeros in the pre-master and in the decoded 24-bit master for both scores and both seeds. AAC does not keep it. An FFmpeg f32le decode of the preview movies finds 1,088 nonzero stereo frames in [680,000, 728,000) of the clip. Their peaks are −108.4 dBFS in Ascent and −81.3 dBFS in Release. Only the interior, trimmed by 1,024 samples at each edge, decodes to zero.
+- **Isolation and refusals.** Re-orchestrating Release’s space changes 11 of 65 contributions, all in that section. Editing its level also changes the preceding ramp. The melody checks protect onsets. A later fade or silence can still shorten a note. Rows report requested lengths and every earlier reference hash is unchanged.
+- The A/B movies share one half-size picture stream with identical `framemd5` digests. Each soundtrack is matched to −18.0 LUFS and decodes to 20.000 s, with a true peak of −5.0 dBTP or lower.
+
+**Open for R0.7.** The timing and picture comparison passed. Both scores still need a listening review against picture. Check whether the pause feels intentional, whether the chord belongs on the first visible limb or a fuller view of the disk, the horn balance and the change at cloud breakthrough. Dynamics are set per note and the master still normalizes the whole file. Cinema supplies provisional cues until Director has a film timeline.
 
 ### R0.7 · Studio
 

@@ -4,6 +4,7 @@ Set RESONANCE_REQUIRE_INSTRUMENTS=1 to fail instead of skipping."""
 
 import ast
 import copy
+from dataclasses import replace
 from fractions import Fraction
 import hashlib
 import importlib.util
@@ -20,7 +21,7 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
-from resonance import (Arrangement, At, Bank, Harmony, Mixer, Motif, Phrasing, Tempo, Voice, bass, broken, bubble, drift,
+from resonance import (Arrangement, At, Bank, Caesura, Conductor, Harmony, Mood, Mixer, Motif, Phrasing, Tempo, Voice, bass, broken, bubble, drift,
                        drops, env, filt, flow, hall, hall_ir, impact, master, pad, pcm_sha256, pitch_of, rain, reverberate,
                        rustle, stream, stream_digest, thunder, time, wind, write)
 from resonance.composer import DOM7, MAJOR, MINOR
@@ -38,6 +39,11 @@ LASTDROP = {  # contact cue masters, R0.3
     ("leaf", 2): "29bbcf014f723f689b2e1c5a8b643e613d199c0b719caae092b8e49e6c6287c1",
     ("stream", 1): "e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d",
     ("stream", 2): "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
+}
+CLIMB = {  # storm-to-orbit masters, R0.6
+    "before": "289d523912118f62c61ee03961c5e3656dadf372a2f1708709f77d92513db22e",
+    "ascent": "21d3b643906c67659c0dc5de7b012b2fb5024e3ada2744cc53d760dae2fc0cb1",
+    "release": "28526d91178108cdf26d4268e4e733a2d499d1aca6f9d24dc92b0eee37be5e70",
 }
 FOLEY = {  # Last Drop opening stems, float64, R0.4
     "effects": "ce4ea4f8e07cae80278af39abf100077b4ebcaf3a48f4c1f47afae1115f48285",
@@ -478,6 +484,164 @@ class Composer(unittest.TestCase):
         plain = tiny({})
         for n_row, n in zip(plain.perform(plain.compose(1), 1, Mixer(4, 1000), FakeBank()), plain.compose(1)):
             self.assertEqual(n_row[2], 1500 + int((n.beat - 2) * 1000))
+
+
+def conducted(phrasing=None, hold=0):
+    """tiny() on a 1 kHz picture clock: beats 0, 1, 2 at samples 500, 1500, 2500 (less hold before beat 2)."""
+    a = tiny(phrasing)
+    a.harmony = Harmony(60, [(0, 0, MAJOR), (1, 7, MAJOR), (2, 0, MAJOR)], end=4)
+    a.tempo = Caesura(Fraction(60), At(2500), cue_beat=2, hold=Fraction(hold))
+    return a
+
+
+CUES = {"open": 0, "lift": 1000, "reveal": 2500}
+MOODS = {"open": Mood(0.5, {"melody": 1.0, "pad": 1.0, "bass": 0.5}),
+         "lift": Mood(1.0, {"melody": 1.0, "arp": 1.0}, {"arp": Voice("arp2", release=0.01, cut=0)}),
+         "reveal": Mood(0.8, {"melody": 1.0, "pad": 1.0}, subito=True)}
+
+
+def conduct(a, moods=MOODS, silences=((2000, 2500),), fade=200, seed=1, tap=None):
+    c = Conductor(CUES, "reveal", silences, fade)
+    mixers = [Mixer(4, 1000) for _ in range(len(c.silences) + 1)]
+    rows, dropped = [], []
+    for n in a.compose(seed):
+        for m in mixers:
+            m.tap = tap and (lambda bus, x, pair, send, i=n.id, m=m: bus is m.dry and tap(i, x, pair))
+        r, d = c.conduct(a, moods, seed, mixers, FakeBank(), [n])
+        rows, dropped = rows + r, dropped + d
+    return c, rows, dropped, c.hush([m.dry for m in mixers])
+
+
+class Conducting(unittest.TestCase):
+    def test_moods_choose_roles_instruments_and_dynamics_on_the_picture_clock(self):
+        c, rows, dropped, mix = conduct(conducted({}))
+        by = {r[0]: r for r in rows}
+        self.assertEqual(by["m.0"][6:], ("open", "melody", 0.75))  # ramps 0.5 -> 1.0 toward lift; halfway at 500
+        self.assertEqual(by["pad.0.0"][6:], ("open", "pad", 0.75))
+        self.assertEqual(by["bass.0.0"][6:], ("open", "bass", 0.375))  # balance 0.5
+        self.assertEqual(by["m.1"][6:], ("lift", "melody", 1.0))  # reveal is subito: lift holds its level
+        self.assertEqual(by["arp.1.0"][6:], ("lift", "arp2", 1.0))  # re-orchestrated
+        self.assertEqual(by["m.2"][2], 2500)
+        self.assertEqual(by["m.2"][6:], ("reveal", "melody", 0.8))
+        self.assertEqual({(d[1], d[2], d[4]) for d in dropped},
+                         {("arp", "open", "tacet"), ("bass", "lift", "tacet"), ("pad", "lift", "tacet"),
+                          ("arp", "lift", "silence"), ("bass", "reveal", "tacet"),
+                          ("arp", "reveal", "tacet"), ("drops", "reveal", "tacet")})
+        self.assertTrue(all(d[3] == 2000 for d in dropped if d[4] == "silence"))
+        self.assertEqual([c.level(MOODS, s) for s in (0, 500, 1000, 2499, 2500, 3999)], [0.5, 0.75, 1.0, 1.0, 0.8, 0.8])
+
+    def test_a_caesura_moves_only_the_beats_before_the_cue(self):
+        t = Caesura(Fraction(60), At(2500), cue_beat=2, hold=Fraction(1, 2))
+        self.assertEqual([t.at(b).index(1000) for b in (0, "3/2", 2, 3)], [0, 1500, 2500, 3500])
+        self.assertEqual(Caesura(Fraction(60), At(2500), cue_beat=2).at(0).index(1000), 500)
+        with self.assertRaisesRegex(ValueError, "negative"):
+            Caesura(Fraction(60), At(0), hold=Fraction(-1))
+
+    def test_silence_is_exact_zero_and_cuts_tails_and_later_segments_on_both_sides(self):
+        c = Conductor(CUES, "reveal", [(2000, 2500)], 200)
+        early, late = np.ones((4000, 2)), np.ones((4000, 2))
+        mix = c.hush([early, late])
+        self.assertTrue(np.array_equal(mix[:1800], early[:1800]))  # only the earlier segment before the fade
+        self.assertTrue(np.all(np.diff(mix[1800:2000, 0]) < 0) and 0 < mix[1999, 0] < 1e-3)
+        self.assertFalse(mix[2000:2500].any())
+        self.assertTrue(np.array_equal(mix[2500:], late[2500:]))  # the earlier tail never returns
+        self.assertTrue(np.array_equal(c.hush([early, late], origin=-1000)[1000:2800], early[1000:2800]))
+        for parts in ([early], [early, late, late], [early, late[:-1]], [early[:, 0], late[:, 0]]):
+            with self.assertRaisesRegex(ValueError, "segment"):
+                c.hush(parts)
+        with self.assertRaisesRegex(ValueError, "one per segment"):
+            c.conduct(conducted({}), MOODS, 1, [Mixer(4, 1000)], FakeBank())
+        _, rows, _, mix = conduct(conducted({}))
+        self.assertTrue(mix[:2000].any() and mix[2500:].any())
+        self.assertFalse(mix[2000:2500].any())
+
+    def test_segment_clocks_agree_and_rows_report_requested_length(self):
+        c = Conductor(CUES, "reveal", [(1501, 2500)])
+        with self.assertRaisesRegex(ValueError, "share a sample rate"):
+            c.conduct(conducted({}), MOODS, 1, [Mixer(4, 1000), Mixer(4, 2000)], FakeBank())
+        _, rows, _, mix = conduct(conducted({}), silences=[(1501, 2500)], fade=0)
+        note = next(row for row in rows if row[0] == "m.1")
+        self.assertEqual(note[2:4], (1500, 1010))
+        self.assertFalse(mix[1501:2500].any())
+
+    def test_locked_melody_onsets_refuse_silence_and_zero_gain(self):
+        a = conducted({})
+        lost = {"tacet": dict(MOODS, lift=Mood(1.0, {"arp": 1.0})),
+                "zero gain": dict(MOODS, lift=Mood(1.0, {"melody": 0.0, "arp": 1.0})),
+                "zero gain ": dict(MOODS, lift=Mood(1.0, {"melody": 1.0}, {"melody": Voice("melody", gain=0)})),
+                "zero gain  ": dict(MOODS, open=Mood(0.0, {"melody": 1.0}), lift=replace(MOODS["lift"], subito=True))}
+        for why, moods in lost.items():
+            with self.subTest(why=why), self.assertRaisesRegex(ValueError, f"m\\.[01] .* lost to {why.strip()}"):
+                conduct(a, moods)
+        with self.assertRaisesRegex(ValueError, "m\\.1 .* lost to silence"):
+            conduct(a, silences=[(1400, 1600)], fade=0)
+        with self.assertRaisesRegex(ValueError, "m\\.1 .* lost to the fade"):
+            conduct(a, silences=[(1600, 1700)], fade=200)
+
+    def test_the_heard_onset_decides_whether_a_humanized_note_crosses_a_silence_edge(self):
+        for role in ("melody", "arp"):
+            a = conducted({role: Phrasing(humanize=0.2)})
+            n = next(n for n in a.compose(1) if n.role == role and n.beat == 1)
+            s, heard = a.tempo.at(n.beat).index(1000), a.onset(n, 1)[0].index(1000)
+            self.assertNotEqual(s, heard)
+            edge = [(heard, s)] if heard < s else [(s + 1, heard + 1)]  # scheduled outside, heard inside
+            with self.subTest(role=role):
+                if role == "melody":
+                    with self.assertRaisesRegex(ValueError, f"{n.id} scheduled at sample {s}, heard at {heard}"):
+                        conduct(a, silences=edge, fade=0)
+                else:
+                    _, rows, dropped, _ = conduct(a, silences=edge, fade=0)
+                    self.assertIn((n.id, "silence"), {(d[0], d[4]) for d in dropped})
+                    self.assertNotIn(n.id, {r[0] for r in rows})
+
+    def test_an_edit_to_one_mood_reaches_only_its_section_and_the_ramp_into_it(self):
+        def run(moods):
+            taps = {}
+            _, rows, dropped, mix = conduct(conducted(), moods, tap=lambda i, x, pair: taps.setdefault(i, []).append(
+                (x, pair.tobytes())))
+            where = {r[0]: r[6] for r in rows} | {d[0]: d[2] for d in dropped}
+            return taps, where
+
+        base, where = run(MOODS)
+        arp = Voice("arp2", gain=0.5, release=0.01, cut=0)
+        for edit, reached in ((dict(MOODS, lift=replace(MOODS["lift"], voices={"arp": arp})), {"lift"}),
+                              (dict(MOODS, reveal=replace(MOODS["reveal"], level=0.4)), {"reveal"}),
+                              (dict(MOODS, lift=replace(MOODS["lift"], level=0.6)), {"open", "lift"})):
+            taps, w = run(edit)
+            changed = {i for i in base.keys() | taps.keys() if base.get(i) != taps.get(i)}
+            self.assertTrue(changed)
+            self.assertEqual({(where | w)[i] for i in changed}, reached)
+
+    def test_bad_cues_moods_and_clocks_are_refused(self):
+        bad = [
+            (TypeError, "integer samples", lambda: Conductor({"a": 0.0, "r": 10}, "r")),
+            (TypeError, "integer samples", lambda: Conductor({}, "r")),
+            (ValueError, "increasing", lambda: Conductor({"a": 10, "r": 10}, "r")),
+            (ValueError, "not a cue", lambda: Conductor(CUES, "end")),
+            (ValueError, "contain the reveal", lambda: Conductor(CUES, "reveal", [(2400, 2600)])),
+            (ValueError, "start < end", lambda: Conductor(CUES, "reveal", [(2000, 2000)])),
+            (ValueError, "ordered", lambda: Conductor(CUES, "reveal", [(1500, 1800), (1700, 2000)])),
+            (ValueError, "ordered", lambda: Conductor(CUES, "reveal", [(100, 200)], fade=200)),
+            (ValueError, "fade", lambda: Conductor(CUES, "reveal", fade=-1)),
+            (ValueError, "finite", lambda: Mood(float("nan"), {})),
+            (ValueError, "finite", lambda: Mood(1.0, {"melody": -1})),
+            (ValueError, "finite", lambda: Mood(True, {})),
+            (TypeError, "Voice", lambda: Mood(1.0, {}, {"melody": "pn"})),
+            (ValueError, "must match cues", lambda: conduct(conducted({}), {k: MOODS[k] for k in ("open", "lift")})),
+            (ValueError, "unknown roles", lambda: conduct(conducted({}), dict(MOODS, lift=Mood(1.0, {"melody": 1, "harp": 1})))),
+        ]
+        for error, text, call in bad:
+            with self.subTest(text=text), self.assertRaisesRegex(error, text):
+                call()
+        for cue in (At(2400), At(2500, Fraction(1, 1000))):
+            a = conducted({})
+            a.tempo = Caesura(Fraction(60), cue, cue_beat=2)
+            with self.assertRaisesRegex(ValueError, "pin beat 2 to the reveal"):
+                conduct(a)
+        c = Conductor({"open": 1000, "lift": 1200, "reveal": 2500}, "reveal")
+        with self.assertRaisesRegex(ValueError, "before the first cue"):
+            c.conduct(conducted({}), {"open": MOODS["open"], "lift": MOODS["lift"], "reveal": MOODS["reveal"]}, 1,
+                      [Mixer(4, 1000)], FakeBank())
 
 
 class Fetch(unittest.TestCase):
@@ -954,6 +1118,59 @@ class Examples(unittest.TestCase):
         self.assertTrue(r["leaf_vs_stream"]["melody_beats_pitches_lengths_identical"])
         self.assertEqual({k: v[-1] for k, v in r["leaf_vs_stream"]["melody_start_samples"].items()},
                          {"leaf": 528000, "stream": 528000})
+
+    @unittest.skipUnless(shutil.which("clang++"), "the Cinema export needs clang++")
+    def test_lastdrop_climb_scores_two_ways_on_one_picture_and_keeps_motif_reveal_and_silence(self):
+        sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
+        try:
+            import climb
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
+                           stdout=subprocess.DEVNULL)
+            r = climb.prove(Path(d) / "motion.json")
+        self.assertEqual({k: v["sample"] for k, v in r["cues"].items()}, climb.CUES)
+        self.assertEqual({k: v["frame"] for k, v in r["cues"].items()},
+                         {"storm": 960, "cloud": 976, "breakthrough": 1028, "space": 1180, "reveal": 1324})
+        self.assertEqual(r["motif"], {"digest": climb.cue.MOTIF.digest, "identical_rows": True, "notes": 11})
+        before = r["before"]
+        self.assertEqual(before["silence_nonzero_premaster"], 96000)  # the composer alone plays through it
+        self.assertGreater(before["silence_peak_dbfs"], -6)
+        self.assertEqual(before["sections"]["storm"]["playing"], [])
+        for name in ("before", "ascent", "release"):
+            with self.subTest(name=name):
+                x = r[name]
+                self.assertEqual(x["master_pcm_sha256"], CLIMB[name])
+                self.assertEqual(x["melody_final_d_sample"], 2648000)
+                self.assertIn("drop.10", {n.split(":")[0] for n in x["notes_on_reveal"]})
+                if name == "before":
+                    continue
+                self.assertEqual((x["silence_nonzero_premaster"], x["silence_nonzero_master"]), (0, 0))
+                self.assertEqual(x["dropped_in_silence"], 0)
+                self.assertEqual(x["first_audible_after_silence"], 2648004)
+                self.assertTrue(x["repeat_identical"] and x["seed2_melody_identical"])
+                self.assertGreater(x["seed2_accompaniment_changed"], 0)
+                self.assertEqual(x["seed2_silence_nonzero"], 0)
+                self.assertLess(x["premaster_peak_dbfs"], -1)
+        self.assertEqual(before["first_note_sample"], 2167080)
+        for name in ("before", "ascent", "release"):
+            windows = r[name]["equal_windows"]
+            self.assertEqual([row["samples"] for row in windows.values()],
+                             [[1920000, 1952000], [2360000, 2392000], [2556000, 2588000], [2648000, 2680000]])
+        rms = {n: {k: v["rms_dbfs"] for k, v in r[n]["equal_windows"].items()} for n in ("ascent", "release")}
+        self.assertGreater(rms["ascent"]["space"] - rms["ascent"]["storm"], 15)
+        self.assertGreater(rms["release"]["storm"] - rms["release"]["reveal"], 3)
+        self.assertGreater(rms["release"]["reveal"], rms["release"]["before_fade"])
+        self.assertEqual((r["ascent"]["melody_instrument"], r["release"]["melody_instrument"]), ("hn1", "pn"))
+        self.assertIn("pulse", r["ascent"]["sections"]["space"]["tacet"])
+        self.assertEqual(r["ascent"]["sections"]["cloud"]["playing"], ["low:tb", "pad:vn1", "pulse:cs1"])
+        iso = r["isolation"]
+        self.assertEqual(iso["orchestration"]["changed_by_section"], {"space": 11})
+        self.assertEqual(set(iso["level"]["changed_by_section"]), {"breakthrough", "space"})  # breakthrough ramps into space
+        for edit in iso.values():
+            self.assertLess(edit["premaster_max_difference_before_first_change"], 2 ** -23)
+            self.assertEqual(edit["silence_nonzero"], 0)
 
     @unittest.skipUnless(shutil.which("clang++") and shutil.which("ffmpeg"), "the Cinema export needs clang++")
     def test_lastdrop_foley_follows_cinema_cues_keeps_layers_independent_and_leaves_the_piano_clear(self):

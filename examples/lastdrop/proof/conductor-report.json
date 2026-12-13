@@ -1,0 +1,529 @@
+{
+ "cues": {
+  "storm": {
+   "knot": 1920,
+   "frame": 960,
+   "sample": 1920000
+  },
+  "cloud": {
+   "knot": 1952,
+   "frame": 976,
+   "sample": 1952000
+  },
+  "breakthrough": {
+   "knot": 2057,
+   "frame": 1028,
+   "sample": 2057000
+  },
+  "space": {
+   "knot": 2360,
+   "frame": 1180,
+   "sample": 2360000
+  },
+  "reveal": {
+   "knot": 2648,
+   "frame": 1324,
+   "sample": 2648000
+  }
+ },
+ "silence": [
+  2600000,
+  2648000
+ ],
+ "fade_samples": 12000,
+ "caesura_seconds": "3/2",
+ "before": {
+  "notes_played": 80,
+  "dropped_tacet": 0,
+  "dropped_in_silence": 0,
+  "sections": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -341.56,
+    "playing": [],
+    "tacet": []
+   },
+   "cloud": {
+    "samples": [
+     1952000,
+     2057000
+    ],
+    "rms_dbfs": -341.14,
+    "playing": [],
+    "tacet": []
+   },
+   "breakthrough": {
+    "samples": [
+     2057000,
+     2360000
+    ],
+    "rms_dbfs": -25.23,
+    "playing": [
+     "cello:ce1",
+     "harp:pn",
+     "melody:pn",
+     "violas:vs1"
+    ],
+    "tacet": []
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2648000
+    ],
+    "rms_dbfs": -19.11,
+    "playing": [
+     "cello:ce1",
+     "harp:pn",
+     "melody:pn",
+     "violas:vs1"
+    ],
+    "tacet": []
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2880000
+    ],
+    "rms_dbfs": -23.27,
+    "playing": [
+     "cello:ce1",
+     "harp:pn",
+     "melody:pn",
+     "violas:vs1"
+    ],
+    "tacet": []
+   }
+  },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -341.56
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -18.84
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -17.36
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -15.82
+   }
+  },
+  "first_note_sample": 2167080,
+  "silence_peak_dbfs": -3.82,
+  "silence_nonzero_premaster": 96000,
+  "silence_nonzero_master": 96000,
+  "first_audible_after_silence": 2648000,
+  "notes_on_reveal": [
+   "cello.8.0:cello:ce1",
+   "drop.10:melody:pn",
+   "harp.8.0:harp:pn",
+   "violas.8.0:violas:vs1",
+   "violas.8.1:violas:vs1",
+   "violas.8.2:violas:vs1"
+  ],
+  "melody_final_d_sample": 2648000,
+  "melody_instrument": "pn",
+  "melody_first_sample": 2328000,
+  "premaster_peak_dbfs": -2.01,
+  "premaster_sha256": "66abc6540158a3402e4c90c93f1a5e4c0aa3da0857d4be303e0eedaac3f846d3",
+  "master_pcm_sha256": "289d523912118f62c61ee03961c5e3656dadf372a2f1708709f77d92513db22e"
+ },
+ "ascent": {
+  "notes_played": 101,
+  "dropped_tacet": 42,
+  "dropped_in_silence": 0,
+  "sections": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -35.55,
+    "playing": [
+     "low:ce1",
+     "pulse:cs1"
+    ],
+    "tacet": [
+     "drive",
+     "pad"
+    ]
+   },
+   "cloud": {
+    "samples": [
+     1952000,
+     2057000
+    ],
+    "rms_dbfs": -30.44,
+    "playing": [
+     "low:tb",
+     "pad:vn1",
+     "pulse:cs1"
+    ],
+    "tacet": [
+     "drive"
+    ]
+   },
+   "breakthrough": {
+    "samples": [
+     2057000,
+     2360000
+    ],
+    "rms_dbfs": -19.26,
+    "playing": [
+     "drive:vs1",
+     "low:ce1",
+     "melody:hn1",
+     "pad:vn1",
+     "pulse:cs1"
+    ],
+    "tacet": [
+     "drops"
+    ]
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2648000
+    ],
+    "rms_dbfs": -16.46,
+    "playing": [
+     "drive:vs1",
+     "low:ce1",
+     "melody:hn1",
+     "pad:vn1"
+    ],
+    "tacet": [
+     "drops",
+     "pulse"
+    ]
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2880000
+    ],
+    "rms_dbfs": -17.61,
+    "playing": [
+     "drops:pn",
+     "low:tb",
+     "melody:hn1",
+     "pad:vn1"
+    ],
+    "tacet": [
+     "drive",
+     "pulse"
+    ]
+   }
+  },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -35.55
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -15.07
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -16.13
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -15.05
+   }
+  },
+  "first_note_sample": 1921688,
+  "silence_peak_dbfs": null,
+  "silence_nonzero_premaster": 0,
+  "silence_nonzero_master": 0,
+  "first_audible_after_silence": 2648004,
+  "notes_on_reveal": [
+   "drop.10:melody:hn1",
+   "drops.10.0:drops:pn",
+   "low.10.0:low:tb",
+   "pad.10.0:pad:vn1",
+   "pad.10.1:pad:vn1",
+   "pad.10.2:pad:vn1"
+  ],
+  "melody_final_d_sample": 2648000,
+  "melody_instrument": "hn1",
+  "melody_first_sample": 2226909,
+  "premaster_peak_dbfs": -2.0,
+  "premaster_sha256": "0820a432ca5a2ee8de89efa572a517ccdc604a2a15711210bbd6b86bff3a46d6",
+  "master_pcm_sha256": "21d3b643906c67659c0dc5de7b012b2fb5024e3ada2744cc53d760dae2fc0cb1",
+  "repeat_identical": true,
+  "seed2_melody_identical": true,
+  "seed2_accompaniment_changed": 90,
+  "seed2_silence_nonzero": 0
+ },
+ "release": {
+  "notes_played": 65,
+  "dropped_tacet": 113,
+  "dropped_in_silence": 0,
+  "sections": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -23.12,
+    "playing": [
+     "brass:tb",
+     "low:ce3",
+     "storm:cs2"
+    ],
+    "tacet": [
+     "air"
+    ]
+   },
+   "cloud": {
+    "samples": [
+     1952000,
+     2057000
+    ],
+    "rms_dbfs": -21.57,
+    "playing": [
+     "brass:tb",
+     "low:ce3",
+     "storm:cs2"
+    ],
+    "tacet": [
+     "air"
+    ]
+   },
+   "breakthrough": {
+    "samples": [
+     2057000,
+     2360000
+    ],
+    "rms_dbfs": -30.28,
+    "playing": [
+     "air:vn2",
+     "drops:pn",
+     "low:ce1",
+     "melody:pn"
+    ],
+    "tacet": [
+     "brass",
+     "storm"
+    ]
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2648000
+    ],
+    "rms_dbfs": -29.82,
+    "playing": [
+     "air:vn2",
+     "drops:pn",
+     "melody:pn"
+    ],
+    "tacet": [
+     "brass",
+     "low",
+     "storm"
+    ]
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2880000
+    ],
+    "rms_dbfs": -34.22,
+    "playing": [
+     "air:vn2",
+     "low:ce3",
+     "melody:pn"
+    ],
+    "tacet": [
+     "brass",
+     "drops",
+     "storm"
+    ]
+   }
+  },
+  "equal_windows": {
+   "storm": {
+    "samples": [
+     1920000,
+     1952000
+    ],
+    "rms_dbfs": -23.12
+   },
+   "space": {
+    "samples": [
+     2360000,
+     2392000
+    ],
+    "rms_dbfs": -31.9
+   },
+   "before_fade": {
+    "samples": [
+     2556000,
+     2588000
+    ],
+    "rms_dbfs": -27.73
+   },
+   "reveal": {
+    "samples": [
+     2648000,
+     2680000
+    ],
+    "rms_dbfs": -26.73
+   }
+  },
+  "first_note_sample": 1922694,
+  "silence_peak_dbfs": null,
+  "silence_nonzero_premaster": 0,
+  "silence_nonzero_master": 0,
+  "first_audible_after_silence": 2648004,
+  "notes_on_reveal": [
+   "air.10.0:air:vn2",
+   "air.10.1:air:vn2",
+   "drop.10:melody:pn",
+   "low.10.0:low:ce3"
+  ],
+  "melody_final_d_sample": 2648000,
+  "melody_instrument": "pn",
+  "melody_first_sample": 2301714,
+  "premaster_peak_dbfs": -8.53,
+  "premaster_sha256": "5c95097abe26a3ae3d060863947f3d159e4ef1a0b36ea20438b503d578ac4eea",
+  "master_pcm_sha256": "28526d91178108cdf26d4268e4e733a2d499d1aca6f9d24dc92b0eee37be5e70",
+  "repeat_identical": true,
+  "seed2_melody_identical": true,
+  "seed2_accompaniment_changed": 58,
+  "seed2_silence_nonzero": 0
+ },
+ "motif": {
+  "digest": "4cf7119adf78fc7322c0957c7081e3bcaa77079841562709eecaef1929dd5624",
+  "identical_rows": true,
+  "notes": 11
+ },
+ "isolation": {
+  "orchestration": {
+   "edit": "Release space: drops tacet, air moved to solo cello, balance 0.8 to 1.0",
+   "contributions": 65,
+   "changed": 11,
+   "changed_by_section": {
+    "space": 11
+   },
+   "unchanged_by_section": {
+    "storm": 8,
+    "cloud": 16,
+    "breakthrough": 19,
+    "space": 7,
+    "reveal": 4
+   },
+   "first_changed_sample": 2371863,
+   "premaster_max_difference_before_first_change": 7.19910242530375e-15,
+   "silence_nonzero": 0
+  },
+  "level": {
+   "edit": "Release space: level 0.3 to 0.5",
+   "contributions": 65,
+   "changed": 37,
+   "changed_by_section": {
+    "breakthrough": 19,
+    "space": 18
+   },
+   "unchanged_by_section": {
+    "storm": 8,
+    "cloud": 16,
+    "breakthrough": 0,
+    "space": 0,
+    "reveal": 4
+   },
+   "first_changed_sample": 2060923,
+   "premaster_max_difference_before_first_change": 7.258083023486961e-15,
+   "silence_nonzero": 0
+  }
+ },
+ "clips": {
+  "before": {
+   "movie": "conductor-before.mp4",
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.0,
+   "aac_lufs": -18.0,
+   "aac_true_peak_dbtp": -5.0,
+   "aac_seconds": 20.0,
+   "silence_clip_samples": [
+    680000,
+    728000
+   ],
+   "pcm24_silence_nonzero_frames": 48000,
+   "aac_silence_nonzero_frames": 48000,
+   "aac_silence_peak_dbfs": -5.85,
+   "aac_silence_interior_trimmed_1024_nonzero_frames": 45952,
+   "video_sha256": "3d151cb0b5ea0bf753fb4392dbe7021c7c5062f9b19655c138c651116e5259c1"
+  },
+  "ascent": {
+   "movie": "conductor-ascent.mp4",
+   "lufs": -18.0,
+   "true_peak_dbtp": -6.1,
+   "aac_lufs": -18.0,
+   "aac_true_peak_dbtp": -6.2,
+   "aac_seconds": 20.0,
+   "silence_clip_samples": [
+    680000,
+    728000
+   ],
+   "pcm24_silence_nonzero_frames": 0,
+   "aac_silence_nonzero_frames": 1088,
+   "aac_silence_peak_dbfs": -108.37,
+   "aac_silence_interior_trimmed_1024_nonzero_frames": 0,
+   "video_sha256": "3d151cb0b5ea0bf753fb4392dbe7021c7c5062f9b19655c138c651116e5259c1"
+  },
+  "release": {
+   "movie": "conductor-release.mp4",
+   "lufs": -18.0,
+   "true_peak_dbtp": -5.1,
+   "aac_lufs": -18.0,
+   "aac_true_peak_dbtp": -5.2,
+   "aac_seconds": 20.0,
+   "silence_clip_samples": [
+    680000,
+    728000
+   ],
+   "pcm24_silence_nonzero_frames": 0,
+   "aac_silence_nonzero_frames": 1088,
+   "aac_silence_peak_dbfs": -81.32,
+   "aac_silence_interior_trimmed_1024_nonzero_frames": 0,
+   "video_sha256": "3d151cb0b5ea0bf753fb4392dbe7021c7c5062f9b19655c138c651116e5259c1"
+  }
+ },
+ "picture_bytes": 632254
+}
