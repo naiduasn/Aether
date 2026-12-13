@@ -57,7 +57,9 @@ A chord voice includes the pitch in its ID. Changing that pitch creates a new pe
 
 ## Play a Director export
 
-`score.py --timeline DIR` plays a [Director D0.4](../../../director/README.md#export-and-sync-one-edit) export in place of the authored reveal times. Director's own reader verifies the manifest, file hashes, revision and resolved inputs. The export must use 36 s at 48 kHz and supply exactly the resonance cues listed in `DIRECTOR`; anything else is refused before rendering. Each linked sound, grid tick and bus automation knot starts at Director's integer sample. Only the score's musical offsets, such as a bow lead or timing jitter, are added, and each is rounded once, ties to even, by `resonance.At`. Director's signed offsets are already in its samples and are never applied again. Events Director does not know, such as the opening, keep their authored seconds on the same 48 kHz grid. Without `--timeline`, the score renders the authored times and both reference hashes are unchanged.
+`score.py --timeline DIR` plays a [Director D0.4](../../../director/README.md#export-and-sync-one-edit) export in place of the authored reveal times. Director's own reader verifies the manifest, file hashes, revision and resolved inputs. The export must use 36 s at 48 kHz and supply exactly the resonance cues listed in `DIRECTOR`; anything else is refused before rendering. Windward also requires a 14-tick reveal grid, matching bar and melody lengths, and a shared endpoint for the mix attack and decay. The score checks these before opening the instrument bank, even when Director’s authoring rules omit those checks. A mute can close at the project boundary.
+
+Each linked sound, grid tick and bus automation knot starts at Director's integer sample. Only the score's musical offsets, such as a bow lead or timing jitter, are added, and each is rounded once, ties to even, by `resonance.At`. Director's signed offsets are already in its samples and are never applied again. Events Director does not know, such as the opening, keep their authored seconds on the same 48 kHz grid. Without `--timeline`, the score renders the authored times and both reference hashes are unchanged.
 
 An export with warnings is refused unless `--review` names its exact revision. `--expected-revision` refuses any other cut. Warnings print on every run, and the score does not shorten notes or drop ticks to hide them.
 
@@ -99,7 +101,7 @@ Master RMS in 0.25 s windows shows the hush held 0.5 s longer and the reveal 0.5
 | 21.40 export (dBFS) | −31.7 | −31.9 | −12.5 | −12.7 | −13.6 |
 | 21.90 export (dBFS) | −31.2 | −38.5 | −43.6 | −32.9 | −12.5 |
 
-Listen to [21.40](proof/windward-sunrise-2140.m4a) and [21.90](proof/windward-sunrise-2190.m4a), 19.5–25.5 s of each master, with 20 ms fades and loudness matched to −18 LUFS. In the 21.90 clip the third gate pass and the hush are unchanged, and the drum, crash and melody arrive half a second later. The melody's first note now overlaps `dawn.2` at 22.5 and the bar overlaps `bar.G` at 24. This is what Director's warnings describe.
+Listen to [21.40](proof/windward-sunrise-2140.m4a) and [21.90](proof/windward-sunrise-2190.m4a), 19.5–25.5 s of each master, with 20 ms fades and loudness matched to −18 LUFS. In the 21.90 clip the third gate pass stays fixed. The hush lasts longer, and the drum, crash and melody arrive half a second later. The melody's first note now overlaps `dawn.2` at 22.5 and the bar overlaps `bar.G` at 24. This is what Director's warnings describe.
 
 | Render | Decoded PCM SHA-256 |
 | --- | --- |

@@ -261,13 +261,16 @@ PERFORMANCE = {"melody.next": "dawn.2", "orchestra.next": "bar.G"}
 def timeline(folder, expected=None, reviewed=None):
     """Verify a Director D0.4 export with Director's own reader and return its resolved sound inputs.
     Warnings are refused unless reviewed names the export's revision. expected rejects any other revision."""
-    if expected and reviewed and expected != reviewed:
+    if expected is not None and reviewed is not None and expected != reviewed:
         raise ValueError("--expected-revision and --review name different revisions")
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
-    from director.sync import load
+    try:
+        from director.sync import load
+    finally:
+        sys.path.pop(0)
 
     try:
-        report, jobs = load(Path(folder), reviewed is not None, expected or reviewed)
+        report, jobs = load(Path(folder), reviewed is not None, reviewed if reviewed is not None else expected)
     except (KeyError, TypeError, OSError, RecursionError) as error:
         raise ValueError(f"invalid Director export: {error!r}") from error
     return dict(jobs["resonance"], revision=report["revision"], warnings=report["warnings"])
@@ -332,27 +335,44 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
         if kinds != DIRECTOR:
             wrong = sorted(k for k in kinds.keys() | DIRECTOR.keys() if kinds.get(k) != DIRECTOR.get(k))
             raise ValueError(f"Director cues missing, unexpected or of another kind: {wrong}")
-        point = lambda name, i: timeline["cues"][name]["points"][i]
+
+        def point(name, i):
+            return timeline["cues"][name]["points"][i]
+
+        def sample(name, i):
+            p = point(name, i)
+            return p["cue_sample"] if "cue_sample" in p else p["sample_end_exclusive"]
+
+        # A valid Director export may use different checks than this score.
+        # Validate the required grid and the single shared mix knot before loading audio.
+        ticks = timeline["cues"]["sound.grid"].get("ticks")
+        lengths = {row[0]: row[2] for row in cues["bars"]}
+        lengths.update({row[0]: row[3] for row in cues["dawn"]})
+        for name in (REVEAL, "sound.melody"):
+            if name not in lengths:
+                raise ValueError(f"Director cue with no performance in this score: {name}")
+            duration = sample(name, 1) - sample(name, 0)
+            if duration != round(lengths[name] * R):
+                raise ValueError(f"{name} spans {duration} samples but the score plays it for {lengths[name]} s")
+        steps = round(lengths[REVEAL] / GRID_STEP)
+        if not ticks or len(ticks) != steps:
+            raise ValueError(f"sound.grid needs {steps} Director ticks for {REVEAL}")
+        if point("bus.mix_attack", 1) != point("bus.mix_decay", 0):
+            raise ValueError("bus.mix_attack and bus.mix_decay must share a knot")
         for name, kind in DIRECTOR.items():
             if kind in ("point", "span") and name not in ("sound.grid", "bus.reverb_extent", "bus.mix_before",
                                                           "bus.mix_after"):
                 link[PERFORMANCE.get(name, name)] = name
         unused = set(link)
         mute = tuple(float(Fraction(*point("grid.mute", i)["seconds"])) for i in (0, 1))
-        mute_samples = tuple(point("grid.mute", i)["cue_sample"] for i in (0, 1))
-        ticks = timeline["cues"]["sound.grid"]["ticks"]
+        mute_samples = tuple(sample("grid.mute", i) for i in (0, 1))
 
-    def when(eid, at, d=None):
+    def when(eid, at):
         """Director's sample for a linked performance, else the authored seconds. A linked span keeps its length."""
         if eid not in link:
             return at
         unused.discard(eid)
-        cue = link[eid]
-        if DIRECTOR[cue] == "span":
-            a, b = (p["cue_sample"] for p in timeline["cues"][cue]["points"])
-            if b - a != round(d * R):
-                raise ValueError(f"{cue} spans {b - a} samples but the score plays {eid} for {d} s")
-        return At(point(cue, 0)["cue_sample"])
+        return At(sample(link[eid], 0))
 
     def curve(knots, name):
         values = [v for _, v, _ in knots]
@@ -360,8 +380,7 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
             xs = [t for t, _, _ in knots]
             curves[name] = [t * R for t in xs]
             return np.interp(T, xs, values)[:, None]
-        xs = [t * R if ref is None else point(*ref).get("cue_sample", point(*ref).get("sample_end_exclusive"))
-              for t, _, ref in knots]
+        xs = [t * R if ref is None else sample(*ref) for t, _, ref in knots]
         if any(b <= a for a, b in zip(xs, xs[1:])):
             raise ValueError(f"{name} automation knots are out of order: {xs}")
         curves[name] = xs
@@ -463,7 +482,7 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
     line("prologue.violin", "vn1", 1.55, 66, 4.6, 0.139, -0.5, 0.8, 0.62, (0.14, 0.45, 0.81, 1))
     line("prologue.cello", "ce1", 3, 59, 3, 0.15, 0.35, 1, 0.5, (0.29, 0.67, 1))
     for bid, st, d, root, ch, ost, v in rows("bars"):
-        st = when(bid, st, d)
+        st = when(bid, st)
         final = bid in DAYLIGHT
         bass(bid + ".bass", st, root, d, 0.48 * v)
         for j, p in enumerate(ch):
@@ -495,12 +514,10 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
         if bid == "bar.M":
             continue  # The final chord has no grid, regardless of table order.
         steps = round(d / GRID_STEP)
-        if bid == REVEAL and isinstance(st, At) and len(ticks) != steps:
-            raise ValueError(f"sound.grid has {len(ticks)} ticks but {bid} plays {steps} steps")
         for i in range(steps):
             if bid == REVEAL and isinstance(st, At):  # Director's ticks already include the lead
                 at = At(ticks[i]["cue_sample"])
-                if ticks[i]["muted"] or muted(at):
+                if ticks[i]["muted"] or at.sample > GRID_END * R:
                     continue
             else:
                 at = (float(Fraction(repr(st)) + GRID_LEAD) if bid == REVEAL else st) + i * GRID_STEP
@@ -546,7 +563,7 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timelin
         line(mid + ".horn", "hn1", at, p - 12, d, v * 0.62, 0.34, 0.21, 0.25)
         piano(mid + ".piano", at, p + 12, 0.27, min(d + 1.3, 2.7))
     for mid, at, p, d, v in rows("dawn"):
-        at = when(mid, at, d)
+        at = when(mid, at)
         line(mid + ".lead", "vn2", at, p, d, v, -0.28, 0.145, 0.285, (0.78, 1, 0.83), cut=8100)
         line(mid + ".double", "vn1", at, p - 0.065, d, 0.42 * v, 0.58, 0.20, 0.36, (0.64, 1, 0.77), 0.63)
         line(mid + ".horn", "hn2" if p <= 76 else "hn1", at, p - 12, d, v * 0.66, 0.13, 0.14, 0.23, (0.78, 1, 0.93))
@@ -697,7 +714,7 @@ def main():
     ap.add_argument("--expected-revision", help="refuse any other export revision")
     ap.add_argument("--review", metavar="REVISION", help="accept the warnings of exactly this export revision")
     args = ap.parse_args()
-    if (args.expected_revision or args.review) and not args.timeline:
+    if (args.expected_revision is not None or args.review is not None) and not args.timeline:
         ap.error("--expected-revision and --review need --timeline")
     try:
         cut = args.timeline and timeline(args.timeline, args.expected_revision, args.review)

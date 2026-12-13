@@ -2,7 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — R0.2 cue playback.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. `score.py --timeline` now plays a verified Director D0.4 export: moving sunrise to 21.90 moves every linked sound and automation knot by exactly 24,000 samples and leaves the rest of the score and the room untouched. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement still lives in each example. Milestones after R0.2 are planned.
+**Current baseline — R0.2 cue playback.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream, and `--streams legacy` still reproduces the original PCM. `score.py --timeline` now plays a verified Director D0.4 export: moving sunrise to 21.90 moves every linked sound and automation knot by exactly 24,000 samples and preserves the other isolated performances and the room impulse response. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Arrangement still lives in each example. Milestones after R0.2 are planned.
 
 **Next priority — R0.3 composer.** Keep audio rendering independent of Metal.
 

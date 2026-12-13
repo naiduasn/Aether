@@ -442,6 +442,8 @@ class Examples(unittest.TestCase):
             sunrise.export(d / "after", "--set", "sunrise", "21.90")
             for args, message in [((d / "after",), "pass --review"),
                                   ((d / "after", None, sunrise.BASELINE), "stale export"),
+                                  ((d / "after", sunrise.SUNRISE, ""), "different revisions"),
+                                  ((d / "after", "", sunrise.SUNRISE), "different revisions"),
                                   ((d / "before", sunrise.SUNRISE), "stale export"),
                                   ((d / "before", sunrise.BASELINE, sunrise.SUNRISE), "different revisions"),
                                   ((d / "missing",), "manifest.json")]:
@@ -456,15 +458,30 @@ class Examples(unittest.TestCase):
             def drop_crash(bindings, data):
                 data["bindings"].remove(bindings["sound.crash"])
 
+            def split_mix(bindings, data):
+                data["checks"]["joins"] = []
+                bindings["bus.mix_decay"]["offsets_seconds"][0] = "0.10"
+
             for name, change, message in [
+                ("nogrid", lambda b, data: data["checks"].update(grids=[]), "sound.grid needs 14"),
+                ("shortgrid", lambda b, data: data["checks"]["grids"][0].update(count=13), "sound.grid needs 14"),
+                ("gap", split_mix, "must share a knot"),
                 ("rate", lambda b, data: data.update(sample_rate_hz=44100), "unsupported clock"),
                 ("long", lambda b, data: data.update(duration_seconds="37"), "unsupported clock"),
                 ("crash", drop_crash, r"missing.*sound\.crash"),
                 ("kind", lambda b, data: b["sound.drum"].update(kind="span", offsets_seconds=["0", "+0.1"]), "sound.drum"),
                 ("span", lambda b, data: b["orchestra.bar"].update(offsets_seconds=["0", "+2.50"]), "spans 120000"),
             ]:
-                with self.subTest(name), self.assertRaisesRegex(ValueError, message):
-                    score.render(timeline=score.timeline(cut(name, change)), instruments=MUSIC / "instruments")
+                with self.subTest(name), mock.patch.object(score, "Bank") as bank:
+                    with self.assertRaisesRegex(ValueError, message):
+                        score.render(timeline=score.timeline(cut(name, change)), instruments=MUSIC / "instruments")
+                    bank.assert_not_called()
+
+            # A mute ending at project end carries sample_end_exclusive instead of cue_sample.
+            end = cut("end", lambda b, data: b["grid.mute"].update(times_seconds=["34", "36"]))
+            with mock.patch.object(score, "Bank", side_effect=RuntimeError("ready to load")):
+                with self.assertRaisesRegex(RuntimeError, "ready to load"):
+                    score.render(timeline=score.timeline(end))
 
             def mute(bindings, data):
                 bindings["grid.mute"]["times_seconds"] = ["21.3", "21.5625"]  # open: tick 1 sits on the end
