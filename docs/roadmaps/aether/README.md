@@ -65,11 +65,11 @@ Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a
 
 ### 0.3 · Radiance
 
-After Core, promote the selected experiment into reusable thin-lens, sky, rough-surface and dielectric shading functions. Export normals and albedo. Allow each segment to choose its bounce limit.
+[Radiance focus pull, matched 0.15 comparison and M2 measurements](../../../examples/radiance/)
 
-The 0.15 lighting uses a shadow approximation. Compare high-sample glint error against multiple independent reference seeds to estimate the noise floor. Test explicit direct sun sampling against the current split sky and disk, checking for double counting and rare bright paths. Treat focused caustics as a variance and runtime risk. Measure the cost and appearance of a sun-through-water caustic and check the glint and leaf on the moving shot. Compare higher sampling rates with the 64-spp baseline, evaluate guide quality, and repeat sustained timing with a GPU-bound workload.
+Use the resumable Core path for thin-lens shots with per-segment water limits, a sampled sky and solar disk, rough leaf and dielectric transport. Export signed first-hit normals and albedo alongside linear RGB. The example uses a static transmitted-light map. Revisit the solve before moving the contact line.
 
-**Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
+**Proof** — At 1920 × 804, 48 raw 1,024-spp frames took 230.73 s through verified EXR output on a shared M2. Glint RMSE against three independent seeds fell from .2063 at 64 spp with RGB filtering to .0710 raw at 1,024. Explicit disk sampling reduced rare bright paths on the leaf. Guides helped the leaf but increased whole-frame error. The diffuse furnace returned unit radiance within 1%. Keep the 0.15 baseline reproducible and compare costs again when the scene changes.
 
 ### 0.4 · Cinema
 

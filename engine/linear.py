@@ -7,11 +7,18 @@ from struct import pack
 RGB = ("B", "G", "R")
 
 
+GUIDED = ("B", "G", "N.X", "N.Y", "N.Z", "R", "albedo.B", "albedo.G", "albedo.R")
+
+
 def attribute(name, kind, value):
     return name.encode() + b"\0" + kind.encode() + b"\0" + pack("<I", len(value)) + value
 
 
 def prefix(w, h, channels):
+    if not channels or list(channels) != sorted(set(channels)) or any(
+        not c or not c.isascii() or len(c) > 31 or "\0" in c for c in channels
+    ):
+        raise ValueError("expected unique sorted short ASCII channel names")
     names = b"".join(c.encode() + b"\0" + pack("<4i", 2, 0, 1, 1) for c in channels)
     window = pack("<4i", 0, 0, w - 1, h - 1)
     header = b"".join(

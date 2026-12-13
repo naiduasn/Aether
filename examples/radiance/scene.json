@@ -1,0 +1,5 @@
+{
+  "shader": "drop.metal", "buffer": "flux.txt",
+  "texture": "white.txt", "texture_size": [1, 1],
+  "ramp": "lens.focus", "segments": [{"end": 48, "bounces": 4}]
+}

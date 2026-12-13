@@ -10,12 +10,14 @@ struct Request {
     uint32_t width, height, frame, seed, spp, batch, numerator, denominator;
     uint32_t tw, th, floats, sourceBytes;
     double shutter, camera, rampStart, rampEnd;
+    uint32_t channels, bounces;
 };
 struct Pass {
     uint32_t width, height, frame, seed, first, count, spp, floats;
     float seconds, exposureSeconds, camera, phase, phaseStep;
+    uint32_t bounces;
 };
-static_assert(sizeof(Request) == 80 && sizeof(Pass) == 52);
+static_assert(sizeof(Request) == 88 && sizeof(Pass) == 56);
 
 static void fail(NSString* reason) {
     fprintf(stderr, "%s\n", (reason ?: @"Metal failure").UTF8String);
@@ -35,15 +37,16 @@ int main(int argc, char** argv) {
         auto options = [MTLCompileOptions new];
         options.mathMode = MTLMathModeSafe;
         options.languageVersion = MTLLanguageVersion3_2;
-        printf("%s/%llu MSL=%lu math=%ld clang=%s flags=%s\n", device.name.UTF8String,
-               device.registryID, (unsigned long)options.languageVersion, (long)options.mathMode,
+        printf("%s MSL=%lu math=%ld clang=%s flags=%s\n", device.name.UTF8String,
+               (unsigned long)options.languageVersion, (long)options.mathMode,
                __clang_version__, CORE_FLAGS);
         if (argc == 2 && !strcmp(argv[1], "--identity"))
             return 0;
         Request r;
         readBytes(&r, sizeof r);
         auto valid = [](unsigned x, unsigned limit) { return x && x <= limit; };
-        if (!valid(r.width, 4096) || !valid(r.height, 4096) || !valid(r.spp, 65536) ||
+        if (!((r.channels == 3 && !r.bounces) || (r.channels == 9 && valid(r.bounces, 16))) ||
+            !valid(r.width, 4096) || !valid(r.height, 4096) || !valid(r.spp, 65536) ||
             !valid(r.batch, 8) || !r.numerator || !r.denominator || !valid(r.tw, 4096) ||
             !valid(r.th, 4096) || !valid(r.floats, 65536) || !valid(r.sourceBytes, 1 << 20) ||
             !(r.shutter >= 0 && r.shutter <= 1 && r.rampStart < r.rampEnd))
@@ -87,7 +90,7 @@ int main(int argc, char** argv) {
         if (!pipeline)
             fail(error.localizedDescription);
         auto queue = [device newCommandQueue];
-        auto rgb = [device newBufferWithLength:r.width * r.height * 12
+        auto rgb = [device newBufferWithLength:r.width * r.height * r.channels * sizeof(float)
                                        options:MTLResourceStorageModeShared];
         if (!queue || !rgb)
             fail(@"Cannot allocate queue or framebuffer");
@@ -108,7 +111,9 @@ int main(int argc, char** argv) {
                float(dt * r.shutter),
                float(r.camera),
                float((start - r.rampStart) / span),
-               float(dt * r.shutter / span)};
+               float(dt * r.shutter / span),
+               r.bounces};
+        double gpu = 0;
         for (; p.first < p.spp; p.first += r.batch) {
             @autoreleasepool {
                 p.count = std::min(r.batch, p.spp - p.first);
@@ -128,8 +133,11 @@ int main(int argc, char** argv) {
                 [cmd waitUntilCompleted];
                 if (cmd.status != MTLCommandBufferStatusCompleted)
                     fail(cmd.error.localizedDescription);
+                gpu += cmd.GPUEndTime - cmd.GPUStartTime;
             }
         }
+        if (getenv("CORE_TIMING"))
+            fprintf(stderr, "GPU %.6f\n", gpu);
         if (fwrite(rgb.contents, 1, rgb.length, stdout) != rgb.length || fflush(stdout))
             fail(@"RGB write failed");
     }
