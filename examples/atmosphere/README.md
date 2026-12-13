@@ -2,7 +2,7 @@
 
 [Watch the 20-second flight](proof/flight.mp4) · [Original clay move](../lastdrop/proof/journey.mp4) · [Linear sky measurements](proof/sky.csv)
 
-Start the clay film at 40 s. In the new shot the river disappears into a cloud, returns between moving gaps and recedes under a spiral of weather. At the limb the same air that veiled the valley catches the last light. This is one continuous, silent 960 × 402 shot at 24 fps, Cinema frames 960–1439.
+Start the clay film at 40 s. In the new shot the river disappears into a cloud, returns between moving gaps and recedes under a spiral of weather. The atmosphere thins to a single transitional pixel at the planet’s edge in the last frame. This is one continuous, silent 960 × 402 shot at 24 fps, Cinema frames 960–1439.
 
 ![Clay left, Atmosphere right at frames 1000, 1060, 1170, 1350 and 1439](proof/compare.jpg)
 
@@ -51,7 +51,7 @@ The [independent NumPy reference](reference.py) uses exact spherical heights, 4,
 | 20° | 0.467% | 0.179% | 0.081% |
 | 60° | 0.566% | 0.267% | 0.025% |
 
-The first slant-column approximation missed by 6.05% at the 5° sun horizon. The curved calculation brings all nine probes below 1%. This checks numerics within a common single-scattering model. It excludes multiple scattering, ozone, measured skies, clouds and the orbital terminator.
+The first slant-column approximation missed by 6.05% at the 5° sun horizon. The curved calculation brings all nine sea-level probes below 1%. A separate review compared rays that cross the atmosphere from space against double-precision quadrature. Across those limb chords the RGB error reached 2.2–3.3% at 1 km tangent altitude, 1.4–2.3% at 3 km and 0.8–1.1% at 8 km. The CSV covers the sea-level test only. This checks numerics within a common single-scattering model. It excludes multiple scattering, ozone, measured skies, clouds and the orbital terminator.
 
 ## Motion and cost
 
@@ -66,6 +66,13 @@ All 480 centre poses matched the exported values after float conversion. Across 
 | Peak at an origin change | 13.98 | 18.81 |
 | Peak absolute second difference of frame mean | 0.77 | 2.23 |
 
-The initial cloud entry reached 3.17 on the last measure. A 32 m minimum filter footprint lowered it to 2.23. Decoded consecutive frames around 998, 1010, 1274, the limb reveal and the ending showed continuous motion without a visible grid seam or hard cut. The bank briefly washes out the river. Small clouds move fast and can sparkle during the pullback around 53 s. The high-contrast valley and flat bright storm core are still stylized. Whole-frame metrics also count real motion and can miss local flicker. No shutter blur, temporal filtering, new terrain or drop simulation is included.
+The initial cloud entry reached 3.17 on the last measure. A 32 m minimum filter footprint lowered it to 2.23. Decoded consecutive frames around 998, 1010, 1274, the limb reveal and the ending showed continuous motion without a visible grid seam or hard cut. The bank briefly washes out the river. Small clouds break into a sparkling pattern around 53 s. In a review of raw frames 1264–1280, 13.1% of pixel histories over three consecutive frames reversed direction with both luma changes exceeding 24 codes, up from 5.3% over frames 1162–1178. Fast motion contributes to this measure. The high-contrast valley and flat bright storm core are still stylized. Whole-frame metrics also count real motion and can miss local flicker. No shutter blur, temporal filtering, new terrain or drop simulation is included.
 
 On an Apple M2 with internal storage, fresh native build and noise setup took 0.82 s. Metal rendering through H.264 mux took 26.76 s (55.8 ms/frame, 3.8 MiB movie), excluding verification. A warm repeat took 0.13 s setup plus 26.99 s through mux and reproduced the movie and comparison JPEG byte for byte. This silent segment alone exceeds the 20 s whole-preview iteration goal. The [0.3 close-up](../radiance/#sampling-decision) measured 8.36 s/frame at 1,024 spp with RGB filtering on external /Volumes/CodebaseSSD against a separate 20 s/frame close-up target. The 25 s/frame production planning average includes denoising and export over 1,440 frames. The preview does not establish production throughput.
+
+## What remains before assembly
+
+- The [flight shader](flight.metal) tints the ground toward a linear RGB multiplier of (0.11, 0.21, 0.40) by 125 km focus before integrating the air. A single cloud probe reduces ground light by up to 65%, producing hard shadow edges at entry. Both choices affect the look independently of the sky calculation.
+- The current cloud interval handles this downward flight. Viewed from below 1,350 m, upward rays miss the cloud layer. World needs the exit distance from the inner sphere as the start for those rays. Test from below, inside and above the layer.
+- The clay shot ends its first 40 seconds with a different sun and grade. Joining clay frame 959 directly to flight frame 960 would show a cut. World needs a matched overlap through the valley. Check that join again in the full preview.
+- Measure a faster preview with cached constant sky values. Test shutter sampling on the fast pullback and compare consecutive cloud crops as well as whole-frame changes.

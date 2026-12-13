@@ -86,9 +86,11 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 ### 0.5 · Atmosphere
 
-Once Radiance and Cinema agree on lighting and scale, use the same sky for illumination and the visible horizon. Add aerial perspective, cloud volumes with precomputed noise, and the orbital view.
+[Through the weather](../../../examples/atmosphere/) uses one sun and single-scattering sky for the Radiance close-up control and Cinema’s flight. A precomputed 3D volume replaces painted cloud bands. [Compare the same camera poses](../../../examples/atmosphere/proof/compare.jpg) and [inspect the metric bead control](../../../examples/atmosphere/proof/control.jpg).
 
-**Proof** — Compare the horizon with a reference sky at three sun angles. Review a timed cloud-to-orbit sequence for flicker and discontinuities.
+**Proof** — [Watch frames 960–1439](../../../examples/atmosphere/proof/flight.mp4). The 20-second segment keeps all 480 poses and timestamps. Paired renders at 37 origin changes differed by at most two 8-bit levels. [Sea-level horizon errors](../../../examples/atmosphere/proof/sky.csv) were 0.185%, 0.467% and 0.566% at 5°, 20° and 60° solar elevation. Separate review probes reached 3.3% on low orbital limb chords.
+
+**Carry forward** — World must handle upward rays below the cloud base and match the valley lighting across frames 959–960. Review the hard ground shadows, distant tint and flat storm core. Integration needs a faster preview and a motion check for the cloud sparkle around 53 s. This silent segment took 26.76 s through mux on M2 after setup, already over the 20 s target for the whole preview with sound. See [assembly limits](../../../examples/atmosphere/#what-remains-before-assembly).
 
 ### 0.6 · World
 
