@@ -116,9 +116,9 @@ def check_boundaries(directory, changes, *, atmosphere=False):
     require(over_one / total < 1e-5, "inspect grid-dependent changes")
 
 
-def compare(data, trace, first=0):
+def compare(data, trace, first=0, end=FRAMES):
     rows = trace.read_text().splitlines()
-    require(len(rows) == FRAMES - first, "incomplete trace")
+    require(len(rows) == end - first, "incomplete trace")
     previous = None
     changes = []
     maxima = {}

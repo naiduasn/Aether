@@ -34,7 +34,7 @@ def noise():
     return np.clip(128 + volume * 48, 0, 255).astype("uint8")
 
 
-def prepare(root):
+def prepare(root, extra=""):
     root.mkdir(parents=True, exist_ok=True)
     noise().tofile(root / "noise.bin")
     source = f"""#include <metal_stdlib>
@@ -54,17 +54,18 @@ float3 illuminate(float3 paint, float3 n, float3 up) {{
     (root / "flight.metal").write_text(
         source
         + (HERE / "../lastdrop/world.metal").read_text()
+        + extra
         + (HERE / "flight.metal").read_text()
     )
 
 
-def render(root, stride):
+def render(root, stride, first=960, end=1440, extra=""):
     start = time.monotonic()
-    prepare(root)
+    prepare(root, extra)
     exe = build(root, True)
     ready = time.monotonic()
     with subprocess.Popen(
-        [exe, "960", "1440", str(stride), "flight.trace", "--atmosphere"],
+        [exe, str(first), str(end), str(stride), "flight.trace", "--atmosphere"],
         cwd=root,
         stdout=subprocess.PIPE,
     ) as native:
