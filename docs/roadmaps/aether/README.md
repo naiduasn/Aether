@@ -4,7 +4,7 @@
 
 **Preview — 0.1 Foundation.** The [Metal host](../../../engine/aether.mm) renders [Orbit](../../../examples/orbit) and [Windward](../../../examples/windward). Each example supplies its own camera, geometry and shading. The renderer accumulates samples in half precision and writes graded RGBA8 frames. The separate 0.15 experiment leaves this preview unchanged.
 
-**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. The final sampling decision remains open in 0.3.
+**0.2 Core.** [First Light](../../../examples/firstlight/) demonstrates recoverable float32 Metal rendering, selective reuse and EXR readback. The [0.15 experiment](../../../examples/droplet/) supports building a recoverable production path. The 64-spp filtered result is our comparison baseline for a simplified droplet. The [0.3 sampling decision](../../../examples/radiance/#sampling-decision) covers a separate close-up with transmitted sunlight.
 
 ## Technology choices
 
@@ -71,11 +71,12 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 **Proof** — Repeat the 0.15 focus clip through the production path. Match the accepted quality and cost. Check a lossless diffuse surface under uniform unit illumination for energy conservation within 1%.
 
-**Status · 0.3 remains open.** The [Radiance focus pull](../../../examples/radiance/) adds a static sun-through-water light map and nine-channel linear output. The [corrected measurements](../../../examples/radiance/#decision-for-review) include the sustained run and changing-contact test. The new shot exceeds the 0.15 cost. Review the evidence below and explicitly decide the sampling baseline before closing this phase.
+**Decision for the fixed close-up.** The original 0.15 cost comparison failed. Matching quality across different lighting models was not established. Keep the 64-spp filtered 0.15 reference for its simpler shadow. For the [revised 0.3 baseline](../../../examples/radiance/#sampling-decision), use 1,024 samples per pixel with RGB filtering, retain raw EXRs and use 256 RGB for iteration. This is a shot-specific choice. It buys the [pool of light under the bead](../../../examples/radiance/proof/transmission.jpg) at 8.36 s/frame versus 2.42, within the 20 s allowance on this M2.
 
-- Compare cost and quality with 0.15 under comparable load. Measure graded error at the glint, leaf and contact as well as linear error, then check stability through the focus pull. Meeting the 20 s budget alone does not establish parity. Document any decision to change the baseline.
-- Repeat sustained GPU-bound timing for at least 30 minutes. Report early and late throughput and slow frames before using it to estimate an overnight run.
-- Measure how much the light map varies across independent bakes and budget updates for changing geometry. The current static map only applies to a fixed contact line. Motion needs a validated update strategy before the drop can move.
+- [Motion measurements](../../../examples/radiance/proof/motion.csv) show graded glint residual change falling from 2.66 to 2.12 levels versus 256 RGB. The lossless Lambert test returned zero maximum error. The grade clips the glint core.
+- The [4,096-spp stress test](../../../examples/radiance/proof/soak.csv) ran 141 frames in 1,802.12 seconds of Core time. The first and last 24 frames averaged 12.95 and 12.64 seconds. Filtering was excluded. Overnight throughput is still unverified.
+- [Independent light maps](../../../examples/radiance/#if-the-contact-changes) varied by 0.447 graded levels at the contact. A new contact geometry took 1.37 seconds to rebake. Validate animated map updates and shutter sampling in 0.7 before using a moving drop.
+- The new Core keys invalidate every 0.2 frame cache. Old files remain on disk.
 
 ### 0.4 · Cinema
 

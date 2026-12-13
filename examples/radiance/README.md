@@ -1,6 +1,6 @@
 # Radiance · A second path to the leaf
 
-[![A bead refracting a sunlit vein. Follow the link for the raw focus pull.](proof/drop.jpg)](proof/focus.mp4)
+[![A bead refracting a sunlit vein. Follow the link for the RGB-filtered focus pull.](proof/drop.jpg)](proof/focus-1024-rgb.mp4)
 
 [0.15 above and Radiance below](proof/pair.mp4) · [Raw 1,024](proof/focus.mp4) · [RGB 1,024](proof/focus-1024-rgb.mp4) · [RGB 256](proof/focus-256.mp4) · [Guided 1,024](proof/focus-1024-guided.mp4)
 
@@ -139,8 +139,12 @@ Core mean/p95/worst were 2.54/2.88/3.42 s at 256 and 4.53/4.59/5.01 s at 1,024. 
 
 The slowest wall iterations were 1, 0 and 87 (scene frames 1, 0 and 39) at 13.69, 13.63 and 13.18 s. GPU time peaked at iteration 96, scene frame 0. Late throughput held up on this run. These intervals measure neither exclusive occupancy nor temperature. This stress test does not establish overnight throughput or include a filtered viewing pass.
 
-## Decision for review
+## Sampling decision
 
-The original [0.3 proof](../../docs/roadmaps/aether/README.md#03--radiance) stays open. **Cost parity failed.** The 20 s/frame target is met on this shot, but even 256 RGB costs 2.4× the measured 0.15 path. The different light transport also changes signal and reference noise. Absolute linear errors remain larger. Similar graded glint error alone cannot establish equal quality.
+For the fixed close-up with transmitted sunlight, use **[1,024 spp with RGB filtering](proof/focus-1024-rgb.mp4)** and retain the raw linear EXRs for grading. Use [256 spp with RGB filtering](proof/focus-256.mp4) for iteration. The 0.15 filtered 64-spp setting remains the reference for the simplified shadow.
 
-Across all 48 decoded crops the glint narrows then widens, the contact patch stays attached and the vein sharpens as the foreground softens. Raw foliage shows more grain. The clipped glint and frame-local filtering leave subtle flicker and detail loss possible. For shots that need this previously unavailable transmitted pool, I recommend an explicit **1,024 RGB** baseline for review at 8.36 s/frame (3.46× 0.15), retaining raw EXRs. The lower graded motion error at the glint justifies the extra 2.52 s/frame over 256 RGB for this close-up. Use 256 RGB for iteration. Keep 0.15 for its simpler workload. The sampling choice and any change to acceptance criteria still need approval.
+**The original cost target was missed.** At 8.36 s/frame the new close-up costs 3.46× the 2.42 s/frame comparison. Its different lighting and reference noise prevent a claim of equal quality. Absolute linear errors are larger. This decision revises the [0.3 acceptance baseline](../../docs/roadmaps/aether/README.md#03--radiance) for the fixed shot because it shows the transmitted pool that 0.15 could not produce, while staying within the 20 s/frame allowance. The measured times include conversion to a viewing copy and exclude the shared 1.30 s bake.
+
+Across 48 frames the glint narrows then widens, the lit patch stays attached and the vein sharpens as the foreground softens. Compared with 256 RGB, spending an additional 2.52 s/frame reduces the RMS change in graded glint residuals from 2.66 to 2.12 code values. Against raw 1,024, filtering cuts the corresponding contact error from 3.75 to 2.36. Adding guides costs another 0.79 s/frame and changes that last figure by less than 0.01. The clipped glint and frame-local filtering leave subtle flicker and detail loss possible.
+
+The 30-minute stress run covers rendering with a fixed light map. The full film budget, moving caustics and exposure blur remain unverified. Revisit this choice for animated contact in 0.7.
