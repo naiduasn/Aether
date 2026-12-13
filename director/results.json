@@ -1,0 +1,126 @@
+[
+  {
+    "cut": "baseline",
+    "revision": "16aa4788036180ca4540b51cef99c2932a7696ad1f9232fefc1cdd0910a9a579",
+    "warning_count": 0,
+    "handoff_bytes": 79552,
+    "fresh_bytes": 52233,
+    "incremental_bytes": 52233,
+    "outputs": {
+      "aether": {
+        "file": "aether.schedule.json",
+        "input_sha256": "eac3afa6608428ebf8550c3bbe7b4384e8d5fcaa81a951cd04f9f604b5cd926c",
+        "action": "generate",
+        "bytes": 41461,
+        "sha256": "d1ee0e03d86a44b0d9f2f7968cfea4a0299f0695c99850caeba292d410db19db"
+      },
+      "resonance": {
+        "file": "resonance.schedule.json",
+        "input_sha256": "c75cb224c4612dc76996fd20ce40cb5f83baa5d641fdf17d5233a1e00dd454ca",
+        "action": "generate",
+        "bytes": 8822,
+        "sha256": "69b50d687c9b31aa1f7910e42c0d13f23697f0a3d23e6d05c264e915962b9f7b"
+      },
+      "motion": {
+        "file": "motion.schedule.json",
+        "input_sha256": "8a1ef31a5d636d4d9b23bbacc1bc596bc3965c165263a679b61732ca197e1533",
+        "action": "generate",
+        "bytes": 1950,
+        "sha256": "75bb04e2e34da94aa364139f4dd9e22c6c473eeb546db0255d27a6075daad1e0"
+      }
+    }
+  },
+  {
+    "cut": "mix",
+    "revision": "684c2b95061431f9f4a17f7e94a07d8aa23a40e46869d8179eab9c87c0f1af51",
+    "warning_count": 0,
+    "handoff_bytes": 79536,
+    "fresh_bytes": 52233,
+    "incremental_bytes": 8822,
+    "outputs": {
+      "aether": {
+        "file": "aether.schedule.json",
+        "input_sha256": "eac3afa6608428ebf8550c3bbe7b4384e8d5fcaa81a951cd04f9f604b5cd926c",
+        "action": "reuse",
+        "bytes": 41461,
+        "sha256": "d1ee0e03d86a44b0d9f2f7968cfea4a0299f0695c99850caeba292d410db19db"
+      },
+      "resonance": {
+        "file": "resonance.schedule.json",
+        "input_sha256": "6d30d4037587ac253e997232028ea197fa500456d3510ec8d3239a390b70b9ad",
+        "action": "generate",
+        "bytes": 8822,
+        "sha256": "abb518911b25e1c98bf055c9c7c861ca4c5d20c8b18de65f16dc473ea94b04af"
+      },
+      "motion": {
+        "file": "motion.schedule.json",
+        "input_sha256": "8a1ef31a5d636d4d9b23bbacc1bc596bc3965c165263a679b61732ca197e1533",
+        "action": "reuse",
+        "bytes": 1950,
+        "sha256": "75bb04e2e34da94aa364139f4dd9e22c6c473eeb546db0255d27a6075daad1e0"
+      }
+    }
+  },
+  {
+    "cut": "sunrise",
+    "revision": "aa27147fb833e17447b4df863004ecf6e93b5b35bfa002ec66bb7a30bc6b8d23",
+    "warning_count": 4,
+    "handoff_bytes": 82726,
+    "fresh_bytes": 52263,
+    "incremental_bytes": 50313,
+    "outputs": {
+      "aether": {
+        "file": "aether.schedule.json",
+        "input_sha256": "bdc1ed73b7f7024ae487577ca91d67b0b6ed58722fc6195f7d2435f4255e1619",
+        "action": "generate",
+        "bytes": 41460,
+        "sha256": "5279d43b2293b0c8d7c67d22cd8252aafe60ef25c3c868d6443602c26e8a5398"
+      },
+      "resonance": {
+        "file": "resonance.schedule.json",
+        "input_sha256": "4a95e30ef3b93024ccf933ced1dd0d2d747cdb8ba32a1f05baec096cc40c4735",
+        "action": "generate",
+        "bytes": 8853,
+        "sha256": "7d578d1d66002153a45d098d379d0bfb762681565069e1a781407e8394ffab27"
+      },
+      "motion": {
+        "file": "motion.schedule.json",
+        "input_sha256": "8a1ef31a5d636d4d9b23bbacc1bc596bc3965c165263a679b61732ca197e1533",
+        "action": "reuse",
+        "bytes": 1950,
+        "sha256": "75bb04e2e34da94aa364139f4dd9e22c6c473eeb546db0255d27a6075daad1e0"
+      }
+    }
+  },
+  {
+    "cut": "repeat",
+    "revision": "aa27147fb833e17447b4df863004ecf6e93b5b35bfa002ec66bb7a30bc6b8d23",
+    "warning_count": 4,
+    "handoff_bytes": 82726,
+    "fresh_bytes": 52263,
+    "incremental_bytes": 0,
+    "outputs": {
+      "aether": {
+        "file": "aether.schedule.json",
+        "input_sha256": "bdc1ed73b7f7024ae487577ca91d67b0b6ed58722fc6195f7d2435f4255e1619",
+        "action": "reuse",
+        "bytes": 41460,
+        "sha256": "5279d43b2293b0c8d7c67d22cd8252aafe60ef25c3c868d6443602c26e8a5398"
+      },
+      "resonance": {
+        "file": "resonance.schedule.json",
+        "input_sha256": "4a95e30ef3b93024ccf933ced1dd0d2d747cdb8ba32a1f05baec096cc40c4735",
+        "action": "reuse",
+        "bytes": 8853,
+        "sha256": "7d578d1d66002153a45d098d379d0bfb762681565069e1a781407e8394ffab27"
+      },
+      "motion": {
+        "file": "motion.schedule.json",
+        "input_sha256": "8a1ef31a5d636d4d9b23bbacc1bc596bc3965c165263a679b61732ca197e1533",
+        "action": "reuse",
+        "bytes": 1950,
+        "sha256": "75bb04e2e34da94aa364139f4dd9e22c6c473eeb546db0255d27a6075daad1e0"
+      }
+    }
+  }
+]

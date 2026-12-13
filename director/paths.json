@@ -1,6 +1,6 @@
 {
   "motion_version": 1,
-  "timeline_sha256": "80e2cfd2ee1227358fb1b3f7b70640739e5f2d0048a14eda03c2848cd4e40273",
+  "timeline_sha256": "802581f63814e394be5759c104037e77bbcd414c44c6bb1799157aba9ffcd640",
   "paths": {
     "camera": {"frame_id": "windward.demo.x-right.y-up.z-forward", "unit": "m", "intervals": [
       ["0", "8", [0, 3, 0], [0, 3, 80]],
