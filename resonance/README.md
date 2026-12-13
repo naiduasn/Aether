@@ -6,7 +6,7 @@ Offline audio for Aether films. A score is a Python program that imports this pa
 | --- | --- |
 | [dsp.py](src/resonance/dsp.py) | Time axes, envelopes, Butterworth filters, band noise, fixed-phase partials and drifting additive tones |
 | [sampler.py](src/resonance/sampler.py) | `Bank`: cached, normalized WAV samples and the nearest sample for a pitch |
-| [mixer.py](src/resonance/mixer.py) | `Mixer`: stereo buses, constant-power panning, a reverb send, sample playback, gain curves and an optional tap that sees each contribution as summed |
+| [mixer.py](src/resonance/mixer.py) | `Mixer`: stereo buses, constant-power panning, a reverb send, sample playback, gain curves and an optional tap that sees each contribution as summed. `At`: an exact timeline sample plus a signed offset, rounded once, ties to even |
 | [reverb.py](src/resonance/reverb.py) | `hall_ir`: separate stereo noise impulse responses with band-dependent decay and early reflections. `reverberate` applies them, and `hall` does both |
 | [streams.py](src/resonance/streams.py) | `stream`, `stream_digest`: stream contract v1 |
 | [master.py](src/resonance/master.py) | `master`, `write` and `pcm_sha256` |
@@ -38,6 +38,6 @@ uv run --frozen --project resonance python -m unittest discover resonance/tests
 uv run --frozen --project resonance resonance hash examples/windward/music/score.wav
 ```
 
-The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about 70 seconds on Apple silicon.
+The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
 Examples: [Windward](../examples/windward/music) and [Lantern](../examples/lantern).
