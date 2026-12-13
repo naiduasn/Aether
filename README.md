@@ -38,8 +38,8 @@ The three tracks can start in parallel and ship independently. Each roadmap sepa
 
 | Track | Owns | First milestone |
 | --- | --- | --- |
-| [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | 0.15 · Preserve *Windward* and benchmark a path-traced droplet before building the production pipeline |
-| [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.1 · Lock dependencies and reproduce the original score sample for sample |
+| [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | [0.15 · Droplet benchmark](examples/droplet/) and [0.2 · Recoverable renders](examples/firstlight/) |
+| [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.1a · Independent random streams, so one cue edit leaves other sounds and the room unchanged |
 | [Director · Timeline](docs/roadmaps/director/) | The project clock, named events and revisioned JSON exports | D0.1 · Map the sunrise cue and identify which actions follow it |
 
 The first shared test moves the *Windward* sunrise from 21.40 to 21.90 seconds. The light and orchestra should move together while the flight path and earlier tower passes stay fixed. Each track documents the evidence needed to pass. Rust remains optional for future workloads with a measured need.
@@ -55,7 +55,7 @@ make preview
 open output/Windward-preview.mp4
 ```
 
-This renders all 36 seconds at 960 × 402. The first preview is silent. For the original soundtrack, install uv, run `make score` and repeat `make preview`. See the [film guide](examples/windward) for 4K export and verification.
+This renders all 36 seconds at 960 × 402. The first preview is silent. For the v1 soundtrack, install uv, run `make score` and repeat `make preview`. The [music guide](examples/windward/music/) includes the original mix and matched excerpts. See the [film guide](examples/windward) for 4K export and verification.
 
 ## Examples
 
