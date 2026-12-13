@@ -45,6 +45,7 @@ class Windward(unittest.TestCase):
             self.assertEqual(table.count("(exclusive end)"), 2)
             self.assertIn(str(sample), table)
         example = (ROOT / "director/README.md").read_text(encoding="utf-8")
+        example = example.split('cues["sound.grid"]', 1)[1]
         self.assertEqual(grid, json.loads(example.split("```json")[1].split("```")[0]))
 
     def test_file_owns_clock(self):
