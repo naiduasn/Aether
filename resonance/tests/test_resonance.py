@@ -296,6 +296,37 @@ class Composer(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "beat order"):
             Motif("m", [(1, 0, 1), (0, 0, 1)])
 
+    def test_motif_cannot_be_rewritten_or_silently_truncated(self):
+        phrase = Motif("m", [(0, 7, 1)])
+        with self.assertRaises(AttributeError):
+            phrase.rows = ()
+        for pitch in (7.5, True, "7"):
+            with self.assertRaises(TypeError):
+                Motif("m", [(0, pitch, 1)], lock=phrase.digest)
+
+    def test_humanized_melody_is_independent_of_accompaniment_seed(self):
+        a = tiny({"melody": Phrasing(humanize=.02, jitter=.25)})
+        rows = []
+        for seed in (1, 2):
+            notes = [n for n in a.compose(seed) if n.role == a.melody]
+            rows.append(a.perform(notes, seed, Mixer(4, 1000), FakeBank()))
+        self.assertEqual(rows[0], rows[1])
+        self.assertNotEqual(rows[0][0][-1], 1)
+        self.assertEqual(rows[0][-1][2], 1500)
+        a.parts[a.melody] = pad(55, 72)
+        with self.assertRaisesRegex(ValueError, "melody role"):
+            a.compose(1)
+
+    def test_invalid_clock_and_step(self):
+        for bpm, meter in ((0, 4), (-60, 4), (60, 0)):
+            with self.assertRaises(ValueError):
+                Tempo(bpm, At(0), beats_per_bar=meter)
+        for step in (0, -1):
+            a = tiny()
+            a.parts["arp"] = broken(step, 48, 67)
+            with self.assertRaisesRegex(ValueError, "step"):
+                a.compose(1)
+
     def test_tempo_pins_the_cue_beat_and_rounds_each_beat_once_ties_to_even(self):
         t = Tempo(Fraction(60 * 96000), At(100), cue_beat=4)  # half a sample per beat at 48 kHz
         self.assertEqual([t.at(b).index(48000) for b in (4, 5, 6, 7, 3, 1)], [100, 100, 101, 102, 100, 98])

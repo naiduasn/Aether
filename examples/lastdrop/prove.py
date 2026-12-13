@@ -1,4 +1,4 @@
-"""R0.3 proof for the contact cue. Renders both arrangements with seeds 1 and 2, repeats each, and compares note
+"""R0.3 proof for the water crossing. Renders both arrangements with seeds 1 and 2, repeats each, and compares note
 sequences and isolated contributions before reverb and mastering. Prints a JSON report.
 --clips DIR also writes the masters, loudness-matched WAV and AAC clips, and notes.csv."""
 

@@ -1,4 +1,4 @@
-"""The Last Drop, contact cue. One locked motif in two arrangements that resolve on the droplet's contact.
+"""The Last Drop. Two arrangements of a locked motif resolve as the bead's centre reaches the water.
 
 Leaf: a pianist alone with violas and a cello, 72 bpm, I-V6-vi-IV-ii7-V7-I.
 Stream: a horn over running spiccato celli, high violins and falling piano drops, 96 bpm, vi7-IVmaj7-ii7-Vsus-V7-I.
@@ -16,7 +16,7 @@ from resonance import (At, Arrangement, Bank, Harmony, Mixer, Motif, Phrasing, T
 from resonance.composer import DOM7, MAJ7, MAJOR, MIN7, MINOR, SUS4
 
 RATE, SECONDS = 48000, 16
-CONTACT = At(528000)  # provisional droplet contact, 11 s
+CONTACT = At(528000)  # provisional centre crossing, 11 s
 MIX_GAIN = 0.4  # pre-master headroom; master() normalizes, so this leaves the master's level unchanged
 ROOM_SEED = 11  # the room is the film's, not the arrangement's: a variation seed never changes it
 MUSIC = Path(__file__).resolve().parent.parent / "windward" / "music"

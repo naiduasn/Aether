@@ -37,8 +37,12 @@ Both arrangements start at sample 48,000, so the Leaf intro is one bar and the S
 Run from this directory after `make score` has fetched Windward's instruments. It takes about 10 seconds.
 
 ```sh
-uv run --frozen --project ../../resonance python prove.py --clips out > report.json
-uv run --frozen --project ../../resonance python cue.py stream --seed 2 --out stream-2.wav
+uv run --frozen --project ../../resonance python prove.py --clips out > out-report.json
+uv run --frozen --project ../../resonance python cue.py stream --seed 2 --out out/stream-2.wav
+ffmpeg -v error -xerror -i proof/journey.mp4 -frames:v 384 -an -c:v libx264 -threads 2 -crf 16 -preset fast out/opening.mp4
+for version in leaf stream; do
+  ffmpeg -v error -xerror -i out/opening.mp4 -i "out/lastdrop-$version-seed1.m4a" -map 0:v:0 -map 1:a:0 -c copy -movflags +faststart "out/$version.mp4"
+done
 ```
 
 `prove.py` renders each arrangement twice with seed 1 and twice with seed 2. It compares the note sequence and every isolated dry contribution before reverb and mastering. [proof/report.json](proof/report.json) is its output. [proof/notes.csv](proof/notes.csv) lists every performed note with its stable ID, beat, MIDI pitch, start sample and velocity.
@@ -48,7 +52,7 @@ uv run --frozen --project ../../resonance python cue.py stream --seed 2 --out st
 | Notes | 80 | 80 | 100 | 102 |
 | Note sequence and pre-master PCM after a repeat | identical | identical | identical | identical |
 | Resolution notes scheduled at 528,000 | 6 of 6 | 6 of 6 | 7 of 7 | 6 of 6 |
-| Measured onset: 5 ms RMS of resolution notes at −20 dB, in samples after cue | 98 | 97 | 306 | 861 |
+| Samples after the cue until the 5 ms RMS of resolution notes reaches −20 dB | 98 | 97 | 306 | 861 |
 | Loudest pitch class, 0.75 s before → 0.05–0.8 s after | C♯ → D | C♯ → D | E → D | E → D |
 | D-major triad share of 65–2,100 Hz energy after the cue | 0.81 | 0.80 | 0.89 | 0.91 |
 | Melody over accompaniment, dry RMS from motif start to 12 s | +7.5 dB | +7.5 dB | +6.6 dB | +7.1 dB |
@@ -59,7 +63,7 @@ uv run --frozen --project ../../resonance python cue.py stream --seed 2 --out st
 
 Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. The resolution onset depends on the attack. The piano note in Leaf takes about 2 ms. In Stream, a horn attack of 60 ms and a violin attack of 700 ms carry the resolution. Seed 1 also adds a piano drop on beat 8. The −20 dB point is therefore later than the scheduled sample. Humanized viola and cello entrances put the first audible Leaf sample about 19 ms before 1.0 s.
 
-**Seed 1 compared with seed 2.** In both arrangements, all 11 melody notes, their performed samples and velocities, and their isolated dry audio are bit-identical. In Leaf, 44 of 69 accompaniment notes change pitch, and every accompaniment note changes timing or velocity. In Stream, 47 of 89 shared accompaniment notes change pitch, 86 change performance, and 8 IDs sound under only one seed because the piano drops are random. The room uses its own stream, seeded 11, so changing the arrangement seed does not alter it.
+**Seed 1 compared with seed 2.** In both arrangements, all 11 melody notes, their performed samples and velocities, and their isolated dry audio are bit-identical. In Leaf, 44 of 69 accompaniment notes change pitch, and every accompaniment note changes timing or velocity. In Stream, 47 of 86 shared accompaniment notes change pitch, 86 change performance, and 8 IDs sound under only one seed because the piano drops are random. The room uses its own stream, seeded 11, so changing the arrangement seed does not alter it.
 
 **Leaf compared with Stream.** The melody beats, pitches and written lengths are identical. Sample positions and performance lengths follow the tempo and phrasing, and both final D notes begin at sample 528,000.
 

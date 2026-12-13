@@ -5,10 +5,10 @@ sample through resonance.At, so one beat (the resolution) can sit on a Director 
 beat is an exact signed offset from it, rounded once, ties to even.
 
 Randomness: each accompaniment span draws from stream(seed, f"{role}.{span}", "pattern") and each performed
-note from stream(seed, note.id, "phrasing"). The motif draws nothing, so a seed varies only the accompaniment.
+note from stream(seed, note.id, "phrasing"). Melody phrasing always uses seed 0, so the arrangement seed varies only the accompaniment.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import InitVar, dataclass, field
 from fractions import Fraction
 import hashlib
 import json
@@ -23,14 +23,14 @@ MAJ7, MIN7, DOM7, SUS4, ADD9 = (0, 4, 7, 11), (0, 3, 7, 10), (0, 4, 7, 10), (0, 
 
 
 def _beat(x):
-    if isinstance(x, float):
+    if isinstance(x, bool) or not isinstance(x, (int, Fraction, str)):
         raise TypeError(f"beats must be exact (int, Fraction or str), not {x!r}")
     return Fraction(x)
 
 
 @dataclass(frozen=True)
 class Note:
-    id: str  # stable performance ID: seeds its phrasing, never a time or list position
+    id: str  # performance ID within this arrangement, used for phrasing
     role: str
     beat: Fraction
     pitch: int  # MIDI
@@ -38,19 +38,27 @@ class Note:
     velocity: float
 
 
+@dataclass(frozen=True)
 class Motif:
     """A phrase of (beat, semitones above the tonic, beats) rows. digest is SHA-256 over its canonical rows;
     pass lock=digest so that any edit to a locked phrase is refused."""
 
-    def __init__(self, name, rows, lock=None):
-        self.name = name
-        self.rows = tuple((_beat(b), int(p), _beat(d)) for b, p, d in rows)
+    name: str
+    rows: tuple
+    lock: InitVar[str | None] = None
+    digest: str = field(init=False)
+
+    def __post_init__(self, lock):
+        rows = tuple((_beat(b), p, _beat(d)) for b, p, d in self.rows)
+        if any(type(p) is not int for _, p, _ in rows):
+            raise TypeError("motif pitches must be integer semitone offsets")
+        object.__setattr__(self, "rows", rows)
         if not self.rows or any(d <= 0 for _, _, d in self.rows) or list(self.rows) != sorted(self.rows):
             raise ValueError("a motif needs rows in beat order with positive lengths")
         text = json.dumps([[str(b), p, str(d)] for b, p, d in self.rows], separators=(",", ":"))
-        self.digest = hashlib.sha256(text.encode()).hexdigest()
+        object.__setattr__(self, "digest", hashlib.sha256(text.encode()).hexdigest())
         if lock is not None and lock != self.digest:
-            raise ValueError(f"motif {name!r} is locked to {lock[:12]}… but its rows hash to {self.digest[:12]}…")
+            raise ValueError(f"motif {self.name!r} is locked to {lock[:12]}… but its rows hash to {self.digest[:12]}…")
 
     def notes(self, tonic, role="melody", velocity=1.0):
         return [Note(f"{self.name}.{i}", role, b, tonic + p, d, velocity) for i, (b, p, d) in enumerate(self.rows)]
@@ -82,6 +90,11 @@ class Tempo:
     cue: At
     cue_beat: Fraction = Fraction(0)
     beats_per_bar: int = 4
+
+    def __post_init__(self):
+        if _beat(self.bpm) <= 0 or type(self.beats_per_bar) is not int or self.beats_per_bar <= 0:
+            raise ValueError("tempo and beats per bar must be positive")
+        _beat(self.cue_beat)
 
     def seconds(self, beats):
         return _beat(beats) * 60 / Fraction(self.bpm)
@@ -123,12 +136,14 @@ def _tones(pcs, lo, hi):
 
 def _steps(b, e, step):
     """Step starts in [b, e) and their lengths, the last cut at e."""
+    if step <= 0:
+        raise ValueError("step must be positive")
     n = -((b - e) // step)
     return [(b + i * step, min(step, e - b - i * step)) for i in range(n)]
 
 
 # Accompaniment patterns: pattern(rng, start, end, pcs, bass) -> [(beat, pitch, beats, velocity)].
-# Each draws a fixed number of values per span, so editing one span cannot shift another.
+# Separate streams keep draws local to each role and chord index.
 
 
 def pad(lo, hi, voices=3, velocity=0.5):
@@ -207,6 +222,8 @@ class Arrangement:
 
     def compose(self, seed):
         """Every note, sorted by beat and ID. The melody is the motif in the harmony's key and draws nothing."""
+        if self.melody in self.parts:
+            raise ValueError("accompaniment cannot use the melody role")
         notes = self.motif.notes(self.harmony.tonic, self.melody)
         for role, pattern in self.parts.items():
             for i, b, e, pcs, low in self.harmony.spans():
@@ -217,7 +234,7 @@ class Arrangement:
         return sorted(notes, key=lambda n: (n.beat, n.id))
 
     def perform(self, notes, seed, mixer, bank):
-        """Play notes into mixer. Returns (id, role, first sample, sounding samples, pitch, velocity) per note."""
+        """Play notes into mixer. Returns (id, role, scheduled start, requested duration in samples, pitch, velocity) per note."""
         rows, rate, cue_beat = [], mixer.rate, _beat(self.tempo.cue_beat)
         for n in notes:
             ph, v = self.phrasing.get(n.role, Phrasing()), self.voices[n.role]
@@ -227,7 +244,8 @@ class Arrangement:
                 vel *= ph.accent
             at = self.tempo.at(n.beat)
             if ph.humanize or ph.jitter:
-                dt, dv = stream(seed, n.id, "phrasing").standard_normal(2)
+                phrasing_seed = 0 if n.role == self.melody else seed
+                dt, dv = stream(phrasing_seed, n.id, "phrasing").standard_normal(2)
                 if n.beat != cue_beat:
                     at += float(dt * ph.humanize)
                 vel *= max(0.0, 1 + float(dv * ph.jitter))

@@ -22,7 +22,7 @@ Randomness comes only from the NumPy generator a score passes in. Each function 
 
 Nothing else enters a stream: no clock, event time, list position, timeline revision, Python `hash()`, path or shared draw count. A score gives each event a stable ID and each kind of draw a purpose, and gives the room its own stream. A new version of this encoding or of the generator needs a new contract version and new reference hashes.
 
-The composer draws accompaniment from `stream(seed, f"{role}.{chord}", "pattern")` and each note's humanization from `stream(seed, note_id, "phrasing")`. The motif draws nothing, so changing the seed leaves the melody bit-identical, and editing one chord changes only that chord's accompaniment. A note on the tempo's cue beat stays on the cue sample. Beats must be `int`, `Fraction` or a string, never a float.
+The composer draws accompaniment from `stream(seed, f"{role}.{chord}", "pattern")` and each note's humanization from `stream(seed, note_id, "phrasing")`. Melody phrasing always uses seed 0, even with timing or velocity variation. Changing the arrangement seed leaves the melody bit-identical. Reharmonizing a chord in place changes only its accompaniment. Inserting or removing chords renumbers later spans and can change their performances. A note on the tempo's cue beat stays on the cue sample. Beats must be `int`, `Fraction` or a string, never a float.
 
 *Windward* uses one stream per event and purpose and keeps its original shared generator behind `--streams legacy`. *Lantern* keeps one generator.
 
@@ -43,4 +43,4 @@ uv run --frozen --project resonance resonance hash examples/windward/music/score
 
 The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
-Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern) and the [Last Drop contact cue](../examples/lastdrop), which uses the composer.
+Examples: [Windward](../examples/windward/music), [Lantern](../examples/lantern) and the [Last Drop water crossing](../examples/lastdrop/music.md), which uses the composer.
