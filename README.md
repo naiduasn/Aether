@@ -34,11 +34,11 @@ You can render [Windward](examples/windward) and rebuild its [original score](ex
 
 ## Roadmaps
 
-Each track has its own milestones and acceptance tests. Phase numbers describe the plan within a track and do not imply a joint release.
+Each track has its own technology choices, milestones and acceptance tests. The tracks can ship independently. Their shared reference is the sunrise in *Windward* at 21.40 seconds.
 
-- [Aether · Rendering](docs/roadmaps/aether.md) — Reproducible frames, light transport, camera motion and the visual production of *The Last Drop*.
-- [Resonance · Sound](docs/roadmaps/resonance.md) — Composition, procedural effects, spatial audio and mastering, starting with the *Windward* score.
-- [Director · Timeline](docs/roadmaps/director.md) — A shared clock and named cues that keep picture and sound in sync.
+- [Aether · Rendering](docs/roadmaps/aether/) — Reproducible frames, light transport, camera motion and the visual production of *The Last Drop*.
+- [Resonance · Sound](docs/roadmaps/resonance/) — Composition, procedural effects, spatial audio and mastering, starting with the *Windward* score.
+- [Director · Timeline](docs/roadmaps/director/) — A shared clock and named cues that keep picture and sound in sync.
 
 ## Render a scene
 
