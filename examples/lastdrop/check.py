@@ -7,8 +7,9 @@ import math
 from pathlib import Path
 import struct
 import subprocess
+import tempfile
 
-from run import CLOCK, FRAME_ID, FRAMES
+from run import CLOCK, FRAME_ID, FRAMES, HERE, build
 
 
 def require(condition, reason):
@@ -51,6 +52,54 @@ def motion(directory):
             row = paths["camera"]["intervals"][i-1]
             require(math.dist(*row[2:])/k["focus_m"] < .05, f"position {i}")
     return data
+
+
+def lateral_acceleration(data):
+    """Project the eye's second difference onto camera right at focus depth."""
+    path = data["paths"]["camera"]["intervals"]
+    lens = data["camera_knots"]
+    peak = 0.
+    for frame in range(32 * 24, 44 * 24):
+        tick = 2 * frame + 1
+        a, b, c = (path[tick + dt][2] for dt in (-2, 0, 2))
+        x, _, z = lens[tick]["forward"]
+        dx, _, dz = [p - 2*q + r for p, q, r in zip(a, b, c)]
+        lateral = abs(dx*z - dz*x) / math.hypot(x, z)
+        peak = max(peak, lateral * 960 * 1.05 / lens[tick]["focus_m"])
+    return peak
+
+
+def check_boundaries(directory, changes):
+    """Measure paired raw pixels, independently of temporal motion and compression."""
+    trace = (directory / "journey.trace").read_text().splitlines()
+    with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryFile() as raw:
+        paired = Path(tmp) / "paired.trace"
+        subprocess.run([build(directory, True), "0", str(FRAMES), "1", paired, "--boundary-pairs"],
+                       cwd=HERE, stdout=raw, check=True)
+        rows = paired.read_text().splitlines()
+        require(len(rows) == 2*len(changes), "missing boundary pair")
+        raw.seek(0)
+        changed = over_one = peak = 0
+        size = 960 * 402 * 4
+        for i, frame in enumerate(changes):
+            require(rows[2*i] == trace[frame], f"current grid {frame}")
+            other = rows[2*i+1].split()
+            require(other[0] == str(frame) and other[1:4] == trace[frame-1].split()[1:4],
+                    f"previous grid {frame}")
+            a, b = raw.read(size), raw.read(size)
+            require(len(a) == len(b) == size, f"short pair {frame}")
+            if a == b:
+                continue
+            for j, (u, v) in enumerate(zip(memoryview(a).cast("I"), memoryview(b).cast("I"))):
+                if u != v:
+                    changed += 1
+                    delta = max(abs(a[k] - b[k]) for k in range(4*j, 4*j+3))
+                    over_one += delta > 1
+                    peak = max(peak, delta)
+        require(not raw.read(1), "trailing boundary pixels")
+    total = len(changes)*960*402
+    print(f"Rebase pairs: {changed}/{total} changed pixels, {over_one} above one code, peak {peak}")
+    require(over_one / total < 1e-5, "inspect grid-dependent changes")
 
 
 def compare(data, trace):
@@ -138,5 +187,12 @@ def decoded(movie, changes):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    root = parser.parse_args().directory
-    decoded(root / "journey.mp4", compare(motion(root), root / "journey.trace"))
+    parser.add_argument("--boundaries", action="store_true", help="render paired origins with Metal")
+    args = parser.parse_args()
+    root = args.directory.resolve()
+    data = motion(root)
+    print("valley lateral acceleration (px/frame²)", lateral_acceleration(data))
+    changes = compare(data, root / "journey.trace")
+    decoded(root / "journey.mp4", changes)
+    if args.boundaries:
+        check_boundaries(root, changes)

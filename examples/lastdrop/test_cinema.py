@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from check import compare, f32, motion
+from check import compare, f32, lateral_acceleration, motion
 from run import export
 
 
@@ -27,6 +27,9 @@ class Cinema(unittest.TestCase):
         eye = data["paths"]["camera"]["intervals"][1][2]
         self.assertEqual(f32(eye[1]), f32(drop[1][2][1]))
         self.assertGreater(eye[1]-drop[1][2][1], .003)
+
+    def test_valley_climb_releases_short_bends(self):
+        self.assertLess(lateral_acceleration(self.data), .15)
 
     def test_repeat_and_checksum(self):
         with tempfile.TemporaryDirectory() as folder:

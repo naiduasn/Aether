@@ -30,7 +30,11 @@ inline Pose evaluate(double t) {
     Vec forward{sin(b) * cos(a), -sin(a), cos(b) * cos(a)};
     Vec source = pole + Vec{curve(t, slide), curve(t, fall), 0};
     double z = curve(t, travel);
-    Vec target = source + Vec{2.6 * sin(z * .12) + .025 * z * sin(z * .006), 0, z};
+    // Release the stream's short bends as the camera rises. Following them
+    // at valley speed would shake the whole landscape several times a second.
+    double u = std::clamp((t - 26.) / 6., 0., 1.);
+    double follow = 1. - u * u * u * (10. + u * (-15. + 6. * u));
+    Vec target = source + Vec{follow * 2.6 * sin(z * .12) + .025 * z * sin(z * .006), 0, z};
     return {{target - forward * focus, forward, focus, curve(t, light)}, source};
 }
 } // namespace drop

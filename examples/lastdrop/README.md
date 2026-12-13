@@ -10,6 +10,20 @@ and closing circles share a centre. Timing is illustrative. This clay animatic
 uses one pinhole ray per pixel at the centre of each frame. Focus sets camera
 distance and the scale of the local grid. There is no depth of field or motion blur.
 
+## Climbing out of the river
+
+[Compare the climb at 31–37 seconds](proof/climb.mp4). The top panel
+tracks each bend. At valley speed this rocks the whole image sideways.
+The lower panel follows the revised path. From 26 to 32 seconds a
+quintic curve eases out the short bends while retaining the long valley
+curve. The stream geometry stays fixed.
+
+The CPU test projects the second difference of successive eye positions
+onto camera right and scales by focal length divided by focus distance.
+Over 32–44 seconds the peak fell from 2.099 to 0.104 pixels per frame
+squared. This measures lateral camera acceleration at focus depth.
+Objects closer to the camera can still move faster.
+
 ## Why change coordinates?
 
 ![Left, the world-float control shows only water. Right, a bright blue bead rests on a veined green leaf.](proof/comparison.png)
@@ -42,17 +56,17 @@ need neither Metal nor FFmpeg. Picture commands require macOS, Metal, FFmpeg
 with libx264 and FFprobe. Use a fresh output directory per checkout.
 
 ```sh
-rtk make test
+make test
 cd examples/lastdrop
-out=$(rtk proxy mktemp -d /Volumes/CodebaseSSD/cinema.XXXXXXXX)
-rtk proxy python3 -S -m unittest -v
-rtk proxy python3 -S run.py export "$out"
-rtk proxy otool -L "$out/export"
-rtk proxy /usr/bin/time -l python3 -S run.py render "$out"
-rtk proxy /usr/bin/time -l python3 -S run.py render "$out"
-rtk proxy /usr/bin/time -l python3 -S run.py preview "$out"
-rtk proxy python3 -S run.py comparison "$out"
-rtk proxy python3 -S check.py "$out"
+out=$(mktemp -d)
+python3 -S -m unittest -v
+python3 -S run.py export "$out"
+otool -L "$out/export"
+/usr/bin/time -l python3 -S run.py render "$out"
+/usr/bin/time -l python3 -S run.py render "$out"
+/usr/bin/time -l python3 -S run.py preview "$out"
+python3 -S run.py comparison "$out"
+python3 -S check.py "$out" --boundaries
 ```
 
 Open `journey.mp4` for the full move and `comparison.png` for the control.
@@ -87,23 +101,23 @@ audio claims.
 
 ## Measurements and inspection
 
-Apple M2, 16 GB, macOS 27.2.1 (26B131), Apple Clang 21.0.0, Python 3.14.7,
+Apple M2, 16 GB, macOS 27.2.1 (26B131), Apple Clang 21.0.0, Python 3.12.9,
 FFmpeg 9.0.2. Shared machine during parallel Radiance work. Simultaneous GPU
 load was uncontrolled and unmeasured. Single runs, three encoder threads,
 veryfast CRF 21. External wall times include startup through MP4 close.
 
 | Work | Seconds | Maximum RSS reported by time |
 | --- | ---: | ---: |
-| CPU export including build, internal timer | 0.33 | unmeasured |
-| Full 24 fps, fresh executable | 10.64 | 163 MiB |
-| Full 24 fps, warm executable | 9.34 | 94 MiB |
-| Sparse 6 fps preview, warm executable | 1.99 | 100 MiB |
+| CPU export including build, internal timer | 0.65 | unmeasured |
+| Full 24 fps, fresh executable | 7.68 | 163 MiB |
+| Full 24 fps, warm executable | 6.29 | 106 MiB |
+| Sparse 6 fps preview, warm executable | 1.93 | 102 MiB |
 
 Driver and shader caches may already be warm. RSS excludes any accounting
 for aggregate simultaneous GPU and child memory. The warm full run averaged
-6.49 ms per frame including encoding. No audio, denoising, EXR or production
+4.37 ms per frame including encoding. No audio, denoising, EXR or production
 lighting was timed. Both full copies hashed to
-`50260f224b080a855b3359d3866382ef59a253fdd03c2c06dc4e0dc3096ca75c`.
+`682226fd35933ace48d857bd14497193681b1106402f8f59724a13fd3398e964`.
 
 [check.py](check.py) reconstructs each expected Metal input from the export
 and grid. The host records the exact struct passed to setBytes after each
@@ -114,8 +128,8 @@ Changing the eye height in the trace at the first rebase failed at frame 104.
 
 | Maximum difference from double export | Result |
 | --- | ---: |
-| Eye error / focus, all frames | 1.82e-8 |
-| Eye error / focus, first frame on each new grid origin | 1.60e-8 |
+| Eye error / focus, all frames | 1.87e-8 |
+| Eye error / focus, first frame on each new grid origin | 1.68e-8 |
 | Source-to-eye vector error / focus | 2.83e-8 |
 | Absolute eye error across the full move | 0.455 m at orbital scale |
 | Unit direction vector difference | 4.02e-8 |
@@ -123,15 +137,22 @@ Changing the eye height in the trace at the first rebase failed at frame 104.
 | Absolute exposure gain error | 5.93e-8 |
 | Shader clock error after CPU evaluation | 1.28 µs |
 
+With `--boundaries`, the checker also renders the same shutter instant
+twice at each change, once on each grid. This isolates the effect of
+changing coordinates from actual camera motion. Of 23,155,200 raw pixel
+pairs on the M2, 1,362 differed and only three differed by more than one
+8-bit RGB code value in any channel. The largest difference was 25.
+The checker uses about 185 MB of temporary storage during this test.
+
 The decoded copy has exact frame timestamps from 0 through 1439/24 s.
 A horizontal blue-channel threshold above 200 at row 200 gives widths of
 312 and 302 pixels, both centred at x = 479.5. Inspected adjacent decoded
-triplets at every rebase and seven-frame strips around detachment, impact,
+triplets at every rebase and sampled frames around detachment, impact,
 leaf re-entry, stones, canopy, valley, cloud entry and departure, weather
 detail and limb reveal. The river stayed visible through the climb and the
 planet edge contracted smoothly. No visible rebase snap in those samples.
 Peak mean absolute frame-to-frame luma change was 14.26 code values at frame
-1336 during the fast orbital pullback. At rebase frames it peaked at 13.99.
+1336 during the fast orbital pullback. At rebase frames it peaked at 13.98.
 The checker flags changes above 20 as a review aid. It cannot certify motion
 quality or rule out smaller localized defects.
 

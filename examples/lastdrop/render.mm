@@ -76,7 +76,8 @@ static void fail(NSString* message) {
 int main(int argc, char** argv) {
     @autoreleasepool {
         bool control = argc == 6 && !strcmp(argv[5], "--world-float");
-        if (argc != 5 && !control)
+        bool pairs = argc == 6 && !strcmp(argv[5], "--boundary-pairs");
+        if (argc != 5 && !control && !pairs)
             return 1;
         int first = atoi(argv[1]), end = atoi(argv[2]), stride = atoi(argv[3]);
         if (first < 0 || end > frames || end <= first || stride < 1 || stride > frames)
@@ -112,11 +113,26 @@ int main(int argc, char** argv) {
         constexpr int cols = 60, rows = 26;
         auto offsets = buffer((cols * rows + 1) * 4);
         std::vector<std::vector<unsigned>> tiles(cols * rows);
-        for (int frame = first; frame < end; frame += stride)
+        if (pairs && stride != 1)
+            return 1;
+        int copies = pairs ? 2 : 1;
+        for (int pass = first * copies; pass < end * copies; pass += stride)
             @autoreleasepool {
+                int frame = pass / copies;
                 double t = (frame + .5) / fps;
                 auto [c, source] = evaluate(control ? double(float(t)) : t);
                 Space local(c);
+                if (pairs) {
+                    // Same shutter and scene twice. Only the snapped grid changes.
+                    if (!frame)
+                        continue;
+                    Space previous(evaluate((frame - .5) / fps).camera);
+                    auto delta = previous.origin - local.origin;
+                    if (delta.x == 0 && delta.y == 0 && delta.z == 0)
+                        continue;
+                    if (pass % 2)
+                        local = previous;
+                }
                 if (control)
                     local.origin = {};
                 Params p{{c.eye - local.origin, c.focus},
