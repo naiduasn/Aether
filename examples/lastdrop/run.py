@@ -10,7 +10,7 @@ import time
 HERE = Path(__file__).resolve().parent
 CLOCK = dict(project="lastdrop", duration_seconds=[60, 1], fps=[24, 1], sample_rate_hz=48000)
 FRAMES = 1440
-FRAME_ID = "lastdrop.pole.x-right.y-up.z-forward"
+FRAME_ID = "lastdrop.planet-centre.x-right.y-up.z-forward"
 
 
 def build(directory, render=False):
@@ -26,7 +26,9 @@ def build(directory, render=False):
 
 def export(directory):
     rows = subprocess.check_output([build(directory)], text=True).splitlines()
-    knots = [list(map(float, row.split())) for row in rows]
+    focal, impact = rows[0].split()
+    impact = int(impact)
+    knots = [list(map(float, row.split())) for row in rows[1:]]
     if len(knots) != 2 * FRAMES + 1:
         raise ValueError("unexpected knot count")
     times = [Fraction(i, 48).as_integer_ratio() for i in range(len(knots))]
@@ -38,7 +40,10 @@ def export(directory):
             for i, (a, b) in enumerate(zip(points, points[1:]))])
     lens = [dict(seconds=t, forward=row[3:6], focus_m=row[9], exposure=row[10])
             for t, row in zip(times, knots)]
-    data = dict(format="aether.cinema.1", illustrative=True, **CLOCK, paths=paths, camera_knots=lens)
+    projection = dict(model="pinhole", raster_px=[960, 402], pixel_aspect=[1, 1],
+                      focal_widths=float(focal), up=[0, 1, 0])
+    data = dict(format="aether.cinema.1", illustrative=True, **CLOCK, paths=paths,
+                camera_knots=lens, projection=projection, markers={"drop.impact": [impact, 1]})
     raw = json.dumps(data, separators=(",", ":"), sort_keys=True, allow_nan=False).encode()
     (directory / "motion.json").write_bytes(raw)
     (directory / "motion.sha256").write_text(sha256(raw).hexdigest()+"  motion.json\n")

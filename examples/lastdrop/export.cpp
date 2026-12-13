@@ -3,6 +3,7 @@
 
 // Half-frame knots include both coverage endpoints and every shutter centre.
 int main() {
+    printf("%.17g %d\n", drop::focal, drop::impact);
     for (int tick = 0; tick <= 2 * drop::frames; ++tick) {
         double t = double(tick) / (2 * drop::fps);
         auto [camera, source] = drop::evaluate(t);

@@ -73,9 +73,9 @@ The 0.15 lighting uses a shadow approximation. Compare high-sample glint error a
 
 ### 0.4 · Cinema
 
-[The Last Drop](../../../examples/lastdrop/) runs alongside Radiance. A double-precision CPU camera moves from an 8.8 mm focus distance to 36,500 km. Metal receives local coordinates. Camera, listener and droplet motion can be exported without Metal.
+[The Last Drop](../../../examples/lastdrop/) runs alongside Radiance. A double-precision CPU camera moves from an 8.8 mm focus distance to 36,500 km. Metal receives local coordinates. Camera, listener and droplet motion, pinhole projection and an illustrative impact marker can be exported without Metal.
 
-**Proof** — [Watch the 60-second clay animatic](../../../examples/lastdrop/proof/journey.mp4) at 960 × 402 and 24 fps. The [precision control](../../../examples/lastdrop/proof/comparison.png) shows the opening with absolute and rebased float positions. All 1,440 shutter centres matched the exported transforms after float conversion, including 60 changes of origin. See the example for decoded transition checks, costs and limits.
+**Proof** — [Watch the 60-second clay animatic](../../../examples/lastdrop/proof/journey.mp4) at 960 × 402 and 24 fps. The [precision control](../../../examples/lastdrop/proof/comparison.png) shows the opening with absolute and rebased float positions. All 1,440 shutter centres matched the exported transforms after float conversion, including 60 changes of origin. A fixed pole also suffices for this move. A separate [CPU test](../../../examples/lastdrop/remote.cpp) shows why the moving grid matters for a 1.35 mm separation 64 km from the pole. See the example for decoded transition checks, costs and limits.
 
 ### 0.5 · Atmosphere
 

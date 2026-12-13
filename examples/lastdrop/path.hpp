@@ -5,7 +5,7 @@ namespace drop {
 using namespace cinema;
 constexpr double radius = 6371000;
 constexpr Vec pole{0, radius, 0};
-constexpr int frames = 1440, fps = 24;
+constexpr int frames = 1440, fps = 24, impact = 11;
 constexpr double focal = 1.05; // in picture widths
 struct Pose {
     Camera camera;
@@ -23,7 +23,7 @@ inline Pose evaluate(double t) {
                                   {29, .13}, {39, -.31}, {49, .18}, {60, .04}};
     static constexpr Key light[] = {{0, 1.04}, {12, .96}, {23, 1.08}, {40, 1}, {60, .95}};
     static constexpr Key slide[] = {{0, -.009}, {4, -.008}, {8, 0}, {9, .002}};
-    static constexpr Key fall[] = {{0, .05635}, {8, .05635}, {9, .05}, {11, 0}};
+    static constexpr Key fall[] = {{0, .05635}, {8, .05635}, {9, .05}, {impact, 0}};
     static constexpr Key travel[] = {{0, 0},    {11, 0},   {16, .24},  {20, 3},    {25, 22},
                                      {31, 120}, {37, 620}, {43, 1900}, {50, 4300}, {60, 4300}};
     double focus = curve(t, range, true), a = curve(t, tilt), b = curve(t, pan);

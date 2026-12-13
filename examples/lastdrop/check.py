@@ -28,6 +28,9 @@ def motion(directory):
     data = json.loads(raw)
     require(data["format"] == "aether.cinema.1" and data["illustrative"] is True, "format")
     require(all(data[k] == v for k, v in CLOCK.items()), "clock")
+    require(data["projection"] == dict(model="pinhole", raster_px=[960, 402], pixel_aspect=[1, 1],
+                                       focal_widths=1.05, up=[0, 1, 0]), "projection")
+    require(data["markers"] == {"drop.impact": [11, 1]}, "impact time")
     paths = data["paths"]
     require(set(paths) == {"camera", "listener", "drop"}, "paths")
     require(paths["camera"] == paths["listener"], "listener follows eye")
@@ -40,6 +43,10 @@ def motion(directory):
             require([a, b] == times[i:i+2], f"{name} time {i}")
             require(i == 0 or rows[i-1][3] == start, f"{name} gap {i}")
             require(len(start) == len(end) == 3 and all(map(math.isfinite, start+end)), name)
+    drop = paths["drop"]["intervals"]
+    impact = times.index(data["markers"]["drop.impact"])
+    require(drop[impact-1][2][1] > 6371000 and
+            all(row[2][1] == row[3][1] == 6371000 for row in drop[impact:]), "impact contact")
     knots = data["camera_knots"]
     require([k["seconds"] for k in knots] == times, "camera grid")
     for i, k in enumerate(knots):
@@ -58,6 +65,8 @@ def lateral_acceleration(data):
     """Project the eye's second difference onto camera right at focus depth."""
     path = data["paths"]["camera"]["intervals"]
     lens = data["camera_knots"]
+    projection = data["projection"]
+    focal_px = projection["raster_px"][0] * projection["focal_widths"]
     peak = 0.
     for frame in range(32 * 24, 44 * 24):
         tick = 2 * frame + 1
@@ -65,7 +74,7 @@ def lateral_acceleration(data):
         x, _, z = lens[tick]["forward"]
         dx, _, dz = [p - 2*q + r for p, q, r in zip(a, b, c)]
         lateral = abs(dx*z - dz*x) / math.hypot(x, z)
-        peak = max(peak, lateral * 960 * 1.05 / lens[tick]["focus_m"])
+        peak = max(peak, lateral * focal_px / lens[tick]["focus_m"])
     return peak
 
 
@@ -124,7 +133,7 @@ def compare(data, trace):
             return [v-o for v, o in zip(point, origin)]
 
         expected = [*local(eye), focus, *k["forward"], k["exposure"],
-                    *local([0, 6371000, 0]), 1.05, *local(source), tick/48]
+                    *local([0, 6371000, 0]), data["projection"]["focal_widths"], *local(source), tick/48]
         require(uniforms == list(map(f32, expected)), f"Metal input {frame}")
         error = math.dist(uniforms[:3], expected[:3])
         relative = math.dist([a-b for a, b in zip(uniforms[12:15], uniforms[:3])],

@@ -6,7 +6,7 @@
 
 The camera follows the bead until impact at 11 s. It pulls back past the same leaf,
 travels upstream, climbs above the trees and clears the cloud bank. The opening
-and closing circles share a centre. Timing is illustrative. This clay animatic
+and closing circles align horizontally. The planet sits about ten pixels lower. Timing is illustrative. This clay animatic
 uses one pinhole ray per pixel at the centre of each frame. Focus sets camera
 distance and the scale of the local grid. There is no depth of field or motion blur.
 
@@ -39,6 +39,14 @@ droplet centre and water plane all round to that height. Even double evaluation
 followed by a direct float cast loses up to 68.15 mm of camera position during
 the first eight seconds. The bead radius is 1.35 mm. Rebased eye error over
 those frames peaks at 0.29 nanometres relative to the CPU result.
+
+A fixed origin at the reference pole also works for this particular move.
+The image above compares against the planet centre. A separate [CPU
+test](remote.cpp) moves the camera 64 km along x from the pole and measures a
+1.35 mm separation. With the pole as origin both float positions coincide.
+With the camera grid the separation survives to within one nanometre.
+This test covers coordinate packing only. The terrain, leaf and water shader
+still evaluates positions relative to the pole.
 
 [Camera math](../../engine/cinema.hpp) uses cubic Hermite curves with shared
 tangents, interpolating focus in log space. [The shot](path.hpp) keys pitch
@@ -91,13 +99,21 @@ integer pairs at 48 knots per second, including both endpoints. The odd knots
 are the 1,440 shutter centres, each at audio sample 2000 × frame + 1000 on the
 illustrative 48 kHz clock. The source stays at impact after 11 s.
 `camera_knots` supplies forward vectors, focus and exposure on that same grid.
+Keep positions in double precision until subtracting a local origin.
+`projection` describes a centred, square-pixel 960 × 402 pinhole image with
+a focal length of 1.05 picture widths (1,008 px). Camera right is the
+normalized cross product of world up and forward. Screen up is forward
+cross right. The illustrative `drop.impact` marker is a rational time
+of [11, 1] seconds, the start of frame 264 and sample 528,000. The checker
+verifies that the source reaches the water there and stays on it.
+The listener follows the camera even at orbital speeds. A sound designer
+will need a separate acoustic trajectory or time mapping for Doppler and delay.
 Use the C++ evaluator for intermediate times.
 
 Director's D0.3 fixture requires integer metres, decimal time strings and
 project-specific crossing checks. D0.4 stamps those validated schedules.
 This independent export needs a future fractional-position consumer and a
-Director timing revision before synchronized use. It makes no pass, cue or
-audio claims.
+Director timing revision before synchronized use. The impact marker is provisional.
 
 ## Measurements and inspection
 
@@ -159,5 +175,6 @@ quality or rule out smaller localized defects.
 The narrow stem and distant river edges can alias. The valley fades into
 haze while painted weather detail replaces local terrain. The aerial texture
 softens around 51–52 s. Cloud lobes are ellipsoids, the water is opaque,
-and impact uses an animated radius and rings. These choices test composition
+and impact uses an animated radius and rings. The source eases to a stop
+at contact. Accelerating fall and physical contact belong to the Motion phase. These choices test composition
 and camera continuity ahead of later material, atmosphere and motion work.
