@@ -35,12 +35,31 @@ def _seconds(value):
     return Fraction(value)
 
 
+def _point(p):
+    """Three finite coordinates, each an int, float, Fraction or decimal string, as exact Fractions."""
+    if not isinstance(p, (list, tuple, np.ndarray)) or len(p) != 3:
+        raise ValueError(f"expected three coordinates, got {p!r}")
+    try:
+        if any(isinstance(v, (bool, np.bool_)) for v in p):
+            raise TypeError("a bool is not a coordinate")
+        return tuple(Fraction(v) for v in p)
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError(f"expected three finite coordinates, got {p!r}") from error
+
+
+def _finite(value, name, low=None):
+    if isinstance(value, bool) or not isinstance(value, (int, float, Fraction, np.integer, np.floating)) \
+            or not math.isfinite(value) or (low is not None and value <= low):
+        raise ValueError(f"{name} must be a finite number{'' if low is None else f' above {low}'}, not {value!r}")
+    return value
+
+
 class Path:
     """Knots (exact seconds, xyz metres in the exporter's frame), linear between them and held beyond the ends."""
 
     def __init__(self, times, xyz):
         self.times = [_seconds(t) for t in times]
-        self.exact = [tuple(Fraction(v) for v in p) for p in xyz]  # decimal strings stay exact
+        self.exact = [_point(p) for p in xyz]  # decimal strings stay exact
         self.xyz = np.array([[float(v) for v in p] for p in self.exact]).reshape(-1, 3)
         if not self.times or len(self.times) != len(self.xyz):
             raise ValueError("a path needs one xyz per knot time")
@@ -93,6 +112,15 @@ class Plane:
     gain: float
     cutoff: float | None = None
 
+    def __post_init__(self):
+        if self.axis not in (0, 1, 2) or isinstance(self.axis, bool):
+            raise ValueError(f"axis must be 0, 1 or 2, not {self.axis!r}")
+        _finite(Fraction(self.offset) if isinstance(self.offset, str) else self.offset, "offset")
+        if abs(_finite(self.gain, "gain")) > 1:
+            raise ValueError("a reflection coefficient lies in [-1, 1]")
+        if self.cutoff is not None:
+            _finite(self.cutoff, "cutoff", 0)
+
 
 @dataclass(frozen=True)
 class Environment:
@@ -101,6 +129,13 @@ class Environment:
     speed: float
     planes: tuple = ()
     cutoff: float | None = None
+
+    def __post_init__(self):
+        _finite(self.speed, "speed of sound", 0)
+        if self.cutoff is not None:
+            _finite(self.cutoff, "cutoff", 0)
+        if not all(isinstance(p, Plane) for p in self.planes):
+            raise ValueError("planes must be Plane instances")
 
 
 OPEN = Environment("open air", AIR)
@@ -147,9 +182,23 @@ def place(x, start, source, listener, rate=RATE, *, environment=OPEN, right=(1, 
     x = np.asarray(x, float)
     if x.ndim != 1 or not len(x) or not np.isfinite(x).all():
         raise ValueError("x must be a nonempty finite mono signal")
-    if not 0 <= width <= 1 or reference <= 0:
-        raise ValueError("width must lie in [0, 1] and reference must be positive")
-    first = start.index(rate) if isinstance(start, At) else round(start * rate)
+    if isinstance(rate, bool) or not isinstance(rate, (int, np.integer)) or rate <= 0:
+        raise ValueError(f"rate must be a positive integer, not {rate!r}")
+    _finite(reference, "reference", 0)
+    if not 0 <= _finite(width, "width") <= 1:
+        raise ValueError("width must lie in [0, 1]")
+    if not isinstance(source, Path) or not isinstance(listener, Path) or not isinstance(environment, Environment):
+        raise ValueError("source and listener must be Paths and environment an Environment")
+    for f in (environment.cutoff, *(p.cutoff for p in environment.planes)):
+        if f is not None and f >= rate / 2:
+            raise ValueError(f"cutoff {f} Hz must lie below Nyquist, {rate / 2} Hz")
+    first = start.index(rate) if isinstance(start, At) else round(_finite(start, "start") * rate)
+    if not isinstance(right, Path):
+        right = np.array(_point(right), float)
+        if not np.linalg.norm(right) > 0:
+            raise ValueError("the right axis must not be zero")
+    elif (np.linalg.norm(right.xyz, axis=1) == 0).any():
+        raise ValueError("the right axis must not be zero at any knot")
     c = environment.speed
     for name, path in (("source", source), ("listener", listener)):
         if path.speed() >= MAX_MACH * c:
@@ -167,8 +216,12 @@ def place(x, start, source, listener, rate=RATE, *, environment=OPEN, right=(1, 
                                              / c * rate) for s, _ in images)
     k = np.arange(n, dtype=float)
     ear = listener.at(k, first, rate)
-    axis = right.at(k, first, rate) if isinstance(right, Path) else np.broadcast_to(np.asarray(right, float), ear.shape)
-    axis = axis / np.linalg.norm(axis, axis=-1, keepdims=True)
+    axis = right.at(k, first, rate) if isinstance(right, Path) else np.broadcast_to(right, ear.shape)
+    length = np.linalg.norm(axis, axis=-1, keepdims=True)
+    if not (length > 1e-6 * np.linalg.norm(axis, axis=-1, keepdims=True).max()).all():
+        raise ValueError("the right axis passes through zero between knots: knots too far apart or reversed")
+    axis = axis / length
+    padded = np.concatenate([[0.0], x, [0.0]])  # silence either side, so a lone sample read between two is kept
     out, end = np.zeros((n, 2)), 0
     for i, (image, plane) in enumerate(images):
         if static:
@@ -186,14 +239,17 @@ def place(x, start, source, listener, rate=RATE, *, environment=OPEN, right=(1, 
             else:
                 raise ValueError("retarded time did not converge")
             offset = image.at(tau, first, rate) - ear
-        if tau[-1] < len(x) - 1:
+        if tau[-1] < len(x):
             raise ValueError("internal: the render window ends before the last emitted sample arrives")
         distance = np.linalg.norm(offset, axis=-1)
-        live = (tau >= 0) & (tau <= len(x) - 1)
+        position = tau + 1  # into padded
+        live = (position > 0) & (position < len(x) + 1)
+        if not live.any():
+            raise ValueError("internal: no output sample hears the source")
         end = max(end, int(np.flatnonzero(live)[-1]) + 2 + pad)
-        j = np.clip(np.floor(tau), 0, len(x) - 1).astype(int)
-        frac = tau - j
-        heard = np.where(live, x[j] + frac * (x[np.minimum(j + 1, len(x) - 1)] - x[j]), 0.0)
+        j = np.clip(np.floor(position), 0, len(x)).astype(int)
+        frac = position - j
+        heard = np.where(live, padded[j] + frac * (padded[j + 1] - padded[j]), 0.0)
         gain = (1.0 if plane is None else plane.gain) * reference / np.maximum(distance, reference)
         lateral = np.einsum("ij,ij->i", offset, axis) / np.maximum(distance, 1e-12)
         pan = np.clip(width * lateral, -1, 1)

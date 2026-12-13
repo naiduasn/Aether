@@ -33,7 +33,7 @@ The composer draws accompaniment from `stream(seed, f"{role}.{chord}", "pattern"
 - The master normalizes to the RMS of the complete file, so a local edit changes the gain of every master frame. Compare edits before mastering.
 - A per-sample gain or pan must have exactly the clip's length. `Mixer.play` shortens a note to the remaining sample, so its gain curve must already be cut to that length.
 - Reordering events that overlap in time can change the floating-point summation order of a bus by roundoff.
-- `place` is a modeled approximation. It uses point sources, no air absorption and level-only panning without interaural delay or front/back cues. Reflections are first-order from infinite planes, the medium is still and knots are read linearly. It reads exported knots and never evaluates a camera or rotates coordinates.
+- `place` is a modeled approximation. It uses point sources, no air absorption and level-only panning without interaural delay or front/back cues. Reflections are first-order from infinite planes, the medium is still and knots are read linearly. Fractional delays are read by linear interpolation, which rolls off highs: 1.2 dB at 8 kHz and 3 dB at 12 kHz at a half-sample position. Gain is reference / max(r, reference), flat inside the reference. The half-speed-of-sound limit applies to the fastest interval anywhere on a path. It reads exported knots and never evaluates a camera or rotates coordinates.
 
 ## Environment
 

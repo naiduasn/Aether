@@ -61,57 +61,136 @@
     }
    }
   },
-  "aether": {
+  "aether_d0.3_strict_fixture": {
    "command": "director.motion",
    "exit_status": 2,
+   "accepted": false,
    "stderr": "motion.py: error: pass.tower.2: camera at z=-213 expected at 11 s, got no knot",
-   "paths_sha256": "81dd9f47d06ca76c848c213d0365099fda5001507e17f3c8db0fcd50cc30143a",
-   "accepted": false
-  }
+   "report": null
+  },
+  "aether_windward.aether.1": {
+   "profile": "windward.aether.1",
+   "project": "windward",
+   "timeline_sha256": "802581f63814e394be5759c104037e77bbcd414c44c6bb1799157aba9ffcd640",
+   "contract_sha256": "4fd5eaaf3a73ba093b5328c6992c9605ad8b2a6eecbf77f260b48a82d64d48a6",
+   "motion_sha256": "03b8fe45892b68610820d95c4b1b55da823adf58bd5aec4c27de78f861e4be80",
+   "passes": {
+    "pass.tower.1": {
+     "side": "right",
+     "cue_sample": 384000,
+     "crossing_sample": 384375,
+     "crossing_minus_cue_samples": 375,
+     "crossing_knots": [
+      384,
+      385
+     ],
+     "crossing_rounding_margin_samples": 0.38,
+     "linear_minus_cubic_samples": -0.177,
+     "crossing_distance_m": 13.28,
+     "lateral_right_axis_m": 12.39,
+     "closest_knot": 395,
+     "closest_sample": 394877,
+     "closest_distance_m": 12.368
+    },
+    "pass.tower.2": {
+     "side": "left",
+     "cue_sample": 528000,
+     "crossing_sample": 530943,
+     "crossing_minus_cue_samples": 2943,
+     "crossing_knots": [
+      530,
+      531
+     ],
+     "crossing_rounding_margin_samples": 0.38,
+     "linear_minus_cubic_samples": 0.018,
+     "crossing_distance_m": 13.928,
+     "lateral_right_axis_m": -12.625,
+     "closest_knot": 541,
+     "closest_sample": 540703,
+     "closest_distance_m": 13.055
+    },
+    "pass.tower.3": {
+     "side": "right",
+     "cue_sample": 672000,
+     "crossing_sample": 675686,
+     "crossing_minus_cue_samples": 3686,
+     "crossing_knots": [
+      675,
+      676
+     ],
+     "crossing_rounding_margin_samples": 0.176,
+     "linear_minus_cubic_samples": 0.166,
+     "crossing_distance_m": 13.475,
+     "lateral_right_axis_m": 12.387,
+     "closest_knot": 684,
+     "closest_sample": 684028,
+     "closest_distance_m": 12.78
+    }
+   },
+   "stamp": "50ed7fd580bd8e0c03e8384510a60299c78c138f7c4cc37f3c6ff446b4e0eacb"
+  },
+  "platform_sensitive": [
+   "aether_windward.aether.1.motion_sha256",
+   "aether_windward.aether.1.stamp"
+  ]
  },
  "aether_export": {
-  "shaders": {
+  "sources": {
    "engine/base.metal": "5a523f816b6d10484f259451017b5d9c22cc988b8a808b2ea17f4362c5faa384",
-   "examples/windward/world.metal": "eba83d0509b3b32df8486f2e7c2c006131dcd3b29cb0018cfd2faab92c867271",
-   "examples/windward/flight.metal": "13a10bc5cfe7a024fbfefd96a8792c60f1904d7e3a4e031f66621d4c9c835185"
+   "engine/cinema.hpp": "b2a5d95e5a61d9be443a891de21f152473b15f859cb3ef131a96f3012b368a87",
+   "examples/windward/flight.metal": "13a10bc5cfe7a024fbfefd96a8792c60f1904d7e3a4e031f66621d4c9c835185",
+   "examples/windward/paths.cpp": "f1eed5625ca6781df3fb6bd40a36b7fb9e534faf2017d6d7676727de43d8ae37",
+   "examples/windward/world.metal": "eba83d0509b3b32df8486f2e7c2c006131dcd3b29cb0018cfd2faab92c867271"
   },
   "towers": {
    "pass.tower.1": {
+    "camera_crossing_seconds": 8.00780999775806,
+    "closest_approach_seconds": 8.226597847531902,
+    "closest_knot": 395,
+    "crossing_knots": [
+     384,
+     385
+    ],
     "shader_index": 4,
     "xyz": [
      11.061660541713957,
      4.470373637307888,
      -280.9
-    ],
-    "camera_abeam_seconds": 8.00780999775806,
-    "cue_seconds": 8,
-    "abeam_minus_cue_samples": 375
+    ]
    },
    "pass.tower.2": {
+    "camera_crossing_seconds": 11.061314997854076,
+    "closest_approach_seconds": 11.26464844790354,
+    "closest_knot": 541,
+    "crossing_knots": [
+     530,
+     531
+    ],
     "shader_index": 9,
     "xyz": [
      -13.779681546536574,
      2.366088421842399,
      -213.0
-    ],
-    "camera_abeam_seconds": 11.061314997854076,
-    "cue_seconds": 11,
-    "abeam_minus_cue_samples": 2943
+    ]
    },
    "pass.tower.3": {
+    "camera_crossing_seconds": 14.076798419488306,
+    "closest_approach_seconds": 14.250574092825122,
+    "closest_knot": 684,
+    "crossing_knots": [
+     675,
+     676
+    ],
     "shader_index": 12,
     "xyz": [
      11.488855212381745,
      3.7938952849836833,
      -144.0
-    ],
-    "camera_abeam_seconds": 14.076798419488306,
-    "cue_seconds": 14,
-    "abeam_minus_cue_samples": 3686
+    ]
    }
   },
   "listener": "camera",
-  "environment": "air over the sea"
+  "environment": "open air"
  },
  "authored_doppler": {
   "formula": "1 / (1 + 0.43 * radial)",
@@ -251,26 +330,26 @@
    "other_contributions_identical_to_authored": true,
    "other_contributions": 757,
    "all_finite": true,
-   "last_nonzero_tower_sample": 753623,
+   "last_nonzero_tower_sample": 750973,
    "passes": {
     "pass.tower.1": {
      "distance_at_cue_m": 13.343,
      "lateral_at_cue_m": 12.391,
-     "right_minus_left_db_at_cue": 7.54,
+     "right_minus_left_db_at_cue": 8.28,
      "expected_db": 8.31,
      "side": "right"
     },
     "pass.tower.2": {
      "distance_at_cue_m": 14.5,
      "lateral_at_cue_m": -12.467,
-     "right_minus_left_db_at_cue": -7.13,
+     "right_minus_left_db_at_cue": -7.34,
      "expected_db": -7.33,
      "side": "left"
     },
     "pass.tower.3": {
      "distance_at_cue_m": 14.189,
      "lateral_at_cue_m": 12.391,
-     "right_minus_left_db_at_cue": 6.91,
+     "right_minus_left_db_at_cue": 7.43,
      "expected_db": 7.51,
      "side": "right"
     }
@@ -349,10 +428,131 @@
      }
     }
    },
-   "environment": "air over the sea"
+   "environment": "open air"
   }
  },
  "repeat_fixture_identical": true,
+ "sea_control": {
+  "pass.tower.1": {
+   "reflection_gain": 0.8,
+   "rows": [
+    {
+     "listener_seconds": 7.227,
+     "path_difference_m": 1.527,
+     "first_notch_hz": 112,
+     "deepest_notch_hz": 111,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": -0.9,
+     "peak_to_notch_db": 27.79
+    },
+    {
+     "listener_seconds": 8.227,
+     "path_difference_m": 3.67,
+     "first_notch_hz": 47,
+     "deepest_notch_hz": 231,
+     "odd_multiple": 5,
+     "deepest_vs_predicted_percent": -0.9,
+     "peak_to_notch_db": 16.71
+    },
+    {
+     "listener_seconds": 9.227,
+     "path_difference_m": 1.911,
+     "first_notch_hz": 90,
+     "deepest_notch_hz": 85,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": -5.3,
+     "peak_to_notch_db": 20.18
+    }
+   ]
+  },
+  "pass.tower.2": {
+   "reflection_gain": 0.8,
+   "rows": [
+    {
+     "listener_seconds": 10.265,
+     "path_difference_m": 0.863,
+     "first_notch_hz": 199,
+     "deepest_notch_hz": 205,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": 3.2,
+     "peak_to_notch_db": 19.28
+    },
+    {
+     "listener_seconds": 11.265,
+     "path_difference_m": 1.243,
+     "first_notch_hz": 138,
+     "deepest_notch_hz": 680,
+     "odd_multiple": 5,
+     "deepest_vs_predicted_percent": -1.4,
+     "peak_to_notch_db": 16.38
+    },
+    {
+     "listener_seconds": 12.265,
+     "path_difference_m": 0.533,
+     "first_notch_hz": 322,
+     "deepest_notch_hz": 290,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": -9.9,
+     "peak_to_notch_db": 21.35
+    }
+   ]
+  },
+  "pass.tower.3": {
+   "reflection_gain": 0.8,
+   "rows": [
+    {
+     "listener_seconds": 13.251,
+     "path_difference_m": 1.06,
+     "first_notch_hz": 162,
+     "deepest_notch_hz": 161,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": -0.4,
+     "peak_to_notch_db": 39.34
+    },
+    {
+     "listener_seconds": 14.251,
+     "path_difference_m": 3.108,
+     "first_notch_hz": 55,
+     "deepest_notch_hz": 56,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": 0.9,
+     "peak_to_notch_db": 19.84
+    },
+    {
+     "listener_seconds": 15.251,
+     "path_difference_m": 1.968,
+     "first_notch_hz": 87,
+     "deepest_notch_hz": 79,
+     "odd_multiple": 1,
+     "deepest_vs_predicted_percent": -9.2,
+     "peak_to_notch_db": 18.86
+    }
+   ]
+  },
+  "passes": {
+   "pass.tower.1": {
+    "distance_at_cue_m": 13.343,
+    "lateral_at_cue_m": 12.391,
+    "right_minus_left_db_at_cue": 7.54,
+    "expected_db": 8.31,
+    "side": "right"
+   },
+   "pass.tower.2": {
+    "distance_at_cue_m": 14.5,
+    "lateral_at_cue_m": -12.467,
+    "right_minus_left_db_at_cue": -7.13,
+    "expected_db": -7.33,
+    "side": "left"
+   },
+   "pass.tower.3": {
+    "distance_at_cue_m": 14.189,
+    "lateral_at_cue_m": 12.391,
+    "right_minus_left_db_at_cue": 6.91,
+    "expected_db": 7.51,
+    "side": "right"
+   }
+  }
+ },
  "under_water": {
   "air": {
    "listener_m": [
@@ -385,11 +585,12 @@
   {
    "clip": "windward-spatial-authored.m4a",
    "seconds": 9.0,
-   "lufs": -16.1,
-   "true_peak_dbtp": -1.7,
-   "aac_true_peak_dbtp": -1.8,
+   "lufs": -18.0,
+   "true_peak_dbtp": -3.6,
+   "aac_true_peak_dbtp": -3.8,
    "samples_at_full_scale": 0,
-   "gain_db": -15.9,
+   "gain_db": -17.8,
+   "aac_lufs": -18.0,
    "balance": {
     "left_minus_right_db": -0.15,
     "correlation": 0.788,
@@ -399,11 +600,12 @@
   {
    "clip": "windward-spatial-fixture.m4a",
    "seconds": 9.0,
-   "lufs": -15.8,
-   "true_peak_dbtp": -1.9,
-   "aac_true_peak_dbtp": -1.8,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.1,
+   "aac_true_peak_dbtp": -4.3,
    "samples_at_full_scale": 0,
-   "gain_db": -16.2,
+   "gain_db": -18.4,
+   "aac_lufs": -18.0,
    "balance": {
     "left_minus_right_db": -0.47,
     "correlation": 0.77,
@@ -413,29 +615,31 @@
   {
    "clip": "windward-spatial-aether.m4a",
    "seconds": 9.0,
-   "lufs": -15.9,
-   "true_peak_dbtp": -2.0,
-   "aac_true_peak_dbtp": -2.0,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.0,
+   "aac_true_peak_dbtp": -3.8,
    "samples_at_full_scale": 0,
-   "gain_db": -16.1,
+   "gain_db": -18.0,
+   "aac_lufs": -18.0,
    "balance": {
-    "left_minus_right_db": -0.26,
-    "correlation": 0.787,
+    "left_minus_right_db": -0.27,
+    "correlation": 0.786,
     "mono_fold_db": -0.49
    }
   },
   {
    "clip": "windward-spatial-passes.m4a",
    "seconds": 28.0,
-   "lufs": -17.5,
-   "true_peak_dbtp": -0.7,
-   "aac_true_peak_dbtp": -0.9,
+   "lufs": -18.0,
+   "true_peak_dbtp": -0.8,
+   "aac_true_peak_dbtp": -0.8,
    "samples_at_full_scale": 0,
-   "gain_db": -9.3,
+   "gain_db": -9.4,
+   "aac_lufs": -18.1,
    "balance": {
-    "left_minus_right_db": -1.99,
-    "correlation": 0.781,
-    "mono_fold_db": -0.55
+    "left_minus_right_db": -2.21,
+    "correlation": 0.776,
+    "mono_fold_db": -0.58
    },
    "segments": {
     "authored": {
@@ -451,9 +655,32 @@
      "rms_dbfs": -8.63
     },
     "aether": {
-     "left_minus_right_db": -1.45,
-     "correlation": 0.817,
-     "mono_fold_db": -0.44,
+     "left_minus_right_db": -2.06,
+     "correlation": 0.807,
+     "mono_fold_db": -0.49,
+     "rms_dbfs": -11.64
+    }
+   }
+  },
+  {
+   "clip": "windward-spatial-sea-control.m4a",
+   "seconds": 18.5,
+   "lufs": -18.0,
+   "true_peak_dbtp": -1.7,
+   "aac_true_peak_dbtp": -1.7,
+   "samples_at_full_scale": 0,
+   "gain_db": -8.8,
+   "aac_lufs": -18.0,
+   "balance": {
+    "left_minus_right_db": -1.71,
+    "correlation": 0.812,
+    "mono_fold_db": -0.47
+   },
+   "segments": {
+    "direct": {
+     "rms_dbfs": -11.64
+    },
+    "sea": {
      "rms_dbfs": -10.45
     }
    }
@@ -481,7 +708,9 @@
   "windward-spatial-authored.m4a": -0.49,
   "windward-spatial-fixture.m4a": -0.53,
   "windward-spatial-aether.m4a": -0.49,
-  "windward-spatial-passes.m4a": -0.55,
+  "windward-spatial-passes.m4a": -0.58,
+  "windward-spatial-sea-control.m4a": -0.47,
   "lastdrop-underwater.m4a": -1.2
- }
+ },
+ "clip_lufs_target": -18
 }

@@ -67,7 +67,20 @@ int main() {
             double mid = (lo + hi) / 2;
             (camera(mid).position.z < at.z ? lo : hi) = mid;
         }
-        printf("tower %d %.17g %.17g %.17g %.17g\n", index, at.x, at.y, at.z, (lo + hi) / 2);
+        // Closest approach: golden-section search for the least distance within a second of the pass.
+        auto distance = [&](double t) {
+            Vec d = at - camera(t).position;
+            return std::sqrt(dot(d, d));
+        };
+        double a = seconds - 1, b = seconds + 1, g = (std::sqrt(5.) - 1) / 2;
+        for (int i = 0; i < 120; ++i) {
+            double c = b - g * (b - a), d = a + g * (b - a);
+            if (distance(c) < distance(d))
+                b = d;
+            else
+                a = c;
+        }
+        printf("tower %d %.17g %.17g %.17g %.17g %.17g\n", index, at.x, at.y, at.z, (lo + hi) / 2, (a + b) / 2);
     }
     // Half-frame knots over 36 s at 24 fps: both coverage ends and every shutter centre.
     for (int tick = 0; tick <= 36 * 48; ++tick) {
