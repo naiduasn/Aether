@@ -68,7 +68,7 @@ python3.12 -S -m unittest -v \
 ## D0.2 · Review and hand off a sunrise edit
 
 Run from the repository root with uv and Python 3.12. The tool reads only the
-[fixture](windward.json). It writes a table or JSON to stdout and can publish a handoff to a new directory. No media is generated.
+[fixture](windward.json). It writes a table or JSON to stdout and can publish a handoff to a new directory. As of D0.3, both modes print warning lines to stderr. JSON also preserves the structured warnings. No media is generated.
 
 ```sh
 uv run --python 3.12.9 python -S director/timeline.py director/windward.json
