@@ -104,10 +104,22 @@ def snapshot(scene_path, doc, args):
     integer(len(data), 1, 65536)
     if len(texels) != tw * th or not all(map(math.isfinite, data)):
         raise ValueError("invalid texture, buffer or camera")
+    channels = linear.RGB
+    if "segments" in scene:
+        segments = scene["segments"]
+        stop = 0
+        for segment in segments:
+            stop = integer(segment["end"], stop + 1, doc["frames"])
+            integer(segment["bounces"], 1, 16)
+        if stop != doc["frames"]:
+            raise ValueError("segments must cover the timeline")
+        channels = linear.GUIDED
+        kernel = b"#define RADIANCE 1\n" + kernel + b"\n" + KERNEL.with_name("radiance.metal").read_bytes()
     source = kernel + b"\n" + shader
     identity = subprocess.check_output([HOST, "--identity"])
     key = {
         "scene": digest(scene_bytes),
+        "channels": list(channels),
         "shader": digest(shader),
         "kernel": digest(kernel),
         "buffer": digest(buffer),
@@ -127,7 +139,7 @@ def snapshot(scene_path, doc, args):
         "fps": doc["fps"],
     }
     payload = source + texels + struct.pack(f"<{len(data)}f", *data)
-    return key, identity, (tw, th, len(data), len(source)), payload, scene["ramp"]
+    return key, identity, (tw, th, len(data), len(source)), payload, scene["ramp"], scene.get("segments", [])
 
 
 def publish(path, write, validate=None):
@@ -149,14 +161,14 @@ def publish_json(path, data):
     publish(path, lambda file: file.write(encode(data)))
 
 
-def publish_frame(path, pixels, w, h):
+def publish_frame(path, pixels, w, h, channels=linear.RGB):
     def verify(tmp):
-        decoded, checksum = linear.read(tmp, w, h)
+        decoded, checksum = linear.read(tmp, w, h, channels)
         if decoded != pixels:
             raise ValueError("linear round trip failed")
         return checksum
 
-    return publish(path, lambda file: linear.write(file, pixels, w, h), verify)
+    return publish(path, lambda file: linear.write(file, pixels, w, h, channels), verify)
 
 
 def cached(path, record, key, w, h):
@@ -164,7 +176,7 @@ def cached(path, record, key, w, h):
         saved = json.loads(record.read_bytes())
         if saved["key"] != key:
             return None
-        pixels, checksum = linear.read(path, w, h)
+        pixels, checksum = linear.read(path, w, h, key["channels"])
         if saved["sha256"] == checksum and saved["pixels"] == digest(pixels):
             return saved
     except (OSError, ValueError, TypeError, KeyError):
@@ -180,7 +192,7 @@ def run(args):
     integer(args.batch, 1, 8)
     if not 0 <= args.start < args.end <= integer(doc["frames"]) or not 0 <= args.shutter <= 1:
         raise ValueError("invalid range or shutter")
-    key, identity, layout, payload, name = snapshot(args.scene, doc, args)
+    key, identity, layout, payload, name, segments = snapshot(args.scene, doc, args)
     fps, a, b = clock(doc, name)
     provenance = {
         "handoff": digest(handoff),
@@ -196,7 +208,8 @@ def run(args):
     w, h = args.width, args.height
     for frame in range(args.start, args.end):
         state, ramp = visual(frame, fps, args.shutter, a, b, doc["cues"][name])
-        inputs = dict(key, frame=frame, visual=state)
+        limit = next((s["bounces"] for s in segments if frame < s["end"]), 0)
+        inputs = dict(key, frame=frame, visual=state, bounces=limit)
         folder = args.output / digest(encode(inputs))
         folder.mkdir(parents=True, exist_ok=True)
         path, record = folder / "linear.exr", folder / "frame.json"
@@ -204,7 +217,7 @@ def run(args):
         reused = saved is not None
         if not reused:
             request = struct.pack(
-                "<12I4d",
+                "<12I4d2I",
                 w,
                 h,
                 frame,
@@ -217,13 +230,15 @@ def run(args):
                 float(args.shutter),
                 args.camera,
                 *ramp,
+                len(key["channels"]),
+                limit,
             )
             result = subprocess.check_output([HOST], input=request + payload)
             if not result.startswith(identity) or digest(HOST.read_bytes()) != key["host"]:
                 raise ValueError("renderer changed during render")
             pixels = memoryview(result)[len(identity) :]
 
-            checksum = publish_frame(path, pixels, w, h)
+            checksum = publish_frame(path, pixels, w, h, key["channels"])
             saved = {
                 "key": inputs,
                 "sha256": checksum,
