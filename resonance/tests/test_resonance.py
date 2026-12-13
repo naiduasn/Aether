@@ -3,6 +3,8 @@ The Windward and Lantern checks need the instruments from `make score` and are s
 Set RESONANCE_REQUIRE_INSTRUMENTS=1 to fail instead of skipping."""
 
 import ast
+import copy
+from fractions import Fraction
 import hashlib
 import importlib.util
 import io
@@ -18,13 +20,15 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
-from resonance import (Bank, Mixer, drift, env, filt, hall, hall_ir, master, pcm_sha256, pitch_of, reverberate,
+from resonance import (At, Bank, Mixer, drift, env, filt, hall, hall_ir, master, pcm_sha256, pitch_of, reverberate,
                        stream, stream_digest, time, write)
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
 WINDWARD = "fce7100c46bd3b5d4f8bcea3ad3012eefefdf514696e01cbe8dac87c7362ae77"  # legacy shared generator
 WINDWARD_V1 = "489170b9d2a7691fb51f599f8a9b44490d5c452bec2be00740fd9b2c3f76e7e8"  # stream contract v1
+WINDWARD_TIMELINE = "41039cf37384d0dbffe938557000b56cec68132f42988dbeeb9f233bf62918fc"  # Director baseline export
+WINDWARD_SUNRISE = "84794878e651d6c2d9cfe5b65d78df60a8a95f0f57894362d45bbb73d3276aa4"  # sunrise at 21.90
 LANTERN = "9e79cc6bd12bc9b82c47a6ca0ea62cab2964d3e456d2f2c8c45079ce27c1b07f"
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
@@ -40,6 +44,19 @@ class Package(unittest.TestCase):
         self.assertTrue(np.allclose(m.send[:5], 0.25 * m.dry[:5]))
         m.add(0.97, np.ones(10), 1, send=0)
         self.assertEqual(np.count_nonzero(m.dry[:, 0]), 8)
+
+    def test_at_adds_signed_offsets_exactly_and_rounds_once_ties_to_even(self):
+        half = Fraction(1, 20)  # half a sample at 10 Hz
+        self.assertEqual([At(5, o).index(10) for o in (-3 * half, -half, half, 3 * half)], [3, 5, 5, 7])
+        self.assertEqual((At(5) - half - half).index(10), 4)  # rounding each step would give 5
+        self.assertEqual((At(5) - 0.26).index(10), 2)
+        m = Mixer(1, 10)
+        m.add(At(5) - 3 * half, np.ones(2), 1, send=0)
+        self.assertEqual(np.flatnonzero(m.dry[:, 0]).tolist(), [3, 4])
+        with self.assertRaises(TypeError):
+            At(5) + At(1)
+        with self.assertRaises(TypeError):
+            At(5.0)
 
     def test_play_at_unity_ratio_returns_the_sample_under_its_envelope(self):
         m = Mixer(1, 1000)
@@ -281,6 +298,15 @@ class Fetch(unittest.TestCase):
         self.assertNotIn("assert", (MUSIC / "fetch.py").read_text())
 
 
+def load(name):
+    """A Windward module by file. sunrise imports edits and score from the music folder."""
+    sys.path.insert(0, str(MUSIC))
+    spec = importlib.util.spec_from_file_location(f"windward_{name}", MUSIC / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def render(cmd, cwd):
     subprocess.run([sys.executable, *cmd], cwd=cwd, check=True, stdout=subprocess.DEVNULL)
 
@@ -355,10 +381,136 @@ class Examples(unittest.TestCase):
                         self.assertGreater(r["unaffected_changed"], 10)
                         self.assertEqual(r["room_ir_identical"], name == "reorder")
 
+    def test_director_sunrise_edit_moves_every_linked_event_and_knot_by_24000_samples(self):
+        sunrise = load("sunrise")
+        with tempfile.TemporaryDirectory() as d:
+            r = sunrise.prove(Path(d) / "out", instruments=MUSIC / "instruments")
+        self.assertEqual(r["master_pcm_sha256"]["default"], WINDWARD_V1)
+        self.assertEqual(r["master_pcm_sha256"]["before"], WINDWARD_TIMELINE)
+        self.assertEqual(r["master_pcm_sha256"]["after"], WINDWARD_SUNRISE)
+        self.assertEqual(len(r["warnings"]), 4)  # kept: two overlaps and two late ticks still play
+        self.assertIn("--review", r["unreviewed_export_refused"])
+        for cut, sample in (("before", 1027200), ("after", 1051200)):
+            self.assertEqual(r["director"][cut], {"sunrise_sample": sample, "grid_tick0_lead": -1200, "crash_lead": -480,
+                                                  "gong_lead": -480, "reveal_ticks_sounding": [0, 3, *range(6, 14)]})
+        linked, fixed = r["linked"], r["fixed"]
+        self.assertEqual((linked["events"], linked["moved_exactly_24000_samples"], linked["contributions"]), (40, 40, 48))
+        self.assertEqual((fixed["events"], fixed["identical"]), (501, 501))
+        self.assertTrue(all(a == b > 0 for a, b in fixed["identical_of_group"].values()))
+        self.assertTrue(fixed["room_ir_identical"])
+        self.assertEqual({k: (v["moved_24000"], v["other"]) for k, v in r["knots"].items()},
+                         {"music": (2, 0), "wet": (2, 0), "mix": (3, 0)})
+        pre = r["premaster"]
+        self.assertLess(pre["mix_max_abs_difference_before_onset"], 2.0**-23)  # FFT roundoff only
+        self.assertGreaterEqual(pre["first_mix_difference_above_1_lsb_sample"], pre["onset_sample"])
+        same = r["timeline_baseline_vs_default"]
+        self.assertEqual((same["events_identical"], same["differ"]), (541, []))
+        self.assertLess(same["mix_max_abs_difference"], 2.0**-23)
+
+    def test_moving_the_reveal_row_keeps_its_grid_lead_and_late_violas(self):
+        edits = load("edits")
+
+        def later(cues):
+            rows = cues["bars"]
+            i = next(k for k, row in enumerate(rows) if row[0] == "orchestra.bar")
+            rows[i] = (rows[i][0], 21.90, *rows[i][2:])
+
+        with mock.patch.dict(edits.EDITS, {"later": (later, [])}):
+            before, after = (edits.run("v1", e, MUSIC / "instruments")["parts"] for e in (None, "later"))
+        ticks = sorted(int(e.rsplit(".", 1)[1]) for e in after if e.startswith("orchestra.bar.tick."))
+        self.assertEqual(ticks, [0, 3, *range(6, 14)])  # R0.1a added violas on 0-5 and lost the 25 ms lead
+        for eid, parts in after.items():
+            if eid.startswith("orchestra.bar."):
+                self.assertEqual(parts, [(a + 24000, *rest) for a, *rest in before[eid]], eid)
+
+    def test_director_mute_is_honored_and_bad_exports_are_refused(self):
+        score = load("score")
+        sunrise = load("sunrise")
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+
+            def cut(name, change=None, *edit):
+                data = json.loads((ROOT / "director/windward.json").read_text())
+                if change:
+                    change({row["id"]: row for row in data["bindings"]}, data)
+                (d / f"{name}.json").write_text(json.dumps(data))
+                subprocess.run([sys.executable, "-S", ROOT / "director/timeline.py", d / f"{name}.json", "--export",
+                                d / name, *edit], check=True, capture_output=True)
+                return d / name
+
+            sunrise.export(d / "before")
+            sunrise.export(d / "after", "--set", "sunrise", "21.90")
+            for args, message in [((d / "after",), "pass --review"),
+                                  ((d / "after", None, sunrise.BASELINE), "stale export"),
+                                  ((d / "after", sunrise.SUNRISE, ""), "different revisions"),
+                                  ((d / "after", "", sunrise.SUNRISE), "different revisions"),
+                                  ((d / "before", sunrise.SUNRISE), "stale export"),
+                                  ((d / "before", sunrise.BASELINE, sunrise.SUNRISE), "different revisions"),
+                                  ((d / "missing",), "manifest.json")]:
+                with self.subTest(args=args), self.assertRaisesRegex(ValueError, message):
+                    score.timeline(*args)
+            score.timeline(d / "after", sunrise.SUNRISE, sunrise.SUNRISE)
+            tampered = d / "after" / "resonance.json"
+            tampered.write_bytes(tampered.read_bytes().replace(b"1051200", b"1051201", 1))
+            with self.assertRaisesRegex(ValueError, "SHA-256"):
+                score.timeline(d / "after", reviewed=sunrise.SUNRISE)
+
+            def drop_crash(bindings, data):
+                data["bindings"].remove(bindings["sound.crash"])
+
+            def split_mix(bindings, data):
+                data["checks"]["joins"] = []
+                bindings["bus.mix_decay"]["offsets_seconds"][0] = "0.10"
+
+            for name, change, message in [
+                ("nogrid", lambda b, data: data["checks"].update(grids=[]), "sound.grid needs 14"),
+                ("shortgrid", lambda b, data: data["checks"]["grids"][0].update(count=13), "sound.grid needs 14"),
+                ("gap", split_mix, "must share a knot"),
+                ("rate", lambda b, data: data.update(sample_rate_hz=44100), "unsupported clock"),
+                ("long", lambda b, data: data.update(duration_seconds="37"), "unsupported clock"),
+                ("crash", drop_crash, r"missing.*sound\.crash"),
+                ("kind", lambda b, data: b["sound.drum"].update(kind="span", offsets_seconds=["0", "+0.1"]), "sound.drum"),
+                ("span", lambda b, data: b["orchestra.bar"].update(offsets_seconds=["0", "+2.50"]), "spans 120000"),
+            ]:
+                with self.subTest(name), mock.patch.object(score, "Bank") as bank:
+                    with self.assertRaisesRegex(ValueError, message):
+                        score.render(timeline=score.timeline(cut(name, change)), instruments=MUSIC / "instruments")
+                    bank.assert_not_called()
+
+            # A mute ending at project end carries sample_end_exclusive instead of cue_sample.
+            end = cut("end", lambda b, data: b["grid.mute"].update(times_seconds=["34", "36"]))
+            with mock.patch.object(score, "Bank", side_effect=RuntimeError("ready to load")):
+                with self.assertRaisesRegex(RuntimeError, "ready to load"):
+                    score.render(timeline=score.timeline(end))
+
+            def mute(bindings, data):
+                bindings["grid.mute"]["times_seconds"] = ["21.3", "21.5625"]  # open: tick 1 sits on the end
+
+            folder = cut("mute", mute)
+            revision = json.loads((folder / "report.json").read_text())["revision"]
+            with self.assertRaisesRegex(ValueError, "pass --review"):
+                score.timeline(folder)
+            heard = set()
+            score.render(tap=lambda eid, *rest: heard.add(eid), instruments=MUSIC / "instruments",
+                         timeline=score.timeline(folder, reviewed=revision))
+            ticks = sorted(int(e.rsplit(".", 1)[1]) for e in heard if e.startswith("orchestra.bar.tick."))
+            self.assertEqual(ticks, [3, *range(6, 14)])
+
+    def test_performance_ids_from_two_sources_are_rejected_but_layers_are_not(self):
+        score = load("score")
+        for eid, source in (("chimes", "fixed"), ("bar.A.bass", "bars")):
+            cues = copy.deepcopy(score.CUES)
+            cues["intro"].append((eid, 1.0, 60, 0.2, 1))
+            with self.subTest(eid), self.assertRaisesRegex(ValueError, f"'{eid}' comes from both .*{source}"):
+                score.render(cues, instruments=MUSIC / "instruments")
+        cues = copy.deepcopy(score.CUES)
+        cues["intro"].append(("bar.A.layer", 1.0, 60, 0.2, 1))  # a new performance beside bar.A, not a collision
+        heard = set()
+        score.render(cues, tap=lambda eid, *rest: heard.add(eid), instruments=MUSIC / "instruments")
+        self.assertTrue({"bar.A.layer", "bar.A.bass", "sound.air_high.left", "sound.air_high.right"} <= heard)
+
     def test_duplicate_piano_id_is_rejected_even_without_random_draws(self):
-        spec = importlib.util.spec_from_file_location("windward_score", MUSIC / "score.py")
-        score = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(score)
+        score = load("score")
         row = score.CUES["intro"][0]
         with self.assertRaisesRegex(ValueError, "duplicate event ID: intro.1"):
             score.render({"intro": [row, row]})

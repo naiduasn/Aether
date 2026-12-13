@@ -7,12 +7,19 @@ from its own resonance.stream(SEED, id, purpose), and the room has its own strea
 reordering or retiming one cue leaves every other performance and the hall response unchanged.
 --streams legacy replays the original single shared generator in its original draw order and reproduces
 the original PCM.
+
+--timeline DIR plays a verified Director D0.4 export instead of the authored reveal times. Linked sounds and
+automation knots start at Director's integer samples, and only the score's own musical offsets are added,
+rounded once, ties to even. Exports with warnings are refused unless --review names their exact revision.
 """
 
 import argparse
+from fractions import Fraction
+from pathlib import Path
+import sys
 
 import numpy as np
-from resonance import Bank, Mixer, drift, env, filt, freq, hall_ir, partials, pi, reverberate, rms, stream, write
+from resonance import At, Bank, Mixer, drift, env, filt, freq, hall_ir, partials, pi, reverberate, rms, stream, write
 from resonance import master as finish, noise as band_noise, norm, time as seconds
 
 SEED = 1961
@@ -217,10 +224,62 @@ CUES = {
 }
 ROOM = "room.hall"
 
+# Orchestration roles by bar ID, never by time, so a retimed bar keeps its parts.
+REVEAL = "orchestra.bar"  # the grid leads the bar by GRID_LEAD and violas wait for step 6
+DAYLIGHT = {REVEAL, "bar.G", "bar.H", "bar.I", "bar.J", "bar.K", "bar.L", "bar.M"}  # D major orchestration
+NO_TROMBONE = {"bar.A", "bar.B"}
+SPARSE = {"bar.A"}  # violas on even steps only
+GRID_LEAD = Fraction("-0.025")  # matches Director's sound.grid offset
+GRID_STEP = 0.1875
+GRID_MUTE = (20.34, 21)  # open interval, Director's grid.mute
+GRID_END = 32.7  # no grid steps after this, for any bar
 
-def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
-    """Render the score. Returns the buses, the pre-master mix, the master and the room impulse response.
-    tap(event_id, bus, first_sample, pair, send), if given, sees every contribution exactly as summed."""
+# Bus automation: (seconds, value, Director cue and point index, or None for a fixed knot).
+MUSIC_BUS = [(0, 1.23, None), (5.8, 1.12, None), (6.2, 1, None), (20.50, 1, ("bus.music_hush", 0)),
+             (20.74, 0.16, ("bus.music_hush", 1)), (21.27, 0.16, ("bus.music", 0)), (21.4, 1, ("bus.music", 1)),
+             (34, 1, ("bus.music_end", 0)), (35.85, 0.01, ("bus.music_end", 1))]
+WET_BUS = [(0, 1, ("bus.reverb_extent", 0)), (20.50, 1, ("bus.wet_hush", 0)), (20.92, 0.29, ("bus.wet_hush", 1)),
+           (21.35, 0.32, ("bus.reverb", 0)), (21.8, 1, ("bus.reverb", 1)), (36, 1, ("bus.reverb_extent", 1))]
+MIX_BUS = [(0, 1.03, None), (6, 1, None), (15, 0.97, None), (18, 0.94, None), (20.55, 0.89, ("bus.mix_before", 0)),
+           (21.08, 0.73, ("bus.mix_attack", 0)), (21.36, 1.39, ("bus.mix_attack", 1)),  # = bus.mix_decay start
+           (22.67, 1.29, ("bus.mix_decay", 1)), (23.8, 1.03, ("bus.mix_after", 0)), (30, 1.07, None),
+           (32.89, 0.94, None), (33, 1.12, None), (35.9, 1, None)]
+
+# Every resonance cue in a Director export, by kind. An export must supply exactly these.
+DIRECTOR = (dict.fromkeys(["orchestra.bar", "sound.melody", "bus.reverb_extent"], "span") | {"grid.mute": "open_span"}
+            | dict.fromkeys(["bus.music", "bus.reverb", "bus.mix_attack", "bus.mix_decay", "bus.music_hush",
+                             "bus.wet_hush", "bus.music_end"], "linear")
+            | dict.fromkeys(["sound.drum", "sound.cymbal", "sound.bass_release", "sound.grid", "sound.crash",
+                             "sound.gong", "sound.air_high", "sound.air_low", "sound.air_swell", "sound.noise_swell",
+                             "paper.flutter", "melody.next", "orchestra.next", "bus.mix_before", "bus.mix_after",
+                             *(f"pass.tower.{i}" for i in (1, 2, 3)), *(f"pass.gate.{i}" for i in (1, 2, 3)),
+                             *(f"pass.fleet.{i}" for i in range(1, 6))], "point"))
+# A Director cue times the performance of the same ID, except these. Seed keys never change.
+PERFORMANCE = {"melody.next": "dawn.2", "orchestra.next": "bar.G"}
+
+
+def timeline(folder, expected=None, reviewed=None):
+    """Verify a Director D0.4 export with Director's own reader and return its resolved sound inputs.
+    Warnings are refused unless reviewed names the export's revision. expected rejects any other revision."""
+    if expected is not None and reviewed is not None and expected != reviewed:
+        raise ValueError("--expected-revision and --review name different revisions")
+    sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+    try:
+        from director.sync import load
+    finally:
+        sys.path.pop(0)
+
+    try:
+        report, jobs = load(Path(folder), reviewed is not None, reviewed if reviewed is not None else expected)
+    except (KeyError, TypeError, OSError, RecursionError) as error:
+        raise ValueError(f"invalid Director export: {error!r}") from error
+    return dict(jobs["resonance"], revision=report["revision"], warnings=report["warnings"])
+
+
+def render(cues=CUES, streams="v1", tap=None, instruments="instruments", timeline=None):
+    """Render the score. Returns the buses, the pre-master mix, the master, the room impulse response and the
+    automation knots. tap(event_id, bus, first_sample, pair, send), if given, sees every contribution exactly
+    as summed. timeline, from timeline(), places linked events and knots at Director's integer samples."""
     if streams not in ("v1", "legacy"):
         raise ValueError(f"streams must be 'v1' or 'legacy', not {streams!r}")
     ids = set()
@@ -232,21 +291,102 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
     shared = np.random.default_rng(SEED)  # legacy: one generator, in the original draw order
     used = set()
     current = [None]
+    owner, claims = [None], {}
+
+    def rows(table):
+        """Rows of one table. Every performance ID derived while a row plays belongs to that row."""
+        for row in cues[table]:
+            owner[0] = (table, row[0])
+            yield row
+        owner[0] = None
+
+    def on(eid):
+        """Attribute what follows to eid. Layers of one row or fixed sound share IDs; two sources never do."""
+        source = owner[0] or ("fixed", eid)
+        if claims.setdefault(eid, source) != source:
+            raise ValueError(f"performance ID {eid!r} comes from both {claims[eid]} and {source}")
+        current[0] = eid
 
     def draws(eid, purpose):
         """The generator for one event and purpose. Each pair is drawn once per render."""
         if (eid, purpose) in used:
             raise ValueError(f"stream {eid!r}/{purpose!r} requested twice: IDs must be unique")
         used.add((eid, purpose))
-        current[0] = eid
+        on(eid)
         return shared if streams == "legacy" else stream(SEED, eid, purpose)
-
-    def on(eid):
-        current[0] = eid
 
     time = lambda d: seconds(d, R)
     T = time(36)
     mixer = Mixer(36, R)
+    link, unused, mute, ticks = {}, set(), GRID_MUTE, None
+
+    def muted(at):
+        """Inside the open grid mute or after the end of the grid. A Director sample is compared as a sample."""
+        if isinstance(at, At):
+            a = at.index(R)
+            return mute_samples[0] < a < mute_samples[1] or a > GRID_END * R
+        return mute[0] < at < mute[1] or at > GRID_END
+
+    if timeline is not None:
+        clock = (timeline["duration_seconds"], timeline["sample_rate_hz"], timeline["samples_per_channel"])
+        if clock != ([36, 1], R, mixer.n):
+            raise ValueError(f"unsupported clock {clock}: this score needs 36 s at {R} Hz, {mixer.n} samples")
+        kinds = {name: cue["kind"] for name, cue in timeline["cues"].items()}
+        if kinds != DIRECTOR:
+            wrong = sorted(k for k in kinds.keys() | DIRECTOR.keys() if kinds.get(k) != DIRECTOR.get(k))
+            raise ValueError(f"Director cues missing, unexpected or of another kind: {wrong}")
+
+        def point(name, i):
+            return timeline["cues"][name]["points"][i]
+
+        def sample(name, i):
+            p = point(name, i)
+            return p["cue_sample"] if "cue_sample" in p else p["sample_end_exclusive"]
+
+        # A valid Director export may use different checks than this score.
+        # Validate the required grid and the single shared mix knot before loading audio.
+        ticks = timeline["cues"]["sound.grid"].get("ticks")
+        lengths = {row[0]: row[2] for row in cues["bars"]}
+        lengths.update({row[0]: row[3] for row in cues["dawn"]})
+        for name in (REVEAL, "sound.melody"):
+            if name not in lengths:
+                raise ValueError(f"Director cue with no performance in this score: {name}")
+            duration = sample(name, 1) - sample(name, 0)
+            if duration != round(lengths[name] * R):
+                raise ValueError(f"{name} spans {duration} samples but the score plays it for {lengths[name]} s")
+        steps = round(lengths[REVEAL] / GRID_STEP)
+        if not ticks or len(ticks) != steps:
+            raise ValueError(f"sound.grid needs {steps} Director ticks for {REVEAL}")
+        if point("bus.mix_attack", 1) != point("bus.mix_decay", 0):
+            raise ValueError("bus.mix_attack and bus.mix_decay must share a knot")
+        for name, kind in DIRECTOR.items():
+            if kind in ("point", "span") and name not in ("sound.grid", "bus.reverb_extent", "bus.mix_before",
+                                                          "bus.mix_after"):
+                link[PERFORMANCE.get(name, name)] = name
+        unused = set(link)
+        mute = tuple(float(Fraction(*point("grid.mute", i)["seconds"])) for i in (0, 1))
+        mute_samples = tuple(sample("grid.mute", i) for i in (0, 1))
+
+    def when(eid, at):
+        """Director's sample for a linked performance, else the authored seconds. A linked span keeps its length."""
+        if eid not in link:
+            return at
+        unused.discard(eid)
+        return At(sample(link[eid], 0))
+
+    def curve(knots, name):
+        values = [v for _, v, _ in knots]
+        if timeline is None:
+            xs = [t for t, _, _ in knots]
+            curves[name] = [t * R for t in xs]
+            return np.interp(T, xs, values)[:, None]
+        xs = [t * R if ref is None else sample(*ref) for t, _, ref in knots]
+        if any(b <= a for a, b in zip(xs, xs[1:])):
+            raise ValueError(f"{name} automation knots are out of order: {xs}")
+        curves[name] = xs
+        return np.interp(np.arange(mixer.n), xs, values)[:, None]
+
+    curves = {}
     if tap:
         mixer.tap = lambda bus, a, pair, send: tap(current[0], "fx" if bus is fx else "dry", a, pair, send)
     music = mixer.dry
@@ -332,17 +472,18 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
         mixer.play(bank.load("EthnicLargeSticks_hit_f_1"), at + 0.006, 0.68 + rng.uniform(-0.05, 0.05), 1.2, v * 0.31, -0.47, 0.001, 0.49, 0.6, 6300)
         mixer.play(bank.load("tenor_f_1"), at - 0.014, 0.66 + rng.uniform(-0.04, 0.04), 1.2, v * 0.46, 0.47, 0.001, 0.59, 0.6, 7900)
 
-    for eid, start, p, v, d in cues["intro"]:
+    for eid, start, p, v, d in rows("intro"):
         piano(eid, start, p, v, d)
-    for eid, st, root, ch in cues["prologue"]:
+    for eid, st, root, ch in rows("prologue"):
         bass(eid + ".bass", st, root, 3, 0.142)
         for p, pan in zip(ch, [0.54, -0.61, -0.28, 0.46]):
             pad(f"{eid}.pad.{p}", st + 0.07, p, 3, 0.041, pan)
         line(eid + ".cello", "ce1", st + 0.16, root + 12, 2.9, 0.137, 0.29, 0.74, 0.67, (0.19, 1, 0.82))
     line("prologue.violin", "vn1", 1.55, 66, 4.6, 0.139, -0.5, 0.8, 0.62, (0.14, 0.45, 0.81, 1))
     line("prologue.cello", "ce1", 3, 59, 3, 0.15, 0.35, 1, 0.5, (0.29, 0.67, 1))
-    for bid, st, d, root, ch, ost, v in cues["bars"]:
-        final = st >= 21
+    for bid, st, d, root, ch, ost, v in rows("bars"):
+        st = when(bid, st)
+        final = bid in DAYLIGHT
         bass(bid + ".bass", st, root, d, 0.48 * v)
         for j, p in enumerate(ch):
             pan = [0.21, -0.28, 0.53, -0.56, 0.29][j]
@@ -365,20 +506,23 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
                 (0.65, 1, 0.88, 0.97),
             )
             pad(f"{bid}.pad.{p}", st, p, d, 0.072 * v, -pan)
-        if st >= 12:
+        if bid not in NO_TROMBONE:
             line(bid + ".trombone", "tb", st, root + 12, d, 0.24 * v, -0.19, 0.29, 0.34, (0.54, 1, 0.92), cut=4200)
         if final:
             line(bid + ".horn", "hn2", st, ch[1], d, 0.21 * v, -0.41, 0.21, 0.32, (0.8, 1, 0.87))
             piano(bid + ".piano", st + 0.03, ch[-1] + 12, 0.33 * v, min(2.8, d + 1))
         if bid == "bar.M":
             continue  # The final chord has no grid, regardless of table order.
-        for i in range(round(d / 0.1875)):
-            if st == 21.40:
-                at = 21.375 + i * 0.1875
+        steps = round(d / GRID_STEP)
+        for i in range(steps):
+            if bid == REVEAL and isinstance(st, At):  # Director's ticks already include the lead
+                at = At(ticks[i]["cue_sample"])
+                if ticks[i]["muted"] or at.sample > GRID_END * R:
+                    continue
             else:
-                at = st + i * 0.1875
-            if at > 20.34 and at < 21 or at > 32.7:
-                continue
+                at = (float(Fraction(repr(st)) + GRID_LEAD) if bid == REVEAL else st) + i * GRID_STEP
+                if muted(at):
+                    continue
             tick = f"{bid}.tick.{i}"  # grid step within the bar
             vol = v * draws(tick, "velocity").uniform(0.92, 1.07)
             if i in (0, 3, 6, 8, 11, 14):
@@ -395,9 +539,9 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
                     0.4,
                     4900,
                 )
-            if st < 9 and i % 2:
+            if bid in SPARSE and i % 2:
                 continue
-            if st == 21.40 and i < 6:
+            if bid == REVEAL and i < 6:
                 continue
             p = ost[[2, 3, 2, 4, 3, 2, 5, 4, 2, 3, 4, 2, 3, 5, 4, 3][i]]
             gain = [0.35, 0.18, 0.21, 0.31, 0.18, 0.19, 0.28, 0.19][i % 8]
@@ -414,26 +558,27 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
                 7200,
             )
 
-    for mid, at, p, d, v in cues["memory"]:
+    for mid, at, p, d, v in rows("memory"):
         line(mid + ".lead", "ce3" if p < 66 else "vn2", at, p, d, v, -0.22, 0.17, 0.29)
         line(mid + ".horn", "hn1", at, p - 12, d, v * 0.62, 0.34, 0.21, 0.25)
         piano(mid + ".piano", at, p + 12, 0.27, min(d + 1.3, 2.7))
-    for mid, at, p, d, v in cues["dawn"]:
+    for mid, at, p, d, v in rows("dawn"):
+        at = when(mid, at)
         line(mid + ".lead", "vn2", at, p, d, v, -0.28, 0.145, 0.285, (0.78, 1, 0.83), cut=8100)
         line(mid + ".double", "vn1", at, p - 0.065, d, 0.42 * v, 0.58, 0.20, 0.36, (0.64, 1, 0.77), 0.63)
         line(mid + ".horn", "hn2" if p <= 76 else "hn1", at, p - 12, d, v * 0.66, 0.13, 0.14, 0.23, (0.78, 1, 0.93))
         line(mid + ".cello", "ce3", at, p - 24, d, v * 0.50, 0.34, 0.16, 0.21)
         piano(mid + ".piano", at + 0.006, p, 0.31, d + 1.2)
-    for eid, at, p, v, d in cues["coda"]:
+    for eid, at, p, v, d in rows("coda"):
         piano(eid, at, p, v, d)
-    for eid, at, v in cues["drums"]:
-        hit(eid, at, v)
-    for eid, at, v in cues["taps"]:
+    for eid, at, v in rows("drums"):
+        hit(eid, when(eid, at), v)
+    for eid, at, v in rows("taps"):
         hit(eid, at, v, False)
-    for eid, at, v in cues["cymbals"]:
-        cym(eid, at, v, 4.5)
-    play("sound.crash", "crash_hit_ff_loose", 21.39, 0.75, 5, 0.14, -0.25, 0.002, 1, 0.74, 13700)
-    play("sound.gong", "gong_hit_f", 21.39, 0.69, 5, 0.2, -0.1, 0.006, 1.4, 0.78, 3800)
+    for eid, at, v in rows("cymbals"):
+        cym(eid, when(eid, at), v, 4.5)
+    play("sound.crash", "crash_hit_ff_loose", when("sound.crash", 21.39), 0.75, 5, 0.14, -0.25, 0.002, 1, 0.74, 13700)
+    play("sound.gong", "gong_hit_f", when("sound.gong", 21.39), 0.69, 5, 0.2, -0.1, 0.006, 1.4, 0.78, 3800)
     play("chimes", "windchimes_slowDesc1", 23.62, 1.12, 5, 0.056, 0.52, 0.65, 1.6, 0.91, 11800)
 
     def air(eid, at, len_, amount, pan, lo, hi, attack, release):
@@ -445,7 +590,8 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
         add(at, src, amount * env(t, attack, release), pan, 0.18, fx)
 
     for p in [-0.85, 0.85]:
-        for eid, at, len_, amount, lo, hi, attack, release in cues["air"]:
+        for eid, at, len_, amount, lo, hi, attack, release in rows("air"):
+            at = when(eid, at)
             air(f"{eid}.{'left' if p < 0 else 'right'}", at, len_, amount, p, lo, hi, attack, release)
 
     # Sharp little crinkles over low, slowly shifting flaps of paper
@@ -464,8 +610,8 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
             )
             add(tt, x, amp * env(t, 0.002, 0.046) * np.exp(-t / a), pan, 0.25, fx)
 
-    for eid, at, g, p in cues["flutters"]:
-        flutter(eid, at, g, p)
+    for eid, at, g, p in rows("flutters"):
+        flutter(eid, when(eid, at), g, p)
 
     # Relative motion of the camera past a resonant tower and its wake.
     def passby(eid, at, side, g, width=0.29, gate=False, fp=55):
@@ -500,8 +646,8 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
             width * 1.1,
         )
 
-    for eid, at, side, g, w, gate, p in cues["passes"]:
-        passby(eid, at, side, g, w, gate, p)
+    for eid, at, side, g, w, gate, p in rows("passes"):
+        passby(eid, when(eid, at), side, g, w, gate, p)
     # The gate. A rising pitch converges onto a bright suspended A.
     t = time(5.69)
     f0 = freq(45) * 2 ** (t / 5.69 * 2 - 1)
@@ -517,12 +663,12 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
         y += 0.4 * noise(rng, t, 320, 3500) + 0.28 * noise(rng, t, 2100, 8700)
         add(14.98, y, 0.52 * (t / t[-1]) ** 2 * env(t, 1, 0.13), p, 0.47, fx)
     air("gate.rumble", 17.21, 3.44, 0.31, 0, 25, 83, 3.36, 0.064)
-    air("sound.air_swell", 20.97, 0.48, 0.25, 0.19, 130, 1820, 0.39, 0.09)
+    air("sound.air_swell", when("sound.air_swell", 20.97), 0.48, 0.25, 0.19, 130, 1820, 0.39, 0.09)
     # Long sweeping release.
     on("sound.bass_release")
     t = time(4.7)
     add(
-        21.4,
+        when("sound.bass_release", 21.4),
         np.sin(
             2 * pi * (t * 33 + 0.67 * (1 - np.exp(-19 * t)) + 5 * (1 - np.exp(-t * 2.9)))
         ),
@@ -531,11 +677,11 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
         0.16,
         fx,
     )
-    for eid, at, span, g in cues["swells"]:
+    for eid, at, span, g in rows("swells"):
         rng = draws(eid, "noise")
         t = time(span)
         add(
-            at,
+            when(eid, at),
             noise(rng, t, 410, 9900),
             g * (t / span) ** 2.1 * env(t, 0.2, 0.046),
             -0.16,
@@ -546,34 +692,39 @@ def render(cues=CUES, streams="v1", tap=None, instruments="instruments"):
     ir = hall_ir(draws(ROOM, "impulse"), R)
     wet = reverberate(mixer.send, ir, R)
     # Stereo bus, hold the breath before the reveal
-    music *= np.interp(
-        T,
-        [0, 5.8, 6.2, 20.50, 20.74, 21.27, 21.4, 34, 35.85],
-        [1.23, 1.12, 1, 1, 0.16, 0.16, 1, 1, 0.01],
-    )[:, None]
-    wet *= np.interp(T, [0, 20.50, 20.92, 21.35, 21.8, 36], [1, 1, 0.29, 0.32, 1, 1])[
-        :, None
-    ]
+    if unused:
+        raise ValueError(f"Director cues with no performance in this score: {sorted(unused)}")
+    music *= curve(MUSIC_BUS, "music")
+    wet *= curve(WET_BUS, "wet")
     mix = music + fx + wet * WET_GAIN[streams]
-    mix *= np.interp(
-        T,
-        [0, 6, 15, 18, 20.55, 21.08, 21.36, 22.67, 23.8, 30, 32.89, 33, 35.9],
-        [1.03, 1, 0.97, 0.94, 0.89, 0.73, 1.39, 1.29, 1.03, 1.07, 0.94, 1.12, 1],
-    )[:, None]
+    mix *= curve(MIX_BUS, "mix")
     mix = filt(mix, 28, "high")
     mix += 0.18 * filt(mix, 3200, "high", 1)
     mix += 0.105 * filt(mix, 130, "low")
     mix *= env(T, 0.13, 1.62)[:, None]
     # Gentle linked slow compression, followed by soft clipping and lookahead ceiling.
-    return {"music": music, "fx": fx, "wet": wet, "mix": mix, "master": finish(mix, R), "ir": ir}
+    return {"music": music, "fx": fx, "wet": wet, "mix": mix, "master": finish(mix, R), "ir": ir, "knots": curves}
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--streams", choices=("v1", "legacy"), default="v1")
     ap.add_argument("--out", default="score.wav")
+    ap.add_argument("--timeline", type=Path, help="a Director D0.4 export directory to play")
+    ap.add_argument("--expected-revision", help="refuse any other export revision")
+    ap.add_argument("--review", metavar="REVISION", help="accept the warnings of exactly this export revision")
     args = ap.parse_args()
-    out = render(streams=args.streams)
+    if (args.expected_revision is not None or args.review is not None) and not args.timeline:
+        ap.error("--expected-revision and --review need --timeline")
+    try:
+        cut = args.timeline and timeline(args.timeline, args.expected_revision, args.review)
+        out = render(streams=args.streams, timeline=cut or None)
+    except ValueError as error:
+        ap.error(str(error))
+    if cut:
+        print("Timeline", cut["revision"], "with", len(cut["warnings"]), "reviewed warnings", flush=True)
+        for w in cut["warnings"]:
+            print("WARNING", w["message"], flush=True)
     music, fx, wet, mix, master = (out[k] for k in ("music", "fx", "wet", "mix", "master"))
     print("Streams", args.streams, flush=True)
     print("Stems rms", *(round(rms(x), 3) for x in [music, fx, wet, mix]), flush=True)

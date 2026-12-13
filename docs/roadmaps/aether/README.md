@@ -73,9 +73,9 @@ Use the resumable Core path for thin-lens shots with per-segment water limits, a
 
 ### 0.4 · Cinema
 
-Start alongside Radiance after Core. Evaluate the camera path in double precision on the CPU and position geometry relative to a local origin. Keep camera position, direction, focus and exposure continuous when changing coordinate systems.
+[The Last Drop](../../../examples/lastdrop/) runs alongside Radiance. A double-precision CPU camera moves from an 8.8 mm focus distance to 36,500 km. Metal receives local coordinates. Camera, listener and droplet motion, pinhole projection and an illustrative impact marker can be exported without Metal.
 
-**Proof** — Render the full move at 960 pixels wide with simple materials. Inspect every scale transition for jumps, jitter and changing silhouettes. Compare the CPU-only motion export to the transforms supplied to the renderer.
+**Proof** — [Watch the 60-second clay animatic](../../../examples/lastdrop/proof/journey.mp4) at 960 × 402 and 24 fps. The [precision control](../../../examples/lastdrop/proof/comparison.png) shows the opening with absolute and rebased float positions. All 1,440 shutter centres matched the exported transforms after float conversion, including 60 changes of origin. A fixed pole also suffices for this move. A separate [CPU test](../../../examples/lastdrop/remote.cpp) checks coordinate packing for a 1.35 mm separation 64 km from the pole. The terrain shader still uses pole-relative positions. See the example for decoded transition checks, costs and limits.
 
 ### 0.5 · Atmosphere
 
