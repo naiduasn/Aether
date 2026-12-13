@@ -10,9 +10,13 @@
 
 [foley.py](../../../resonance/src/resonance/foley.py) synthesizes droplet impacts on a leaf or water, leaf rustle, rain, a flowing stream, wind and thunder, with intensity, surface and duration controls and a random stream per event. [The Last Drop opening](../../../examples/lastdrop/foley.md) times a quiet leaf, the falling bead and its stream impact from the Cinema export, without music, and renders separate effects and ambience stems. R0.4 merged in #14.
 
-**Current baseline — R0.5 Spatial audio**
+**R0.5 Spatial audio**
 
-[spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. They move the same way along a CPU export of the film's own camera. D0.3's strict fixture refuses that export. Director's opt-in `windward.aether.1` profile accepts it, and the profile reports its camera crossing each tower 375, 2,943 and 3,686 samples after the authored cues. The next priority is R0.6 Conductor. Keep audio rendering independent of Metal.
+[spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. They move the same way along a CPU export of the film's own camera. D0.3's strict fixture refuses that export. Director's opt-in `windward.aether.1` profile accepts it, and the profile reports its camera crossing each tower 375, 2,943 and 3,686 samples after the authored cues. R0.5 merged in #16.
+
+**Current baseline — R0.6 Conductor**
+
+[conductor.py](../../../resonance/src/resonance/conductor.py) turns authored picture beats into arrangement, orchestration, dynamics and silence. [Ascent and Release](../../../examples/lastdrop/conductor.md) score Atmosphere's storm-to-orbit flight with the same locked motif over the same picture stream. Both land the final D at sample 2,648,000, when the planet's edge enters the frame. Each holds one second of silence before it, exact zero in PCM. Both scores still need an audition. The next priority is R0.7 Studio. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -148,6 +152,15 @@ Use listener and source motion for stereo placement, distance attenuation, Doppl
 Map authored emotional changes to arrangement, orchestration and dynamics. Preserve locked motifs, cue times and deliberate silence as the score evolves.
 
 **Proof** — Score the climb from storm to orbit two ways. Review both against the same picture and verify that the final reveal and silence remain aligned.
+
+**Result.** Before R0.6 the composer could pin a resolution to a cue sample, but it had no picture beats. Nothing could change who plays or how loud at a picture event, and nothing held silence. [Pinned to the same reveal](../../../examples/lastdrop/conductor.md#before-and-after), R0.3's Leaf says nothing for 7.6 s of storm. It plays through the second before the reveal, peaking at −3.8 dBFS, and keeps one orchestration throughout. Now `Conductor(cues, reveal, silences, fade)` takes integer cue samples. Here they come from five camera-path events in the Cinema export, through Director's `Clock`: storm, cloud base, cloud top, 90 km and the limb entering the frame. A `Mood` for each cue sets roles and balance, instrument overrides and a level. The level ramps in samples toward the next cue unless that cue is `subito`.
+
+- **Two scores.** Ascent is a 66 bpm horn crescendo. It rises 19.1 dB from storm to space, gives the bass to trombones in the cloud and drops the storm pulse in space. Release is an 84 bpm piano diminuendo. The storm is its loudest section, the breakthrough cuts subito, and it falls 11.1 dB to a hushed reveal. Both use the same 11 motif rows, digest `4cf7119a…`, and every render schedules the final D at exactly 2,648,000. A `Caesura` tempo moves earlier beats 1.5 s ahead, so the leading tone sounds before the silence.
+- **Silence.** Each note plays into its own segment's mixer. `hush()` fades each segment to exact zero over 12,000 samples and bounds it on both sides, so no note or reverb tail crosses the silence. The window is all zeros in the pre-master and in the decoded 24-bit master for both scores and both seeds. AAC does not keep it. An FFmpeg f32le decode of the preview movies finds 1,088 nonzero stereo frames in [680,000, 728,000) of the clip. Their peaks are −108.4 dBFS in Ascent and −81.3 dBFS in Release. Only the interior, trimmed by 1,024 samples at each edge, decodes to zero.
+- **Isolation and refusals.** Re-orchestrating Release's space changes 11 of 65 isolated contributions, all in that section. Changing its level also reaches the preceding section's ramp. Up to the first change, the two pre-masters differ by at most 7.3 × 10⁻¹⁵. The conductor refuses a score that would make a locked melody note tacet or give it zero gain. It also refuses one that would place such a note in a silence or its fade, or humanize its onset across a silence edge. Accompaniment notes in those positions are dropped and reported. `Arrangement.onset` exposes the draw that `perform` uses, and every earlier reference hash is unchanged.
+- The A/B movies share one half-size picture stream with identical `framemd5` digests. Each soundtrack is matched to −18.0 LUFS and decodes to 20.000 s, with a true peak of −5.0 dBTP or lower.
+
+**Limits.** Nobody has auditioned the scores. Four judgments remain open: how the silence reads, whether the reveal belongs on the limb's first corner pixel, the balance of trombones against the horn, and whether Release's subito is too abrupt. Dynamics are set per note, so held chords do not swell. Cues come from the illustrative Cinema path, not yet a Director timeline. The master still normalizes the whole file.
 
 ### R0.7 · Studio
 
