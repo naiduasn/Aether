@@ -2,7 +2,7 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**Current baseline — film-specific audio.** [Windward's score](../../../examples/windward/music/score.py) already sequences orchestral samples, synthesizes effects and mixes a stereo master. Its arrangement and cue times live in one Python program. Resonance is a proposed standalone audio engine. All milestones below are planned.
+**Current baseline — R0.1 package.** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export, and still reproduces the original PCM. The standalone [Lantern](../../../examples/lantern) cue reuses it. Arrangement and cue times still live in each example. Milestones after R0.1 are planned.
 
 **First priority — R0.1 Foundation.** Lock the environment and reproduce the original mix before extracting the engine. Introduce independent random streams in a separate, reviewed change before retiming cues. Keep audio rendering independent of Metal.
 
@@ -43,7 +43,7 @@ Record the original PCM checksum, then lock the environment and hash the instrum
 
 ### R0.1a · Independent random streams
 
-The [current generator](../../../examples/windward/music/score.py#L13) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
+The [current generator](../../../examples/windward/music/score.py#L11) also drives the hall response. Skipping a note can alter unrelated noise. Derive each stream from a versioned SHA-256 digest of project seed, stable event ID and purpose. Give the room its own stream. Exclude event time, list position and timeline revision.
 
 **Proof** — Insert, reorder and retime a cue. Compare unaffected dry events and the room impulse response byte for byte. Audition the new mix against the original, document intentional differences and preserve both reference hashes. Use the reviewed new mix for R0.2.
 
@@ -99,4 +99,5 @@ At `1c6114c`, the 36-second stereo master at 48 kHz has SHA-256 `fce7100c46bd3b5
 
 ```sh
 ffmpeg -v error -i examples/windward/music/score.wav -f s24le - | shasum -a 256
+uv run --frozen --project resonance resonance hash examples/windward/music/score.wav
 ```

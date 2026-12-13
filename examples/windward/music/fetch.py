@@ -1,31 +1,40 @@
+import hashlib
+import json
+import time
 import urllib.parse as u
 import urllib.request as rq
-import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/440300901dfe9275fd84e0b7763af1f8443ae62e/"
+manifest = json.loads((Path(__file__).resolve().parent / "samples.json").read_text())
+url = "https://raw.githubusercontent.com/sgossner/VSCO-2-CE/" + manifest["revision"] + "/"
+folder = Path("instruments")
 
 
-def fetch(p):
-    f = Path("instruments") / Path(p).name
-    if f.exists() and f.stat().st_size > 10000:
+def matches(b, e):
+    return len(b) == e["bytes"] and hashlib.sha256(b).hexdigest() == e["sha256"]
+
+
+def fetch(e):
+    f = folder / Path(e["path"]).name
+    if f.exists() and f.stat().st_size == e["bytes"] and matches(f.read_bytes(), e):
         return
     for n in range(4):
         try:
-            b = rq.urlopen(url + u.quote(p), timeout=30).read()
-            assert b[:4] in [b"RIFF", b"RF64"]
+            b = rq.urlopen(url + u.quote(e["path"]), timeout=30).read()
+            if not matches(b, e):
+                raise ValueError(f"size or SHA-256 mismatch ({len(b)} bytes)")
             f.write_bytes(b)
             print(f, len(b), flush=True)
             return
-        except Exception as e:
-            print(e, flush=True)
+        except Exception as ex:
+            print(e["path"], ex, flush=True)
             time.sleep(n * 2 + 0.5)
-    raise RuntimeError("Failed to fetch " + p)
+    raise RuntimeError("Failed to fetch " + e["path"])
 
 
 if __name__ == "__main__":
-    Path("instruments").mkdir(exist_ok=True)
-    paths = Path("sources.txt").read_text().splitlines()
+    folder.mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=8) as ex:
-        list(ex.map(fetch, paths))
+        list(ex.map(fetch, manifest["files"]))
+    print(len(manifest["files"]), "instruments verified", flush=True)

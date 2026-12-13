@@ -30,7 +30,7 @@ Three principles guide that work.
 
 The current engine renders procedural scenes offline. Write a Metal function that returns linear RGB for a point in the frame. Aether handles the GPU, shutter sampling, bloom, color processing and RGBA output.
 
-You can render [Windward](examples/windward) and rebuild its [original score](examples/windward/music) locally. The reusable sound engine and shared timeline are planned as separate tracks.
+You can render [Windward](examples/windward) and rebuild its [original score](examples/windward/music) locally. The [Resonance audio engine](resonance) also powers [Lantern](examples/lantern), a 12-second cue with its own arrangement. [Director](docs/roadmaps/director/) tracks timing separately.
 
 ## Roadmaps
 

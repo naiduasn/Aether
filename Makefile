@@ -2,7 +2,9 @@ CXX = clang++
 CXXFLAGS = -O3 -std=c++17 -Iengine -Wall -Wextra
 SCENES = orbit windward
 
-.PHONY: all test preview film score
+AUDIO = uv run --frozen --project "$(CURDIR)/resonance" python
+
+.PHONY: all test preview film score lantern
 all: $(addprefix build/,$(SCENES))
 
 build/windward: examples/windward/flock.h
@@ -17,7 +19,11 @@ preview: build/windward
 	./examples/windward/render.zsh preview
 
 score:
-	cd examples/windward/music && uv run --python 3.12.9 fetch.py && uv run --python 3.12.9 --with numpy==2.5.5 --with scipy==1.18.1 --with soundfile==0.14.0 score.py
+	cd examples/windward/music && $(AUDIO) fetch.py && $(AUDIO) score.py
+
+lantern:
+	cd examples/windward/music && $(AUDIO) fetch.py
+	cd examples/lantern && $(AUDIO) cue.py
 
 film: build/windward
 	./examples/windward/render.zsh film

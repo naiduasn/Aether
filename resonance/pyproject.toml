@@ -1,0 +1,17 @@
+[project]
+name = "resonance"
+version = "0.1.0"
+description = "Offline audio engine for Aether films: sample playback, synthesis, mixing, reverb and WAV export"
+requires-python = "==3.12.9"
+dependencies = [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "soundfile==0.14.0",
+]
+
+[project.scripts]
+resonance = "resonance.__main__:main"
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
