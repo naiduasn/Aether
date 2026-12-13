@@ -41,7 +41,7 @@ Both times and playable samples must fit the project.
 ## What the path evidence proves
 
 The [shader](../examples/windward/world.metal#L112-L125) selects towers
-4, 9 and 12 with alternating signs and the [score](../examples/windward/music/score.py#L512-L517)
+4, 9 and 12 with alternating signs and the [score](../examples/windward/music/score.py)
 uses those same times and signs. The fixture models a straight pass in its
 own frame. It does not reproduce the shader's track, camera or tower positions.
 

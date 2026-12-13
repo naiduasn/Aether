@@ -96,10 +96,25 @@ class Motion(unittest.TestCase):
     def test_score_reference(self):
         # Inspect literals without importing a score that loads samples and renders audio.
         score = ast.parse((ROOT / "examples/windward/music/score.py").read_text())
-        loop, = [node for node in score.body if isinstance(node, ast.For)
-                 and ast.unparse(node.target) == "(at, side, g, w, p)"]
-        self.assertEqual([(t, side) for t, side, *_ in ast.literal_eval(loop.iter)],
-                         [(8, 1), (11, -1), (14, 1)])
+        # Named performance events may be reordered. The original score
+        # stored these same passes in chronological order without IDs.
+        towers = []
+        for node in ast.walk(score):
+            if not isinstance(node, ast.Tuple) or not node.elts:
+                continue
+            first = node.elts[0]
+            if (isinstance(first, ast.Constant) and isinstance(first.value, str)
+                    and first.value.startswith("pass.tower.")):
+                towers.append(ast.literal_eval(node)[:3])
+        if not towers:
+            loop, = [node for node in score.body if isinstance(node, ast.For)
+                     and ast.unparse(node.target) == "(at, side, g, w, p)"]
+            towers = [(f"pass.tower.{i}", t, side)
+                      for i, (t, side, *_) in enumerate(ast.literal_eval(loop.iter), 1)]
+        passes = self.publish(original=True)["motion"]["passes"]
+        self.assertCountEqual(towers, [(name, Fraction(*marker["seconds"]),
+                                        1 if marker["side"] == "right" else -1)
+                                       for name, marker in passes.items()])
 
     def test_bad_paths_even_with_new_pin(self):
         for role in self.paths:
