@@ -1,10 +1,36 @@
 # Aether
 
-A small offline renderer for procedural films on Apple silicon. Write a Metal function that returns linear RGB for a point in the frame. Aether handles the GPU, shutter sampling, bloom, color processing and RGBA output.
+**Imagine it. Direct it. Render it.**
+
+Aether is a programmable film renderer for Apple silicon. Our goal is to give a single creator the tools to direct an entire film, from the first camera move to the final note of the score.
 
 [![A folded paper plane crossing a mountain lake under a ringed planet](docs/windward.jpg)](examples/windward)
 
 *Windward, frame 558. One camera follows a paper glider from moonlit water to a fleet above the clouds.*
+
+## Mission
+
+> To democratize cinematic filmmaking by giving every imagination the power of a production studio.
+
+Making a film means revising it. Imagine watching *Windward* and deciding the sun should rise three seconds later. You want the orchestra to follow the light, while the glider flies exactly the same path. We want a filmmaker to be able to make that precise change, review it and reproduce it.
+
+## Vision
+
+> A world where the distance between imagining an extraordinary film and creating it is limited primarily by creativity.
+
+We're building toward a workflow where filmmakers can direct through code, collaborate with AI agents and keep control of every creative decision. A world built for one shot should still be there for the next scene, episode or film.
+
+Three principles guide that work.
+
+- **Keep creative decisions editable.** Let creators revise a lens, a performance or a musical phrase while preserving the choices they love.
+- **Make ambitious shots accessible.** Start on a personal computer, preview locally and spend rendering time where it matters on screen.
+- **Prove the technology through finished films.** Judge each new capability by what it lets a filmmaker show and what it helps an audience feel.
+
+## Aether today
+
+The current engine renders procedural scenes offline. Write a Metal function that returns linear RGB for a point in the frame. Aether handles the GPU, shutter sampling, bloom, color processing and RGBA output.
+
+You can render [Windward](examples/windward) and rebuild its [original score](examples/windward/music) locally. The reusable sound engine and shared timeline are planned as separate tracks.
 
 ## Roadmaps
 
