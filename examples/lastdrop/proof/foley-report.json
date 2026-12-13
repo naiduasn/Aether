@@ -1,0 +1,258 @@
+{
+ "cues": {
+  "release": 384000,
+  "contact": 518000,
+  "centre": 528000
+ },
+ "cues_match_constants": true,
+ "repeat": {
+  "effects": true,
+  "ambience": true,
+  "mix": true
+ },
+ "stem_sha256": {
+  "effects": "3cdf13c5b50abb8ff756f1edab6690a67be1556db849472f133ef2ea7b6968c4",
+  "ambience": "c700759776b4ac8060bb919e22846442043d1761d23f1f98696c4718141344a9"
+ },
+ "attacks": {
+  "leaf.slide": {
+   "first_nonzero": 1,
+   "minus_20_db": 105441,
+   "minus_6_db": 224476,
+   "peak": 297484,
+   "rms_5ms_minus_20_db": 101117
+  },
+  "leaf.release": {
+   "first_nonzero": 1,
+   "minus_20_db": 12,
+   "minus_6_db": 24,
+   "peak": 66,
+   "rms_5ms_minus_20_db": -106
+  },
+  "bead.fall": {
+   "first_nonzero": 1,
+   "minus_20_db": 50093,
+   "minus_6_db": 68509,
+   "peak": 84892,
+   "rms_5ms_minus_20_db": 49993
+  },
+  "bead.contact": {
+   "first_nonzero": 0,
+   "minus_20_db": 0,
+   "minus_6_db": 43,
+   "peak": 118,
+   "rms_5ms_minus_20_db": -109,
+   "first_nonzero_from_centre": -10000
+  }
+ },
+ "attacks_seed_2": {
+  "leaf.slide": {
+   "first_nonzero": 1,
+   "minus_20_db": 98261,
+   "minus_6_db": 223069,
+   "peak": 324764,
+   "rms_5ms_minus_20_db": 105777
+  },
+  "leaf.release": {
+   "first_nonzero": 1,
+   "minus_20_db": 3,
+   "minus_6_db": 9,
+   "peak": 96,
+   "rms_5ms_minus_20_db": -110
+  },
+  "bead.fall": {
+   "first_nonzero": 1,
+   "minus_20_db": 49631,
+   "minus_6_db": 64820,
+   "peak": 98380,
+   "rms_5ms_minus_20_db": 49687
+  },
+  "bead.contact": {
+   "first_nonzero": 0,
+   "minus_20_db": 6,
+   "minus_6_db": 243,
+   "peak": 269,
+   "rms_5ms_minus_20_db": -90
+  }
+ },
+ "seed_2_changes_every_event": true,
+ "bead_fall_last_nonzero": -2,
+ "continuity": {
+  "stream.flow": {
+   "block_rms_step_max_db": 1.49,
+   "autocorrelation_max": 0.0125,
+   "autocorrelation_max_lag_s": 3.054
+  },
+  "air.breeze": {
+   "block_rms_step_max_db": 2.12,
+   "autocorrelation_max": 0.0188,
+   "autocorrelation_max_lag_s": 0.312
+  },
+  "ambience": {
+   "block_rms_step_max_db": 1.52,
+   "autocorrelation_max": 0.0137,
+   "autocorrelation_max_lag_s": 1.873
+  },
+  "control_4_s_loop": {
+   "block_rms_step_max_db": 1.5,
+   "autocorrelation_max": 0.718,
+   "autocorrelation_max_lag_s": 4.0
+  }
+ },
+ "edit": {
+  "edit": "bead.contact intensity 0.6 -> 1.0",
+  "first_changed_sample": 518000,
+  "last_changed_sample": 532399,
+  "unchanged_events": [
+   "air.breeze",
+   "bead.fall",
+   "leaf.release",
+   "leaf.slide",
+   "stream.flow"
+  ],
+  "ambience_stem_identical": true,
+  "mix_identical_outside_change": true,
+  "contact_peak_dbfs": [
+   -15.63,
+   -10.34
+  ],
+  "mix_rms_first_300_ms_dbfs": [
+   -38.86,
+   -31.96
+  ],
+  "mix_6_to_16_khz_first_50_ms_dbfs": [
+   -36.77,
+   -27.63
+  ]
+ },
+ "levels": {
+  "effects": {
+   "peak_dbfs": -15.63,
+   "samples_at_full_scale": 0,
+   "rms_dbfs": -51.64
+  },
+  "ambience": {
+   "peak_dbfs": -30.69,
+   "samples_at_full_scale": 0,
+   "rms_dbfs": -47.22
+  },
+  "mix": {
+   "peak_dbfs": -15.66,
+   "samples_at_full_scale": 0,
+   "rms_dbfs": -45.88
+  }
+ },
+ "balance": {
+  "effects": {
+   "left_minus_right_db": 0.02,
+   "correlation": 1.0,
+   "mono_fold_db": -0.0
+  },
+  "ambience": {
+   "left_minus_right_db": 0.0,
+   "correlation": 0.381,
+   "mono_fold_db": -1.61
+  },
+  "mix": {
+   "left_minus_right_db": 0.01,
+   "correlation": 0.546,
+   "mono_fold_db": -1.12
+  }
+ },
+ "leaf_seed_1": {
+  "music_clip_gain_db": -2.6,
+  "balance": {
+   "music": {
+    "left_minus_right_db": -0.95,
+    "correlation": 0.379,
+    "mono_fold_db": -1.62
+   },
+   "foley": {
+    "left_minus_right_db": 0.01,
+    "correlation": 0.546,
+    "mono_fold_db": -1.12
+   },
+   "both": {
+    "left_minus_right_db": -0.94,
+    "correlation": 0.38,
+    "mono_fold_db": -1.62
+   }
+  },
+  "piano_landing_0_to_800_ms_200_to_5000_hz_dbfs": {
+   "music": -17.31,
+   "foley": -48.47
+  },
+  "first_contact_0_to_50_ms_2_to_16_khz_dbfs": {
+   "music": -41.52,
+   "foley": -32.66,
+   "both": -32.12
+  },
+  "peak_dbfs": -4.5,
+  "samples_at_full_scale": 0
+ },
+ "palette": {
+  "peak_dbfs": -4.28,
+  "balance": {
+   "left_minus_right_db": -0.06,
+   "correlation": 0.498,
+   "mono_fold_db": -1.26
+  }
+ },
+ "stems_float32_recombined_max_abs_error": 6.1451449484550835e-09,
+ "decoded": {
+  "aac_frames": 768000,
+  "contact_quarter_peak_offset_isolated": 2,
+  "contact_quarter_peak_offset_aac": 2,
+  "contact_quarter_peak_offset_24_bit_wav": 2
+ },
+ "clips": [
+  {
+   "clip": "foley-opening.m4a",
+   "seconds": 16.0,
+   "lufs": -32.8,
+   "true_peak_dbtp": -7.5,
+   "aac_true_peak_dbtp": -7.5,
+   "samples_at_full_scale": 0
+  },
+  {
+   "clip": "foley-opening-effects.m4a",
+   "seconds": 16.0,
+   "lufs": -33.7,
+   "true_peak_dbtp": -7.5,
+   "aac_true_peak_dbtp": -7.6,
+   "samples_at_full_scale": 0
+  },
+  {
+   "clip": "foley-opening-ambience.m4a",
+   "seconds": 16.0,
+   "lufs": -34.6,
+   "true_peak_dbtp": -22.6,
+   "aac_true_peak_dbtp": -22.8,
+   "samples_at_full_scale": 0
+  },
+  {
+   "clip": "foley-impact-edit.m4a",
+   "seconds": 5.5,
+   "lufs": -27.5,
+   "true_peak_dbtp": -1.9,
+   "aac_true_peak_dbtp": -2.3,
+   "samples_at_full_scale": 0
+  },
+  {
+   "clip": "foley-palette.m4a",
+   "seconds": 34.0,
+   "lufs": -24.6,
+   "true_peak_dbtp": -4.3,
+   "aac_true_peak_dbtp": -4.4,
+   "samples_at_full_scale": 0
+  },
+  {
+   "clip": "foley-leaf-seed1.m4a",
+   "seconds": 16.0,
+   "lufs": -18.0,
+   "true_peak_dbtp": -4.5,
+   "aac_true_peak_dbtp": -4.6,
+   "samples_at_full_scale": 0
+  }
+ ]
+}

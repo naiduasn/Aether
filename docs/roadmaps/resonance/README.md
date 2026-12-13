@@ -2,9 +2,9 @@
 
 [All roadmaps](../../../README.md#roadmaps)
 
-**R0.3 Composer** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream. `--streams legacy` still reproduces the original PCM. `score.py --timeline` plays a verified Director D0.4 export, so moving sunrise to 21.90 moves every linked sound by exactly 24,000 samples. The [composer](../../../resonance/src/resonance/composer.py) keeps a locked motif separate from harmony, tempo, phrasing and instruments. The [Last Drop water crossing](../../../examples/lastdrop/music.md) uses it to resolve two arrangements of one melody on sample 528,000. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. Milestones after R0.3 are planned.
+**R0.3 Composer** [Resonance](../../../resonance) is an offline Python package with a locked environment. [Windward's score](../../../examples/windward/music/score.py) uses it for loading, playback, synthesis, mixing, reverb and export. Each Windward event has a stable ID and draws from its own stream. `--streams legacy` still reproduces the original PCM. `score.py --timeline` plays a verified Director D0.4 export, so moving sunrise to 21.90 moves every linked sound by exactly 24,000 samples. The [composer](../../../resonance/src/resonance/composer.py) keeps a locked motif separate from harmony, tempo, phrasing and instruments. The [Last Drop water crossing](../../../examples/lastdrop/music.md) uses it to resolve two arrangements of one melody on sample 528,000. Whole-file normalization still affects the master. The [Lantern](../../../examples/lantern) engineering example reuses the package unchanged. R0.3 merged in #13.
 
-R0.4 Foley and ambience follows review, approval and merge of R0.3. Keep audio rendering independent of Metal.
+**R0.4 Foley and ambience, in review.** [foley.py](../../../resonance/src/resonance/foley.py) synthesizes droplet impacts on a leaf or water, leaf rustle, rain, a flowing stream, wind and thunder, with intensity, surface and duration controls and a random stream per event. [The Last Drop opening](../../../examples/lastdrop/foley.md) times a quiet leaf, the falling bead and its stream impact from the Cinema export, without music, and renders separate effects and ambience stems. Milestones after R0.4 are planned. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -101,6 +101,15 @@ Represent motifs, harmony, tempo, phrasing and instrument assignments independen
 Build procedural rain, droplet impacts, stream noise, wind and thunder for *The Last Drop*. Let event intensity, surface and duration control each sound. Render separate effects and ambience tracks.
 
 **Proof** — Audition a quiet leaf, a falling drop and a stream impact without music. Confirm that each impact follows its cue and that sustained ambience has no audible loop boundary.
+
+**Result, in review.** Previously a sound could be placed only as a sampled instrument note or by hand-written synthesis in a score, and nothing marked the bead's first contact with the water. Now [foley.py](../../../resonance/src/resonance/foley.py) supplies `impact(surface="leaf" | "water")`, `rustle`, `rain`, `flow`, `wind` and `thunder`. [The Last Drop opening](../../../examples/lastdrop/foley.md) reads its cues from the Cinema export: leaf release at sample 384,000, first underside contact at 518,000 and the centre crossing at 528,000, which stays with the music.
+
+- The impact's first nonzero sample is 518,000 with seeds 1 and 2. It reaches −20 dB of its peak within 6 samples. Decoded from 24-bit WAV and from AAC, it crosses a quarter of its peak at 518,002, as in the float64 stem. The leaf sounds from 384,001.
+- Raising the impact's intensity from 0.6 to 1.0 changes only samples 518,000–532,399. The other five events, the ambience stem and the rest of the mix are bit-identical. The splash rises 9.1 dB in 6–16 kHz.
+- Repeat renders are identical, and seed 2 changes all six events without moving a cue. The stream and breeze are unlooped. Their largest autocorrelation from 0.1 s to 7.2 s of lag is at most 0.019, while a 4 s loop control scores 0.72. Float32 stems recombine within 6.1 × 10⁻⁹. No sample reaches full scale.
+- Added to Leaf seed 1 at film level, the impact adds 9.4 dB at 2–16 kHz in the 50 ms after contact. The Foley stays 31 dB below the piano from 200 Hz to 5 kHz as it lands. Loudness, true peak and stereo balance change by at most 0.1 dB.
+
+**Limits.** The cues are provisional, and the fall eases to a stop rather than accelerating. The effects are centred and dry. No one has listened to the clips yet. Rain, wind and thunder are heard in a separate palette because they would crowd the quiet opening.
 
 ### R0.5 · Spatial audio
 

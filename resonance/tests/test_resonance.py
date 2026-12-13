@@ -20,9 +20,9 @@ from unittest import mock
 
 import numpy as np
 import soundfile as sf
-from resonance import (Arrangement, At, Bank, Harmony, Mixer, Motif, Phrasing, Tempo, Voice, bass, broken, drift, drops,
-                       env, filt, hall, hall_ir, master, pad, pcm_sha256, pitch_of, reverberate, stream, stream_digest,
-                       time, write)
+from resonance import (Arrangement, At, Bank, Harmony, Mixer, Motif, Phrasing, Tempo, Voice, bass, broken, bubble, drift,
+                       drops, env, filt, flow, hall, hall_ir, impact, master, pad, pcm_sha256, pitch_of, rain, reverberate,
+                       rustle, stream, stream_digest, thunder, time, wind, write)
 from resonance.composer import DOM7, MAJOR, MINOR
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +37,10 @@ LASTDROP = {  # contact cue masters, R0.3
     ("leaf", 2): "29bbcf014f723f689b2e1c5a8b643e613d199c0b719caae092b8e49e6c6287c1",
     ("stream", 1): "e00f273ccf48c25a85b8a6c6b9abafe5833f742056415ab55288228cd6896e0d",
     ("stream", 2): "4297a100def09881b80ec0d6d8523550952084dc03b3f0b649b759d4788c0558",
+}
+FOLEY = {  # Last Drop opening stems, float64, R0.4
+    "effects": "3cdf13c5b50abb8ff756f1edab6690a67be1556db849472f133ef2ea7b6968c4",
+    "ambience": "c700759776b4ac8060bb919e22846442043d1761d23f1f98696c4718141344a9",
 }
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
@@ -263,6 +267,52 @@ class Streams(unittest.TestCase):
                 outs.add(subprocess.run([sys.executable, "-c", code], cwd=cwd, env=env, capture_output=True,
                                         text=True, check=True).stdout)
         self.assertEqual(outs, {stream_digest(1961, "pass.gate.2", "noise").hex() + "\n"})
+
+
+class Foley(unittest.TestCase):
+    SOUNDS = {"water": lambda r: impact(r, "water", 0.7), "leaf": lambda r: impact(r, "leaf", 0.7),
+              "rustle": lambda r: rustle(r, 0.5, 0.5), "flow": lambda r: flow(r, 3, 0.5), "wind": lambda r: wind(r, 3, 0.5),
+              "rain": lambda r: rain(r, 1, 0.5, "water"), "thunder": lambda r: thunder(r, 3, 0.8)}
+
+    def test_same_stream_repeats_and_another_seed_varies_every_sound(self):
+        for name, make in self.SOUNDS.items():
+            with self.subTest(name):
+                a, b, c = (make(stream(seed, name, "foley")) for seed in (1, 1, 2))
+                self.assertTrue(np.array_equal(a, b))
+                self.assertFalse(np.array_equal(a, c))
+                self.assertEqual(a.shape, c.shape)
+                self.assertLess(np.abs(a).max(), 1)
+
+    def test_impacts_sound_on_contact_and_follow_intensity_size_and_surface(self):
+        water = impact(stream(1, "x", "foley"), "water", 0.6)
+        self.assertNotEqual(water[0], 0)
+        self.assertEqual(len(water), 14400)
+        self.assertEqual(len(impact(stream(1, "x", "foley"), "water", 0.6, size=0.5)), round(0.19 * 48000))
+        rms = lambda g: np.sqrt(np.mean(impact(stream(1, "x", "foley"), "leaf", g) ** 2))
+        self.assertLess(rms(0.2), rms(0.5))
+        self.assertLess(rms(0.5), rms(0.9))
+        self.assertFalse(np.array_equal(impact(stream(1, "x", "foley"), "leaf"), impact(stream(1, "x", "foley"), "water")))
+        with self.assertRaisesRegex(ValueError, "surface"):
+            impact(stream(1, "x", "foley"), "stone")
+
+    def test_bubble_rings_at_the_minnaert_frequency_from_its_start(self):
+        t = (np.arange(4800) - 100) / 48000
+        y = bubble(t, 1e-3, rise=0)
+        self.assertTrue(np.all(y[:101] == 0))
+        crossings = np.flatnonzero(np.diff(np.signbit(y[101:300])))
+        self.assertAlmostEqual(48000 / np.diff(crossings).mean() / 2, 3260, delta=150)
+
+    def test_sustained_sounds_do_not_repeat_and_end_on_time(self):
+        x = flow(stream(1, "flow", "foley"), 8, 0.5).mean(axis=1)
+        spec = np.fft.rfft(x - x.mean(), 2 * len(x))
+        ac = np.fft.irfft(spec * np.conj(spec))[: len(x)]
+        self.assertLess(np.abs(ac[4800 : len(x) // 2] / ac[0]).max(), 0.05)
+        looped = np.tile(x[:96000], 4)
+        spec = np.fft.rfft(looped - looped.mean(), 2 * len(looped))
+        ac = np.fft.irfft(spec * np.conj(spec))[: len(looped)]
+        self.assertGreater(ac[96000] / ac[0], 0.7)
+        self.assertEqual(thunder(stream(1, "t", "foley"), 2.5, 0.9).shape, (120000, 2))
+        self.assertLess(np.abs(thunder(stream(1, "t", "foley"), 2.5, 0.9)[-1]).max(), 1e-9)
 
 
 class FakeBank:
@@ -685,6 +735,49 @@ class Examples(unittest.TestCase):
         self.assertTrue(r["leaf_vs_stream"]["melody_beats_pitches_lengths_identical"])
         self.assertEqual({k: v[-1] for k, v in r["leaf_vs_stream"]["melody_start_samples"].items()},
                          {"leaf": 528000, "stream": 528000})
+
+    @unittest.skipUnless(shutil.which("clang++") and shutil.which("ffmpeg"), "the Cinema export needs clang++")
+    def test_lastdrop_foley_follows_cinema_cues_keeps_layers_independent_and_leaves_the_piano_clear(self):
+        sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
+        try:
+            import foley
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
+                           stdout=subprocess.DEVNULL)
+            r = foley.prove(Path(d) / "motion.json")
+        self.assertEqual(r["cues"], {"release": 384000, "contact": 518000, "centre": 528000})
+        self.assertEqual(r["stem_sha256"], FOLEY)
+        self.assertEqual(r["repeat"], {"effects": True, "ambience": True, "mix": True})
+        self.assertTrue(r["seed_2_changes_every_event"])
+        for attacks in (r["attacks"], r["attacks_seed_2"]):
+            hit = attacks["bead.contact"]
+            self.assertEqual(hit["first_nonzero"], 0)
+            self.assertLessEqual(hit["minus_20_db"], 24)  # within 0.5 ms of first contact
+            self.assertEqual(attacks["leaf.release"]["first_nonzero"], 1)
+            self.assertLessEqual(attacks["leaf.release"]["minus_20_db"], 24)
+        self.assertEqual(r["attacks"]["bead.contact"]["first_nonzero_from_centre"], -10000)
+        self.assertLess(r["bead_fall_last_nonzero"], 0)
+        for name in ("stream.flow", "air.breeze", "ambience"):
+            self.assertLess(r["continuity"][name]["autocorrelation_max"], 0.05)
+            self.assertLess(r["continuity"][name]["block_rms_step_max_db"], 3)
+        self.assertGreater(r["continuity"]["control_4_s_loop"]["autocorrelation_max"], 0.5)
+        e = r["edit"]
+        self.assertEqual((e["first_changed_sample"], e["last_changed_sample"]), (518000, 532399))
+        self.assertEqual(len(e["unchanged_events"]), 5)
+        self.assertTrue(e["ambience_stem_identical"] and e["mix_identical_outside_change"])
+        self.assertGreater(e["contact_peak_dbfs"][1] - e["contact_peak_dbfs"][0], 3)
+        for level in r["levels"].values():
+            self.assertEqual(level["samples_at_full_scale"], 0)
+        m = r["leaf_seed_1"]
+        landing, contact = m["piano_landing_0_to_800_ms_200_to_5000_hz_dbfs"], m["first_contact_0_to_50_ms_2_to_16_khz_dbfs"]
+        self.assertGreater(landing["music"] - landing["foley"], 25)
+        self.assertGreater(contact["foley"] - contact["music"], 6)
+        self.assertEqual(m["samples_at_full_scale"], 0)
+        self.assertLess(m["peak_dbfs"], -3)
+        self.assertLess(abs(m["balance"]["foley"]["left_minus_right_db"]), 0.5)
+        self.assertGreater(m["balance"]["both"]["mono_fold_db"], -3)
 
     def test_lantern_is_reproducible(self):
         with tempfile.TemporaryDirectory() as d:

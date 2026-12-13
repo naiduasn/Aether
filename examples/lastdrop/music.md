@@ -13,7 +13,7 @@ Each clip covers the same 16 seconds of film time, from 0 to 16 s. The music ent
 
 ## Listening notes
 
-The orchestrator auditioned the audio from both preview movies and both seed 2 clips as 16 kHz mono downmixes. The repeated opening notes, leap and descending answer remain recognizable across both tempos. Leaf’s exposed piano gives the clearest cue at the crossing. In Stream the repeated cello strokes compete with the horn’s first notes, then the horn opens up over the rings. The final chord feels settled in both. Keep the horn on the beat so it swells into the ripples. Leaf seed 1 is the preferred opening for the next sound comparison. This model audition covers the musical example. Human review and full-band stereo balance remain open for the film.
+A model audition covered the audio from both preview movies and both seed 2 clips as 16 kHz mono downmixes. The repeated opening notes, leap and descending answer remain recognizable across both tempos. Leaf’s exposed piano gives the clearest cue at the crossing. In Stream the repeated cello strokes compete with the horn’s first notes, then the horn opens up over the rings. The final chord feels settled in both. Keep the horn on the beat so it swells into the ripples. Leaf seed 1 is the preferred opening for the next sound comparison. This model audition covers the musical example only. Human review remains open for the film. Leaf seed 1’s stereo balance needs human listening: its right channel measures 0.95 dB louder in RMS, with an inter-channel correlation of 0.38 and a 1.6 dB loss when folded to mono ([foley-report.json](proof/foley-report.json)). [Foley for the opening](foley.md) adds sound effects under this take.
 
 ## The motif
 
@@ -69,7 +69,7 @@ done
 | Samples at full scale, pre-master and master | 0 | 0 | 0 | 0 |
 | First and last sample above −100 dBFS | 47,101 · 764,608 | 47,219 · 764,542 | 48,025 · 758,485 | 48,238 · 758,413 |
 
-Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. For each isolated dry signal we measure the louder channel at each sample, take a centred 5 ms RMS and report offsets relative to the cue at fractions of that signal’s peak RMS. The first nonzero sample of the isolated final D is 528,001 in all four takes. Leaf’s piano reaches −20 dB after 2 ms. Stream’s horn reaches it after 79 ms, reaches −6 dB after 127 ms and peaks after 182 ms. In Stream the group reaches −20 dB before the horn, especially with seed 1’s extra piano drop on beat 8. These thresholds describe how the sound builds. Perceived timing requires listening.
+Every master is 768,000 frames, and each AAC clip decodes to 16.000 s. For each isolated dry signal we measure the louder channel at each sample, take a centred 5 ms RMS and report offsets relative to the cue at fractions of that signal’s peak RMS. The first nonzero sample of the isolated final D is 528,001 in all four takes. Leaf’s piano reaches −20 dB in under 5 ms. The centred window looks ahead 2.5 ms, so this figure, 97 samples, can read earlier than the piano’s audible attack. Stream’s horn reaches it after 79 ms, reaches −6 dB after 127 ms and peaks after 182 ms. In Stream the group reaches −20 dB before the horn, especially with seed 1’s extra piano drop on beat 8. These thresholds describe how the sound builds. Perceived timing requires listening.
 
 The full mix emphasizes the locked melody. In the isolated dry accompaniment, A is the strongest pitch class in Leaf seed 2 and D leads the other three takes. Chroma alone cannot establish whether the cadence feels resolved.
 
