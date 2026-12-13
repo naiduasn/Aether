@@ -4,6 +4,11 @@
 2.002-second signal test with a moving bead, two flashes and stereo pulses.
 Its [timeline](pulse.json) has illustrative timings only.
 
+A passing report covers the requested checks only. All reports set
+`film_approval` to false. Generic checks can pass for a silent black
+movie if the ledger itself describes that movie. Only `--pulse`
+recognizes the five synthetic markers. It requires stereo PCM16.
+
 ## Reproduce the one-sample miss
 
 Run from the repository root with Python 3.12 and FFmpeg/ffprobe on PATH
@@ -16,12 +21,15 @@ python3.12 -S -m director.pulse output/restart pause
 python3.12 -S -m director.pulse output/restart resume
 python3.12 -S -m director.pulse output/defect fresh --late
 pin=53529c2401a6be8ff57a08501c1b7e4903a5cb606834c2cac7d0d1881f6ff391
-for take in control restart defect; do
-  d=output/$take
+verify_pulse_take() {
+  d=output/$1
+  shift
   python3.12 -S -m director.verify "$d/cut" "$d/pulse.mov" "$d/ledger.json" \
-    --expected-revision "$pin" --pulse > "$d/report.json"
-  echo "$take exit $?"
-done
+    --expected-revision "$pin" --pulse "$@" > "$d/report.json"
+}
+verify_pulse_take control
+verify_pulse_take restart --reference-report output/control/report.json
+verify_pulse_take defect || echo "defect exit $?"
 cmp output/control/frames output/restart/frames
 cmp output/control/samples output/restart/samples
 python3.12 -S -m unittest discover -s tests -p 'test_director*.py'
@@ -48,6 +56,7 @@ At 48 kHz the event and delay are each half-sample ties. Rounding each
 to even gives 42,002 + 12,002. Rounding their sum would give 54,003.
 The failed observation reports `thunder`, expected 13501/12000 s,
 observed 10801/9600 s, **late by one sample** (20.833 µs).
+This measures sample accuracy. It does not establish that a listener can hear this delay.
 Frame times are containing-frame starts at 24000/1001 fps. Authored
 times remain alongside the quantized targets. Marker detection scans
 the full decoded tracks without a search window around the expected cue.
@@ -60,19 +69,39 @@ disk after verifying their revision, lengths and hashes. It appended
 Muxer versions can change container bytes. Compare decoded content across builds.
 The fixture models a clean checkpoint. A failed append requires a new run.
 
+## What the reference comparison adds
+
+Each run reports a whole-track SHA-256 over decoded RGB and another over
+packed PCM, independent of chunk boundaries. Keep the passing report
+from an independently trusted clean run. Supply it to the resumed run
+with `--reference-report`. The revision, dimensions, channel count and
+audio codec must match. A difference in either stream fails verification
+and names the track in `reference_comparison.changed_tracks`.
+
+The [resume regression](../tests/test_director_verify.py) repeats frame 23
+at the join, shifts the rest of the picture and inverts thunder. A ledger
+computed from the faulty output agrees with the movie. All five markers
+still pass. Comparison with the clean report catches both tracks.
+Without a reference, `reference_comparison` is null. A ledger alone
+cannot establish that a resumed run reproduced the intended material.
+The verifier cannot authenticate the supplied reference or prove its
+independence. Do not use a report from the suspect run as its own control.
+
 ## Use with another Director export
 
 Pass the export directory, master and ledger to `director.verify` as above,
 omitting `--pulse`. Supply the full previously recorded Director revision.
 For a cut with warnings, inspect them first and add `--review` only for
 that pin. Never derive the review pin from a replacement export at run time.
-The generic report covers clock, identity and content continuity only.
-It has a null cue profile and empty observations. Exit 1 means source
-hash or cue discrepancies with JSON on stdout. Invalid inputs, timestamp
+The generic report checks clock, identity and fidelity to the supplied
+ledger. It reports `cue_checks: "not_checked"` with empty observations.
+Pulse reports `cue_checks: "pulse_markers"`. Exit 1 means a source hash,
+reference or cue discrepancy with JSON on stdout. Invalid inputs, timestamp
 errors and decoder failures exit 2 with diagnostics on stderr.
 
-- Use one PNG RGB24 video and one interleaved PCM signed 16-bit little-endian
-  audio stream in MOV. Set the container comment to the full revision.
+- Use one PNG RGB24 video and one interleaved signed little-endian PCM16
+  or packed PCM24 audio stream in MOV. The PCM24 decoder preserves all
+  three bytes per channel, including the low byte. Set the container comment to the full revision.
   Require integral total frame and sample counts, zero start, exact stream
   durations and decoded PTS and lengths in presentation order. The probe
   must expose frame `duration` ticks. No rate conversion, padding tolerance,
@@ -92,6 +121,10 @@ errors and decoder failures exit 2 with diagnostics on stderr.
   Time scales with media size. Memory scales with timestamp count plus a
   decoded frame and audio block. The fixture uses 974,208 raw bytes and
   verification took about 0.15 s locally including uv startup.
+
+The RGB ledger describes the graded review master. It does not map
+linear EXR receipts to the grade or explain reuse of frames originally
+created under another revision. Those bridges remain open.
 
 Production still needs the approved timeline and cue sheet, Aether frame
 and recovery records, Resonance's delay and mastered audio evidence,

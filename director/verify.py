@@ -12,6 +12,9 @@ from .sync import load, read
 from .timeline import Clock, fields, pair
 
 
+PCM_BYTES = {"pcm_s16le": 2, "pcm_s24le": 3}
+
+
 def checksum(path):
     with path.open("rb") as stream:
         return file_digest(stream, "sha256").hexdigest()
@@ -55,7 +58,8 @@ def probe(movie, clock, revision):
     audio, video = streams
     equal("video codec", "png", video["codec_name"])
     equal("pixel format", "rgb24", video["pix_fmt"])
-    equal("audio codec", "pcm_s16le", audio["codec_name"])
+    if audio["codec_name"] not in PCM_BYTES:
+        raise ValueError("expected signed little-endian PCM16 or PCM24 audio")
     equal("fps", clock.fps, Fraction(video["avg_frame_rate"]))
     equal("sample rate", clock.rate, int(audio["sample_rate"]))
     for stream, rate, total in ((video, clock.fps, clock.frames),
@@ -75,14 +79,15 @@ def probe(movie, clock, revision):
             equal(f"{unit} length at {cursor}", size, frame["duration"] * tick * rate)
             cursor += size
         equal(f"{unit} decoded end", total, cursor)
-    return [video["width"], video["height"]], audio["channels"]
+    return [video["width"], video["height"]], audio["channels"], audio["codec_name"]
 
 
-def decode(movie, rows, picture, stride, observe):
+def decode(movie, rows, picture, stride, observe, codec=None):
     options = (["-map", "0:v", "-fps_mode", "passthrough", "-pix_fmt", "rgb24", "-f", "rawvideo"]
-               if picture else ["-map", "0:a", "-c:a", "pcm_s16le", "-f", "s16le"])
+               if picture else ["-map", "0:a", "-c:a", codec, "-f", codec.removeprefix("pcm_")])
     command = ["ffmpeg", "-v", "error", "-xerror", "-i", str(movie), *options, "-"]
     mismatches = []
+    whole = sha256()
     with subprocess.Popen(command, stdout=subprocess.PIPE) as process:
         try:
             for row in rows:
@@ -93,6 +98,7 @@ def decode(movie, rows, picture, stride, observe):
                     block = process.stdout.read(count * stride)
                     equal(f"decoded bytes at {start}", count * stride, len(block))
                     digest.update(block)
+                    whole.update(block)
                     if observe:
                         observe(start, block)
                     start += count
@@ -106,10 +112,11 @@ def decode(movie, rows, picture, stride, observe):
         finally:
             if process.poll() is None:
                 process.kill()
-    return mismatches
+    return mismatches, whole.hexdigest()
 
 
-def verify(directory, movie, ledger, expected_revision, review=False, pulse=False):
+def verify(directory, movie, ledger, expected_revision, review=False, pulse=False,
+           reference_report=None):
     cut, _ = load(directory, review, expected_revision)
     revision = cut["revision"]
     clock = Clock(Fraction(*cut["duration_seconds"]), Fraction(*cut["fps"]), cut["sample_rate_hz"])
@@ -119,31 +126,59 @@ def verify(directory, movie, ledger, expected_revision, review=False, pulse=Fals
     equal("export samples", clock.samples, cut["samples_per_channel"])
     source = read(ledger)
     fields(source, {"ledger_version", "size", "channels", "frames", "samples"})
-    equal("ledger version", 1, source["ledger_version"])
+    if type(source["ledger_version"]) is not int or source["ledger_version"] != 1:
+        raise ValueError("expected ledger version 1")
+    if (not isinstance(source["size"], list) or len(source["size"]) != 2
+            or any(type(n) is not int or n < 1 for n in [*source["size"], source["channels"]])):
+        raise ValueError("expected positive integer dimensions and channel count")
     coverage(source["frames"], clock.frames, revision, "frames")
     coverage(source["samples"], clock.samples, revision, "samples")
     movie = movie.resolve(strict=True)
     before = checksum(movie)
-    size, channels = probe(movie, clock, revision)
+    size, channels, codec = probe(movie, clock, revision)
     equal("picture dimensions", source["size"], size)
     equal("channels", source["channels"], channels)
     stride = size[0] * size[1] * 3
     markers = None
     if pulse:
         from .markers import Pulse
+        equal("Pulse codec", "pcm_s16le", codec)
         markers = Pulse(cut, channels)
-    errors = decode(movie, source["frames"], True, stride, markers.picture if markers else None)
-    errors.extend(decode(movie, source["samples"], False, channels * 2,
-                         markers.audio if markers else None))
+    errors, rgb = decode(movie, source["frames"], True, stride, markers.picture if markers else None)
+    audio_errors, pcm = decode(movie, source["samples"], False, channels * PCM_BYTES[codec],
+                               markers.audio if markers else None, codec)
+    errors.extend(audio_errors)
+    decoded = {"frames": rgb, "samples": pcm}
+    reference = None
+    if reference_report is not None:
+        # Whole-stream digests are independent of how the checkpoint split the ledger.
+        control = read(reference_report)
+        equal("reference version", 1, control["verification_version"])
+        if control["passed"] is not True:
+            raise ValueError("reference report must have passed")
+        equal("reference revision", revision, control["revision"])
+        equal("reference size", size, control["source_intervals"]["size"])
+        equal("reference channels", channels, control["channels"])
+        equal("reference audio codec", codec, control["audio_codec"])
+        expected = control["decoded_sha256"]
+        fields(expected, set(decoded))
+        if any(not isinstance(h, str) or not re.fullmatch("[0-9a-f]{64}", h)
+               for h in expected.values()):
+            raise ValueError("invalid reference track digest")
+        changed = [name for name, value in decoded.items() if expected[name] != value]
+        reference = dict(expected_sha256=expected, changed_tracks=changed, passed=not changed)
     equal("movie changed during verification", before, checksum(movie))
     observations = markers.report() if markers else []
     return dict(verification_version=1, project=cut["project"], revision=revision,
                 movie_sha256=before, duration_seconds=pair(clock.duration), fps=pair(clock.fps),
                 sample_rate_hz=clock.rate, channels=channels, frames=clock.frames,
                 samples_per_channel=clock.samples, source_intervals=source,
-                hash_mismatches=errors,
+                audio_codec=codec, decoded_sha256=decoded, hash_mismatches=errors,
+                cue_checks="pulse_markers" if pulse else "not_checked",
+                reference_comparison=reference, film_approval=False,
                 warnings=cut["warnings"], cue_profile="pulse" if pulse else None,
-                observations=observations, passed=not errors and all(row["passed"] for row in observations))
+                observations=observations, passed=not errors and all(row["passed"] for row in observations)
+                and (reference is None or reference["passed"]))
 
 
 def main():
@@ -153,11 +188,13 @@ def main():
     parser.add_argument("--expected-revision", required=True)
     parser.add_argument("--review", action="store_true", help="acknowledge pinned export warnings")
     parser.add_argument("--pulse", action="store_true", help="also measure Pulse fixture markers")
+    parser.add_argument("--reference-report", type=Path,
+                        help="compare decoded tracks with an independent, trusted clean report")
     args = parser.parse_args()
     try:
         result = verify(args.handoff, args.movie, args.ledger, args.expected_revision,
-                        args.review, args.pulse)
-    except (ValueError, OSError, KeyError, TypeError, ArithmeticError, RecursionError,
+                        args.review, args.pulse, args.reference_report)
+    except (ValueError, OSError, KeyError, TypeError, ArithmeticError, AttributeError, RecursionError,
             subprocess.CalledProcessError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))

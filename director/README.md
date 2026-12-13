@@ -62,7 +62,10 @@ python3.12 -S -m director.sync output/edited output/schedules --review --expecte
 Sync refuses warnings even on a cache hit unless explicitly reviewed.
 Every sync `--review` requires `--expected-revision SHA256` with a previously
 recorded full revision. The comparison demo pins its two identical edits
-internally. Without warnings or a pin the supplied cut is authoritative.
+internally. Sync and media verification regenerate warnings from the pinned
+clock, cues and rules. Clearing warnings and updating the manifest fails
+even when all three JSON files agree. This preserves existing revision IDs.
+Without warnings or a pin the supplied cut is authoritative.
 Sync checks all schedule destinations before replacing any file. `--check` writes nothing and exits 1 for schedule mismatches.
 Normal sync replaces only missing, corrupt, swapped or stale schedules.
 The JSON report on stdout names each file, expected digest, action and

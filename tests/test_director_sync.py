@@ -114,6 +114,23 @@ class Sync(unittest.TestCase):
             sync(cut, self.out)
         self.assertFalse(self.file("aether").exists())
 
+    def test_rehashed_handoff_cannot_suppress_warnings(self):
+        edit = self.cut("edit", "--set", "sunrise", "21.90")
+        manifest = load(edit / "manifest.json")
+        pin = manifest["revision"]
+        for name in ("report.json", "aether.json", "resonance.json"):
+            file = edit / name
+            payload = load(file)
+            self.assertEqual(len(payload["warnings"]), 4)
+            payload["warnings"] = []
+            file.write_text(json.dumps(payload))
+            manifest["files"][name] = sha256(file.read_bytes()).hexdigest()
+        (edit / "manifest.json").write_text(json.dumps(manifest))
+        for args in ([], ["--review"]):
+            error = self.cli("sync", edit, self.out, "--expected-revision", pin, *args, code=2)
+            self.assertIn("pinned timing rules", error)
+            self.assertFalse(self.out.exists())
+
     def test_mix_only(self):
         base = sync(self.cut("base"), self.out)
         before = self.snapshot()

@@ -1,13 +1,14 @@
 """Verify a Director export and synchronize local fixture schedules."""
 
 import argparse
+from fractions import Fraction
 from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from .revision import digest, inputs, stamp
-from .timeline import fields, show_warnings, unique_object
+from .timeline import Clock, decimal_time, fields, show_warnings, unique_object, validate
 
 
 def read(path, expected=None):
@@ -19,6 +20,22 @@ def read(path, expected=None):
         return json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object)
     except (ValueError, OSError) as error:
         raise ValueError(f"{path.name}: {error}") from error
+
+
+def check_warnings(report):
+    """Recompute from pinned rules rather than trusting the handoff's warning list."""
+    clock = Clock(Fraction(*report["duration_seconds"]), Fraction(*report["fps"]),
+                  report["sample_rate_hz"])
+    # validate() expands each grid in place from its authored decimal step.
+    checks = report["checks"].copy()
+    checks["grids"] = [dict(rule, step_seconds=decimal_time(rule["step_seconds"]))
+                       for rule in checks["grids"]]
+    cues = {name: {k: v for k, v in cue.items() if k != "ticks"}
+            for name, cue in report["cues"].items()}
+    expected = validate(checks, cues, clock)
+    if (cues != report["cues"] or not isinstance(report["warnings"], list)
+            or sorted(map(digest, expected)) != sorted(map(digest, report["warnings"]))):
+        raise ValueError("report.json: warnings or ticks disagree with pinned timing rules")
 
 
 def load(directory, review, expected_revision):
@@ -43,6 +60,7 @@ def load(directory, review, expected_revision):
         raise ValueError("report.json: inconsistent revision or input digests")
     if expected_revision is not None and revision != expected_revision:
         raise ValueError(f"stale export: expected {expected_revision}, got {revision}")
+    check_warnings(report)
     show_warnings(report)
     if report["warnings"] and not review:
         raise ValueError("inspect warnings and pass --review to consume this export")
@@ -161,7 +179,7 @@ def main():
     try:
         result = sync(args.handoff, args.output, check=args.check, review=args.review,
                       expected_revision=args.expected_revision)
-    except (ValueError, OSError, KeyError, TypeError, RecursionError) as error:
+    except (ValueError, OSError, KeyError, TypeError, ArithmeticError, AttributeError, RecursionError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2))
     return int(any(r["action"] == "invalid" for r in result["outputs"].values()))

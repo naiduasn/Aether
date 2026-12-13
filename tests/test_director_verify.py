@@ -2,6 +2,7 @@
 
 from array import array
 from fractions import Fraction
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -88,6 +89,75 @@ class Master(unittest.TestCase):
         (b / "ledger.json").write_text(json.dumps(ledger))
         self.assertIn("samples[1] revision", self.check(b, status=2))
 
+    def test_resumed_content_needs_independent_reference(self):
+        fresh, split = self.root / "control", self.root / "restart"
+        self.cli("pulse", fresh, "fresh")
+        self.cli("pulse", split, "pause")
+        self.cli("pulse", split, "resume")
+        reference = fresh / "report.json"
+        reference.write_text(json.dumps(self.check(fresh)))
+        self.assertIsNone(self.check(split)["reference_comparison"])
+
+        def compare(movie, ledger, status):
+            output = self.cli("verify", split / "cut", movie, ledger, "--pulse",
+                              "--expected-revision", PIN, "--reference-report", reference, status=status)
+            return json.loads(output)
+
+        ok = compare(split / "pulse.mov", split / "ledger.json", 0)
+        self.assertTrue(ok["reference_comparison"]["passed"])
+        previous = read(reference)
+        reference.write_text(json.dumps(dict(previous, revision="wrong")))
+        err = self.cli("verify", split / "cut", split / "pulse.mov", split / "ledger.json",
+                       "--expected-revision", PIN, "--reference-report", reference, status=2)
+        self.assertIn("reference revision", err)
+        reference.write_text(json.dumps(previous))
+        # Repeat frame 23 across the splice and invert post-checkpoint thunder.
+        # Even an accurate ledger of this faulty render agrees with its MOV.
+        rgb = (split / "frames").read_bytes()
+        stride = 64 * 64 * 3
+        rgb = rgb[:24 * stride] + rgb[23 * stride:-stride]
+        pcm = array("h", (split / "samples").read_bytes())
+        for i in range(48048 * 2 + 1, len(pcm), 2):
+            pcm[i] = -pcm[i]
+        ledger = read(split / "ledger.json")
+        for key, raw in (("frames", rgb), ("samples", pcm.tobytes())):
+            (split / key).write_bytes(raw)
+            ledger[key][1]["sha256"] = sha256(raw[len(raw) // 2:]).hexdigest()
+        (split / "bad.json").write_text(json.dumps(ledger))
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "rawvideo", "-pixel_format", "rgb24",
+                        "-video_size", "64x64", "-framerate", "24000/1001", "-i", "frames",
+                        "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "samples",
+                        "-c:v", "png", "-c:a", "pcm_s16le", "-metadata", f"comment={PIN}",
+                        "bad.mov"], cwd=split, check=True)
+        bad = compare(split / "bad.mov", split / "bad.json", 1)
+        self.assertFalse(bad["passed"])
+        self.assertEqual(bad["hash_mismatches"], [])
+        self.assertTrue(all(r["passed"] for r in bad["observations"]))
+        self.assertEqual(bad["reference_comparison"]["changed_tracks"], ["frames", "samples"])
+
+    def test_generic_pcm24_preserves_low_bits_and_reports_scope(self):
+        root = self.root / "pcm24"
+        self.cli("pulse", root, "fresh", "--late")
+        pcm = (root / "samples").read_bytes()
+        # A nonzero low byte distinguishes true packed PCM24 from a PCM16 round trip.
+        raw = b"".join(bytes([i % 251]) + pcm[i:i+2] for i in range(0, len(pcm), 2))
+        (root / "s24").write_bytes(raw)
+        subprocess.run(["ffmpeg", "-v", "error", "-i", "pulse.mov", "-f", "s24le", "-ac", "2",
+                        "-ar", "48000", "-i", "s24", "-map", "0:v:0", "-map", "1:a:0",
+                        "-c", "copy", "master.mov"], cwd=root, check=True)
+        ledger = read(root / "ledger.json")
+        ledger["samples"][0]["sha256"] = sha256(raw).hexdigest()
+        (root / "ledger.json").write_text(json.dumps(ledger))
+        data = json.loads(self.cli("verify", root / "cut", root / "master.mov", root / "ledger.json",
+                                   "--expected-revision", PIN))
+        self.assertTrue(data["passed"])
+        self.assertEqual(data["audio_codec"], "pcm_s24le")
+        self.assertEqual(data["decoded_sha256"]["samples"], sha256(raw).hexdigest())
+        self.assertEqual(data["cue_checks"], "not_checked")
+        self.assertFalse(data["film_approval"])
+        self.assertEqual(data["observations"], [])
+        self.assertIn("Pulse codec", self.check(root, movie=root / "master.mov", status=2))
+
     def test_bad_checkpoint_does_not_append_picture(self):
         b = self.root / "split"
         self.cli("pulse", b, "pause")
@@ -144,6 +214,10 @@ class Master(unittest.TestCase):
         subprocess.run(["ffmpeg", "-v", "error", "-i", movie, "-c", "copy",
                         "-metadata", "comment=wrong", other], check=True)
         self.assertIn("movie revision", self.check(a, movie=other, status=2))
+        shifted = a / "audio-offset.mov"
+        subprocess.run(["ffmpeg", "-v", "error", "-i", movie, "-itsoffset", "0.1", "-i", movie,
+                        "-map", "0:v", "-map", "1:a", "-c", "copy", shifted], check=True)
+        self.assertIn("audio start", self.check(a, movie=shifted, status=2))
         raw = subprocess.check_output(["ffprobe", "-v", "error", "-show_streams",
                                        "-show_frames", "-show_format", "-of", "json", movie])
         clock = Clock(Fraction("2.002"), Fraction(24000, 1001), 48000)
