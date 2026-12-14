@@ -5,12 +5,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import numpy as np
+
 from director.revision import digest
 from director.sync import read
 from director.timeline import resolve
 
 from . import cache
-from .remix import preflight
+from .remix import check_mix, preflight
 from .run import PIN, SOURCE, ranges, save
 
 
@@ -143,6 +145,17 @@ class Cache(unittest.TestCase):
         self.cut["fps"] = [25, 1]
         with self.assertRaisesRegex(ValueError, "clock"):
             ranges(self.cut)
+
+    def test_reject_silent_or_partially_muted_movie(self):
+        master = np.full((36000, 2), 0.1, dtype=np.float32)
+        master[:12000] = 0
+        self.assertLess(check_mix(master, master * 0.98), 0.03)
+        with self.assertRaisesRegex(ValueError, "edited audio mismatch"):
+            check_mix(master, np.zeros_like(master))
+        edited = master.copy()
+        edited[24000:, 1] = 0
+        with self.assertRaisesRegex(ValueError, "sample 24000, channel 1"):
+            check_mix(master, edited)
 
     def test_audio_guard(self):
         p = self.base / "production-report.json"

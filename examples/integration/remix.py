@@ -80,7 +80,11 @@ def packets(path):
                 "-show_data_hash",
                 "sha256",
                 "-show_entries",
-                "packet=pts,dts,duration,data_hash:stream=time_base,extradata_hash:format_tags=comment",
+                (
+                    "packet=pts,dts,duration,data_hash,flags:"
+                    "stream=time_base,extradata_hash,sample_aspect_ratio,display_aspect_ratio:"
+                    "stream_side_data:format_tags=comment"
+                ),
                 "-of",
                 "json",
                 path,
@@ -120,6 +124,10 @@ def decode(path):
             )
         ],
     )
+    return samples_from(path)
+
+
+def samples_from(path):
     buf = subprocess.check_output(
         [
             "ffmpeg",
@@ -142,12 +150,29 @@ def decode(path):
     return samples
 
 
+def check_mix(master, decoded):
+    """Limit AAC residual per channel in each quarter second of this preview."""
+
+    def rms(x):
+        blocks = x.reshape(-1, 12000, 2)
+        return np.sqrt(np.mean(blocks * blocks, axis=1))
+
+    error = rms(decoded - master) / np.maximum(rms(master), 0.001)
+    if np.any(error > 0.25):
+        block, channel = np.unravel_index(np.argmax(error), error.shape)
+        raise ValueError(
+            f"edited audio mismatch at sample {block * 12000}, channel {channel}"
+        )
+    return float(error.max())
+
+
 def review(audio):
     movie = audio / "lastdrop-remix.mp4"
     original = audio / "lastdrop.mp4"
     with wave.open(str(audio / "lastdrop-remix.wav")) as wav:
         equal("master clock", (2, 3, 48000, 2880000), wav.getparams()[:4])
         pcm = wav.readframes(2880000)
+        equal("PCM payload bytes", 2880000 * 6, len(pcm))
         if any(pcm[2600000 * 6 : 2648000 * 6]):
             raise ValueError("nonzero PCM hush")
     source = packets(PROOF / "flight.mp4")
@@ -155,6 +180,9 @@ def review(audio):
         if packets(path) != source:
             raise ValueError("picture packets changed")
     a, b = decode(original), decode(movie)
+    if not np.array_equal(b, samples_from(audio / "lastdrop-remix.m4a")):
+        raise ValueError("movie differs from the edited AAC")
+    error = check_mix(samples_from(audio / "lastdrop-remix.wav"), b)
     if np.array_equal(a, b):
         raise ValueError("unchanged audio")
     hush = b[2600000:2648000]
@@ -172,6 +200,7 @@ def review(audio):
         raise ValueError("missing effects edit")
     return {
         "movie_sha256": checksum(movie),
+        "max_block_error_ratio": error,
         "pcm_sha256": sha256(pcm).hexdigest(),
         "frame_rms_before_after_difference": windows,
         "hush_peak": float(np.max(np.abs(hush))),
@@ -234,6 +263,12 @@ if __name__ == "__main__":
         equal("decoded picture", True, result["picture_unchanged"])
         evidence = review(work)
         equal("remix PCM", result["pcm_sha256"], evidence["pcm_sha256"])
+        if args.report_sha256 == REPORT:
+            equal(
+                "published effects edit",
+                "0c2682525f2301f49ccbf608c7b62796d18fc935866d650e850a36159e77f51e",
+                evidence["pcm_sha256"],
+            )
         evidence.update(
             revision=PIN,
             report_sha256=args.report_sha256,

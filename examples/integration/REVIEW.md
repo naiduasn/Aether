@@ -36,13 +36,15 @@ open "$scratch/audition/lastdrop-remix.mp4"
 
 Use a fresh scratch copy or move the audition directory before repeating. The default report SHA-256 is `9e336e60ce408b629ee195a01e34ddc9b022f4f1a00f53ab63e49d8bceb5dcf1`. For a regenerated pack supply an independently verified `--report-sha256` and verify its reference movie separately. The default also pins that movie. Both modes require the #21 handoff, Director revision, master and stem hashes. The external CLI checks the unity rebuild against 24-bit PCM, edits the effects stem at fixed master gain and writes WAV, AAC and MP4. The audition publishes after checking the gain, PCM, decoded audio, stream clocks and unchanged compressed video including timestamps and codec configuration. See review.json alongside the movie.
 
+A negative control replaced the edited audio with silence. This passed the original before/after difference check. The current checker compares the movie’s decoded stereo samples with the edited M4A and compares both channels against the edited PCM24 master. In each 250 ms block the allowed RMS error is 25% of the reference RMS, with a reference floor of 0.001. The observed maximum was 18.9%. This preview-specific guard catches gross dropouts. Small local changes can still pass. For the published R1.0 input report, the edited PCM must also match the hash below. The picture comparison includes sample and display aspect ratios.
+
 `--cache` additionally rebuilds the current input keys and demands three valid hits, matching the published raw and trace hashes and overlaps. A miss stops before remixing. Replace it and its path with `--published` to audition the frozen #21 movie alone on a machine without Metal. That mode makes no claim about a working tree's render. Neither mode re-encodes picture.
 
 ## Timing and decoded review
 
 M2, same toolchain as [#21](README.md#rebuild), external SSD. The fresh render used a new cache and no legacy pixels. Motion, World and Atmosphere took 135.40, 224.00 and 35.71 s including validation. Total generation 400.06 s plus separately timed silent assembly 113.71 s, **513.76 s** combined before rounding. Excludes the pause between stages, review and score creation. System caches could be warm. The silent MP4 and handoff reproduced #21 byte for byte.
 
-**The 20 s target was met on warm runs, inconsistently across repeats.** Times in seconds. Each cell lists the same three trials in run order. The outer wall timer starts before launching Python and stops after publication and validation. It includes imports, the external process, comparison with the reference movie and all checks. Preflight is the internal time after imports, before calling Resonance. The CLI's own through-mux timer excludes startup, preflight and post-mux validation. Setup and staging the local inputs are outside all edit timers.
+**The 20 s target was met on warm runs, inconsistently across repeats.** The initial measurements below predate the extra decoded-audio comparison. Times in seconds. Each cell lists the same three trials in run order. The outer wall timer starts before launching Python and stops after publication and validation. It includes imports, the external process, comparison with the reference movie and all checks. Preflight is the internal time after imports, before calling Resonance. The CLI's own through-mux timer excludes startup, preflight and post-mux validation. Setup and staging the local inputs are outside all edit timers.
 
 | Mode | Preflight | CLI through mux | Total wall |
 |---|---|---|---|
@@ -50,6 +52,8 @@ M2, same toolchain as [#21](README.md#rebuild), external SSD. The fresh render u
 | Frozen #21 packets alone | 12.23 / 0.13 / 0.13 | 13.37 / 7.91 / 4.03 | **39.08 / 10.35 / 6.92** |
 
 On the two slower take audits, the final MP4 write was approximately 65.59 and 70.53 s after launch by file modification time. The first frozen run overlapped cold assembly. OS caching and disk contention were uncontrolled. The final trials also check packet cadence explicitly and pin the picture receipt. All runs produced the same movie SHA-256 `ad036185bb8c3112af951bd5902b18130ab262b370c75e24ebe7125187991846`. For a fixed-picture session use the published mode. Budget a separate full audit for working-tree changes.
+
+With the additional audio and display checks, one further run on the published picture took **9.60 s**. Checking all three takes and remixing took **67.85 s**, including 62.06 s of preflight. Both delivered the identical MP4 above. These timings cover separate runs with uncontrolled storage traffic. They do not guarantee a 20-second turnaround.
 
 The original master PCM starts `3ccce360…`. Rebuilding from float32 stems differed by at most one 24-bit step in 69,584 channel samples. The edited PCM is `0c2682525f2301f49ccbf608c7b62796d18fc935866d650e850a36159e77f51e`. All 1,440 video packets matched the silent movie. The edited film decoded to 2,880,000 stereo samples per channel at 48 kHz over 60 s. Frame observations use decoded images and one-frame audio windows of 2,000 samples per channel. They do not isolate individual instruments.
 
