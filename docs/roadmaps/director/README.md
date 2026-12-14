@@ -94,6 +94,12 @@ Track the full revision for provenance and a separate digest of the resolved inp
 
 ### D1.0 · Production handoff
 
+[Encoded preview evidence](../../../director/encoded.md) accounts for the full
+minute of picture and audio and checks five short mix windows. A 20 ms shift
+of the whole mix at the thunder cue failed. Removing thunder or splash alone
+passed. Verifying those effects individually, creative approval, production
+EXR receipts and fresh versus resumed delivery remain open.
+
 Deliver the approved timeline, cue sheet and synchronization report for *The Last Drop*. Read project settings from the timeline when checking a finished export.
 
 **Proof** — Verify that every frame and audio interval is accounted for, including after a resumed render. Review impact, delayed thunder and orbital silence in the encoded film. A timing discrepancy should identify the affected cue and its expected and observed time.
