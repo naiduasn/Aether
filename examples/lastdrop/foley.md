@@ -131,7 +131,7 @@ Stems are encoded at film level, so they play as they sit in the mix. Correlatio
 
 - The music falls below that floor at 15.34 s and ends at exact zero. The reverb lasts 0.36 s longer and falls below it at 15.70 s. Its final 100 ms peaks at −91.9 dBFS. The file end does not cut the hall. Both tails come from *Leaf*'s 1.5 s closing fade, not from the hall's own decay time.
 - The effects stem ends at frame 532,399, 300 ms after contact.
-- **Ambience** peaks at −35.2 dBFS over the last 100 ms and −89.95 dBFS over the last millisecond. It falls below the relative floor at frame 767,956 and reaches zero on both channels at the end of the 20 ms fade. Carry the stream across this edit for the continuous film.
+- **Ambience** peaks at −35.2 dBFS over the last 100 ms and −89.95 dBFS over the last millisecond. The last frame at or above the relative floor is 767,956. The WAV reaches zero on both channels at the end of the 20 ms fade. In the decoded AAC copies the last frame peaks at −68.36 dBFS for ambience and −72.76 dBFS for both mixes. Carry the stream across this edit for the continuous film.
 
 **Listening.** No human listening review has been recorded. A 16 kHz mono model audition compared the encoded A/B and the original R0.4 mix. The piano stands out over the water in both A and the original. At +6 dB the splash sounds like a sharp click before the note. Keep A as the starting balance. The ambience stops quickly at the clip boundary. Check the transition in the continuous film and listen for splash brightness above 8 kHz and stereo balance on headphones and speakers.
 

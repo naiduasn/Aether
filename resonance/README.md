@@ -49,7 +49,11 @@ uv run --frozen --project resonance resonance check examples/windward/music/scor
 
 `check` prints JSON with integrated loudness, loudness range, true peak, clipping, balance, mono fold and tail for any file FFmpeg can decode. FFmpeg measures loudness and true peak on the first audio stream. `check_file` uses FFprobe to read the native channel count, sample rate and integer precision. It measures the decoded channels directly. Only stereo streams get balance, correlation and mono-fold figures. A 0.5-amplitude tone measures −6.02 dBFS in mono, stereo and six channels. The separate `decode` helper defaults to 48 kHz stereo for listening copies.
 
-`samples_at_full_scale` counts individual channel samples at either integer PCM endpoint, including +8,388,607 in 24-bit audio. Float and lossy decodes use ±1. Reaching a limit is a warning, not proof of distortion. Values that cannot be measured, including a silent true peak, appear as JSON `null`. Tail measurements include the last frame and peaks in the final 1 ms and 100 ms. Inspect all three before judging a fade.
+`samples_at_full_scale` counts channel samples at either endpoint for signed and unsigned linear PCM (`pcm_s*`, `pcm_u*`), FLAC and ALAC when FFprobe reports the correct precision. For example, +8,388,607 is full scale in 24-bit PCM. Other formats use ±1. That can miss the positive endpoint in WavPack, TTA, TrueHD, DVD PCM and Blu-ray PCM. Files with fewer valid bits than their container, such as 20-bit samples in 24-bit WAV, can undercount or fail to decode. Use full-width 24-bit PCM for film checks. Reaching an endpoint alone does not establish distortion.
+
+`lag` reports an offset without a confidence score. Unrelated clips can produce an offset by chance. Use known matching source and decoded audio and verify cue positions independently.
+
+Values that cannot be measured, including a silent true peak, appear as JSON `null`. Tail measurements include the last frame and peaks in the final 1 ms and 100 ms. Inspect all three before judging a fade.
 
 The hash command prints the SHA-256 of the interleaved signed 24-bit little-endian PCM, then frames, sample rate and channels. It matches `ffmpeg -i FILE -f s24le - | shasum -a 256`. The *Windward* and *Lantern* tests are skipped until `make score` has fetched the instruments. Set `RESONANCE_REQUIRE_INSTRUMENTS=1` to make missing instruments an error, so that no proof check is skipped. With instruments, the suite takes about two minutes on Apple silicon.
 
