@@ -1,5 +1,7 @@
 """Checked full scores shared across placements. Each output owns its WAVs and mix."""
 
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 import platform
@@ -29,6 +31,24 @@ def _copy(src, dst):
     shutil.copyfile(src, dst)
     if preview.sha(src) != preview.sha(dst):
         raise OSError("score copy differs from its source")
+
+
+@contextmanager
+def _lock(root, mode):
+    # Lock the stable store directory, never an entry that repair can rename.
+    # A missing or un-lockable cache is optional. Output errors still propagate.
+    fd = None
+    try:
+        try:
+            fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+            fcntl.flock(fd, mode)
+        except OSError:
+            yield False
+        else:
+            yield True
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 class ScoreCache:
@@ -65,10 +85,11 @@ class ScoreCache:
         folder = Path(folder)
         key = self.key(plan, seconds, rate, instruments)
         entry = self.root / key
-        meta = self._load(entry)
-        if meta is not None:
-            status = "shared" if key in self._made else "cached"
-            return self._copy_out(entry, meta, folder), meta["report"], status
+        with _lock(self.root, fcntl.LOCK_SH) as locked:
+            meta = self._load(entry) if locked else None
+            if meta is not None:
+                status = "shared" if key in self._made else "cached"
+                return self._copy_out(entry, meta, folder), meta["report"], status
         from resonance import pcm_sha256, write
         mix, report = preview.score(plan, seconds, rate, instruments, folder / "stems")
         write(folder / "score.wav", mix, rate)
@@ -101,16 +122,23 @@ class ScoreCache:
             meta = dict(format=FORMAT, report=dict(report, files=stems),
                         sha256={rel: preview.sha(stage / rel) for rel in files})
             (stage / "meta.json").write_bytes(canonical(dict(meta=meta, checksum=digest([entry.name, meta]))))
-            try:
+            # Scoring and staging run unlocked. A concurrent writer may have repaired
+            # this key since the miss. Never remove an entry based on that stale read.
+            with _lock(self.root, fcntl.LOCK_EX) as locked:
+                if not locked:
+                    raise OSError("score store lock unavailable")
+                if entry.is_symlink() or (entry.exists() and not entry.is_dir()):
+                    entry.unlink()
+                elif entry.is_dir():
+                    if self._load(entry) is not None:
+                        return
+                    shutil.rmtree(entry)
                 os.rename(stage, entry)
-            except OSError:
-                if self._load(entry) is None:  # a racing writer left something unusable
-                    raise
         finally:
             shutil.rmtree(stage, ignore_errors=True)
 
     def _load(self, entry):
-        if not entry.is_dir():
+        if entry.is_symlink() or not entry.is_dir():
             return None
         try:
             data = json.loads((entry / "meta.json").read_bytes())
@@ -131,13 +159,6 @@ class ScoreCache:
                     raise ValueError("invalid stem")
             return meta
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            # Corrupt or interrupted: move it aside atomically, then delete.
-            trash = self.root / f".bad-{entry.name}-{os.getpid()}-{os.urandom(4).hex()}"
-            try:
-                os.rename(entry, trash)
-                shutil.rmtree(trash, ignore_errors=True)
-            except OSError:
-                pass
             return None
 
     def _copy_out(self, entry, meta, folder):

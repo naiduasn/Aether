@@ -1,6 +1,8 @@
 """Offline checks for director.score_cache: synthetic Foley plans only, CPU, no instruments or GPU."""
 
+import fcntl
 import importlib.util
+import os
 import json
 from pathlib import Path
 import tempfile
@@ -112,6 +114,53 @@ class ScoreCacheTest(unittest.TestCase):
         (store / "score-v1" / ".tmp-interrupted").mkdir()  # a writer killed mid-stage is ignored
         self.assertEqual(self.run_(self.Cache(store), "z")[2], "cached")
 
+    def test_delayed_repair_preserves_a_concurrent_replacement(self):
+        store = self.tmp / "store"
+        slow = self.Cache(store)
+        self.run_(slow, "original")
+        entry = slow.root / slow.key(self.PLAN, 1, 48000, None)
+        (entry / "meta.json").write_bytes(b"{")
+        publish = slow._store
+        replacements = []
+
+        def delayed(*args):
+            # Another process finishes repair after our miss, before we publish.
+            self.assertTrue(entry.is_dir())  # a reader never quarantines stale data
+            mix, _, status = self.run_(self.Cache(store), "fast")
+            self.assertEqual(status, "computed")
+            replacements.append((entry.stat().st_ino, mix.tobytes()))
+            publish(*args)
+
+        with mock.patch.object(slow, "_store", delayed):
+            self.assertEqual(self.run_(slow, "slow")[2], "computed")
+        self.assertEqual(replacements[0][0], entry.stat().st_ino)
+        reader = self.Cache(store)
+        copy = reader._copy_out
+
+        def check_lease(*args):
+            fd = os.open(reader.root, os.O_RDONLY)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+            return copy(*args)
+
+        with mock.patch.object(reader, "_copy_out", check_lease):
+            mix, _, status = self.run_(reader, "reader")
+        self.assertEqual(status, "cached")
+        self.assertEqual(self.files(self.tmp / "fast"), self.files(self.tmp / "reader"))
+        self.assertEqual(mix.tobytes(), replacements[0][1])
+
+    def test_regular_file_at_key_is_repaired(self):
+        store = self.tmp / "store"
+        cache = self.Cache(store)
+        entry = cache.root / cache.key(self.PLAN, 1, 48000, None)
+        entry.write_bytes(b"interrupted")
+        self.assertEqual(self.run_(cache, "a")[2], "computed")
+        self.assertEqual(self.run_(self.Cache(store), "b")[2], "cached")
+        self.assertEqual(self.files(self.tmp / "a"), self.files(self.tmp / "b"))
+
     def test_failures_are_not_cached_and_store_errors_do_not_fail(self):
         plan = [{"instance": "n", "call": "resonance.sampler", "instrument": "pf", "gain_db": 0, "notes": [],
                  "samples_sha256": preview.sha(preview.SAMPLES_JSON)}]
@@ -126,7 +175,7 @@ class ScoreCacheTest(unittest.TestCase):
         self.assertTrue((self.tmp / "c" / "score.wav").is_file())
         self.assertEqual([p for p in (self.tmp / "store" / "score-v1").iterdir()], [])
 
-    def test_sampled_hit_rechecks_selected_instrument(self):
+    def sampled_plan(self):
         import numpy as np
         import soundfile as sf
         sample = self.tmp / "tone.wav"
@@ -137,6 +186,36 @@ class ScoreCacheTest(unittest.TestCase):
         plan = [dict(instance="n", call="resonance.sampler", instrument="pf", gain_db=0,
                      samples_sha256=preview.sha(manifest),
                      notes=[dict(pitch=61, length_samples=2400, start_sample=0, velocity=.5)])]
+        return sample, manifest, plan
+
+    def test_sample_swap_during_load_cannot_poison_cache(self):
+        import numpy as np
+        import soundfile as sf
+        from resonance import Bank
+        sample, manifest, plan = self.sampled_plan()
+        cache = self.Cache(self.tmp / "store")
+        good = sample.read_bytes()
+        load = Bank.load
+
+        def swap(bank, name):
+            sf.write(sample, np.sin(np.arange(4800) / 8), 48000)
+            try:
+                return load(bank, name)
+            finally:
+                sample.write_bytes(good)
+
+        with mock.patch.object(preview, "SAMPLES_JSON", manifest):
+            with mock.patch.object(Bank, "load", swap), self.assertRaisesRegex(ValueError, "tone.wav"):
+                cache.materialize(plan, 1, 48000, self.tmp, self.tmp / "bad")
+            self.assertEqual(list(cache.root.iterdir()), [])
+            mix, _, status = cache.materialize(plan, 1, 48000, self.tmp, self.tmp / "good")
+            self.assertEqual(status, "computed")
+            hit, _, status = cache.materialize(plan, 1, 48000, self.tmp, self.tmp / "hit")
+            self.assertEqual(status, "shared")
+            self.assertEqual(mix.tobytes(), hit.tobytes())
+
+    def test_sampled_hit_rechecks_selected_instrument(self):
+        sample, manifest, plan = self.sampled_plan()
         cache = self.Cache(self.tmp / "store")
         with mock.patch.object(preview, "SAMPLES_JSON", manifest):
             for name, status in (("a", "computed"), ("b", "shared")):

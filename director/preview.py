@@ -158,26 +158,30 @@ def verified_bank(plan, instruments):
     """Check the pinned manifest and every selected sample, even on a score hit."""
     from resonance import Bank
 
-    bank = files = None
+    bank = manifest = None
     verified = set()
     for ev in plan:
         if ev["call"] != "resonance.sampler":
             continue
-        if ev["samples_sha256"] != sha(SAMPLES_JSON):
+        if manifest is None:
+            manifest = SAMPLES_JSON.read_bytes()
+            manifest_sha = sha256(manifest).hexdigest()
+        if ev["samples_sha256"] != manifest_sha:
             raise ValueError(f"{ev['instance']}: samples.json does not match the component's pinned manifest")
         if bank is None:
             if not instruments:
                 raise ValueError("--instruments is required for sampled music")
-            bank, files = Bank(instruments), {}
-            for e in sorted(json.loads(SAMPLES_JSON.read_text())["files"], key=lambda e: Path(e["path"]).name):
+            files = sorted(json.loads(manifest)["files"], key=lambda e: Path(e["path"]).name)
+            pins = {Path(e["path"]).stem: e["sha256"] for e in files if "key" in e}
+            bank = Bank(instruments, sample_sha256=pins)
+            for e in files:
                 if "key" in e:  # unpitched percussion has none
                     bank.keys.setdefault(e["key"], {})[e["pitch"]] = Path(e["path"]).stem
-                    files[Path(e["path"]).stem] = e
         for note in ev["notes"]:
             pitches = bank.keys[ev["instrument"]]
             name = pitches[min(pitches, key=lambda p: abs(note["pitch"] - p))]
             if name not in verified:
-                if sha(Path(instruments) / f"{name}.wav") != files[name]["sha256"]:
+                if sha(Path(instruments) / f"{name}.wav") != pins[name]:
                     raise ValueError(f"{name}.wav does not match samples.json; run the Windward fetch")
                 verified.add(name)
     return bank
