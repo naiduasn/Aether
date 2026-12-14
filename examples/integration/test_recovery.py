@@ -1,9 +1,11 @@
 """Planning, retry, resume and audit checks. All but --plan require build/core."""
 
 import contextlib
+import errno
 import fcntl
 import io
 import json
+import signal
 import struct
 import subprocess
 import sys
@@ -196,6 +198,63 @@ class Recovery(unittest.TestCase):
         self.assertEqual(len(self.calls), 2)
         self.assertFalse((self.out / "ready.jsonl").exists())
 
+    def test_io_retry_and_full_disk(self):
+        def fault(number):
+            return lambda key, n: OSError(number, "injected") if n == 1 else None
+
+        self.assertEqual(self.go(fail=fault(errno.ENOSPC), bounds=("431", "432"))[0], 2)
+        self.assertEqual(self.calls, [(431, "motion")])
+        self.assertFalse((self.out / "ready.jsonl").exists())
+        self.assertEqual(self.go(fail=fault(errno.EIO), bounds=("431", "432"))[0], 0)
+        self.assertEqual(self.calls, [(431, "motion")] * 2)
+
+    def test_failed_ready_rename(self):
+        replace = Path.replace
+
+        def fail(path, destination):
+            if destination.name == "ready.jsonl":
+                raise OSError("injected publication error")
+            return replace(path, destination)
+
+        with patch.object(Path, "replace", fail):
+            code, _, err = self.go(bounds=("431", "432"))
+        self.assertEqual(code, 2)
+        self.assertIn("injected publication error", err)
+        self.assertEqual(
+            {p.name for p in self.out.iterdir() if p.is_file()},
+            {".lock", "render.json"},
+        )
+
+    def test_changed_inputs_before_publication(self):
+        render = recovery.render
+
+        def change(*args):
+            rows = render(*args)
+            recovery.p.RETURN += "\n// changed during render\n"
+            return rows
+
+        with (
+            patch.object(recovery.p, "RETURN", recovery.p.RETURN),
+            patch.object(recovery, "render", change),
+        ):
+            code, _, err = self.go(bounds=("431", "432"))
+        self.assertEqual(code, 2)
+        self.assertIn("render inputs changed during run", err)
+        self.assertFalse((self.out / "ready.jsonl").exists())
+
+    def test_resealed_wrong_origin(self):
+        self.assertEqual(self.go(bounds=("431", "432"))[0], 0)
+        record = self.out / self.ready()[0]["key"] / "frame.json"
+        data = json.loads(record.read_bytes())
+        del data["seal"]
+        data["created"]["camera"] = "0" * 64
+        core.publish_json(record, dict(data, seal=core.digest(core.encode(data))))
+        for args in (("--verify",), ()):
+            code, _, err = self.go(*args, bounds=("431", "432"))
+            self.assertEqual(code, 2)
+            self.assertIn("origin camera", err)
+        self.assertFalse((self.out / "ready.jsonl").exists())
+
     def test_corrupt_cache(self):
         self.assertEqual(self.go()[0], 0)
         folder = self.out / self.ready()[2]["key"]
@@ -285,19 +344,36 @@ class Recovery(unittest.TestCase):
 
 @unittest.skipUnless(core.HOST.exists(), "make build/core first")
 class Interrupted(unittest.TestCase):
-    """Real Metal at full resolution. Kill our own child after its first row."""
+    """Real Metal at full resolution. Stop between the two owners of frame 432."""
 
     def test_kill_and_resume(self):
         with tempfile.TemporaryDirectory() as tmp:
             resume, clean = Path(tmp) / "resume", Path(tmp) / "clean"
 
             def command(out, *extra):
-                return [*MODULE, out, "--range", "431", "433", "--spp", "1", *extra]
+                return [*MODULE, out, "--range", *SPAN, "--spp", "1", *extra]
 
-            with subprocess.Popen(command(resume), stdout=subprocess.PIPE) as child:
-                first = json.loads(child.stdout.readline())
-                child.kill()
-            self.assertLess(child.returncode, 0)
+            hook = """
+import os, signal
+from examples.integration import recovery
+recover = recovery.core.recover
+def stop(output, key, *args, **kwargs):
+    if (key["frame"], key["part"]) == (432, "world"):
+        os.kill(os.getpid(), signal.SIGKILL)
+    return recover(output, key, *args, **kwargs)
+recovery.core.recover = stop
+recovery.main()
+"""
+            killed = subprocess.run(
+                [sys.executable, "-c", hook, *command(resume)[len(MODULE) :]],
+                capture_output=True,
+                timeout=120,
+                check=False,
+            )
+            self.assertEqual(killed.returncode, -signal.SIGKILL, killed.stderr)
+            first = json.loads(killed.stdout)
+            self.assertEqual(first["frame"], 431)
+            self.assertEqual(len(list(resume.glob("*/frame.json"))), 2)
             self.assertFalse((resume / "ready.jsonl").exists())
             logs = []
             for out in (resume, clean):
@@ -307,7 +383,9 @@ class Interrupted(unittest.TestCase):
                     command(out, "--verify"), capture_output=True, check=True
                 )
             resumed, fresh = logs
-            self.assertTrue(resumed[0]["reused"])
+            self.assertEqual(
+                [r["reused"] for r in resumed], [True, True, False, False, False]
+            )
             self.assertEqual(resumed[0]["pixels"], first["pixels"])
             self.assertFalse(any(r["reused"] for r in fresh))
             for a, b in zip(resumed, fresh, strict=True):

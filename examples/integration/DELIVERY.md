@@ -21,13 +21,13 @@ uv pip install --python "$py" numpy==2.5.5 OpenEXR==3.5.5 pillow==13.0.0
 make score
 (cd examples/lastdrop && uv run --frozen --project ../../resonance python production.py --out "$work/sound")
 master="$work/sound/lastdrop-master.wav"
-"$py" -m examples.integration.production "$work/cache" {257..268} --spp 32 --seed 15 > "$work/cut.jsonl"
-"$py" -m examples.integration.delivery "$work/cache" "$work/cut.jsonl" "$master" 257 269 "$work/contact.mp4"
+"$py" -m examples.integration.recovery "$work/cache" --range 257 269 --spp 32 --seed 15 &&
+  "$py" -m examples.integration.delivery "$work/cache" "$work/cache/ready.jsonl" "$master" 257 269 "$work/contact.mp4"
 "$py" -m unittest examples.integration.test_delivery examples.integration.test_production.Production.test_preview
 ffprobe -v error -show_streams -show_frames "$work/contact.mp4"
 ```
 
-The last three arguments to [delivery](delivery.py) are first frame, exclusive stop and a new output path. Use a single trusted local cache and its production log. The renderer handles recovery. Delivery only reads the selected incoming frames, checks their order, owner, pose, picture revision and consistent settings, uses Core's sealed cache check and cross-reads the EXR against the receipt with OpenEXR. An incomplete input requires another production invocation. Temporary files including 4.63 MB per frame of raw YUV sit beside the destination. Publication uses a hard link after verification and refuses existing names.
+The last three arguments to [delivery](delivery.py) are first frame, exclusive stop and a new output path. Use a single trusted local cache and its production log. The renderer handles recovery. Delivery only reads the selected incoming frames, checks their order, owner, pose, picture revision and consistent settings, uses Core's sealed cache check and cross-reads the EXR against the receipt with OpenEXR. If interrupted, rerun the [recovery command](RECOVERY.md) with the same settings and use the verified `ready.jsonl` after success. Temporary files including 4.63 MB per frame of raw YUV sit beside the destination. Publication uses a hard link after verification and refuses existing names.
 
 The proof uses 32 samples per pixel and seed 15. The exporter accepts other consistent settings. Keep the render log with the movie to identify the take.
 

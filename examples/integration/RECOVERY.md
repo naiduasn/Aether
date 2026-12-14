@@ -32,10 +32,21 @@ job=$(mktemp -d "$PWD/build/join.XXXXXXXX")
 ```
 
 - Keep one writer on trusted local storage. The advisory lock excludes concurrent driver runs in the same directory. Keep the checkout and host fixed. Do not run the selected-frame adapter or downstream readers against a working directory during a render.
-- `render.json` pins the range, Director and camera identities, exact shaders and shared Core inputs, including raster, sampler, host, seed (default 15) and spp. Batch (default 1) is recorded separately. Use a different directory to change settings. The driver leaves existing Core and adapter key definitions unchanged.
-- The driver withdraws an earlier ready log when starting a matching render. Stdout reports completed frame groups, including witnesses. Ignore it for delivery. A renderer process failure or transient I/O error retries the absolute frame once by default (`--retries 0` through `3`). A committed outgoing witness can be reused when the incoming render fails. Exhausted IDs go to stderr and later IDs still run. Invalid inputs, overlap disagreement and storage errors such as a full disk abort immediately.
-- On failure, fix the cause and repeat the range. Core rereads sealed records and EXRs, rebuilding damaged or missing entries. Partial samples restart from zero. Ignored temporary files can survive a crash. No log splicing or cache deletion is required.
-- Only consume `ready.jsonl` after a successful exit. Publication uses a same-directory atomic rename after a second cache read, exact schedule and provenance checks, current key reconstruction and equality of both pixel and EXR hashes at every join. Each outgoing row precedes its incoming partner. Grade only incoming rows. The separate `--verify` command checks an existing log against the requested range and current inputs without writing or repairing it. A failed check leaves the evidence in place.
+- `render.json` pins the range, Director and camera identities, exact shaders and shared Core inputs, including raster, sampler, host, seed (default 15) and spp. Batch (default 1) is recorded separately. The directory holds both the job and its cache. A rehearsal range cannot grow into a full render in place. Use a different directory to change the range or settings. The driver leaves existing Core and adapter key definitions unchanged.
+- The driver withdraws an earlier ready log when starting a matching render. Stdout reports completed frame groups, including witnesses. Ignore it for delivery. A nonzero renderer exit or transient I/O error retries the absolute frame once by default (`--retries 0` through `3`). A committed outgoing witness can be reused when the incoming render fails. Exhausted IDs go to stderr and later IDs still run. Invalid inputs, overlap disagreement and storage errors such as a full disk abort immediately. A hung renderer can currently wait indefinitely. Establish a timeout before running unattended.
+- On failure, fix the cause and repeat the range. Core rereads sealed records and EXRs, rebuilding damaged or missing entries. Partial samples restart from zero. Ignored temporary files can survive a crash. A correctly sealed record with a different origin is refused on every attempt. Use a fresh directory for that case.
+- Only consume `ready.jsonl` after a successful exit. The entire requested range must pass before any frames are handed off. Publication uses a same-directory atomic rename after a second cache read, exact schedule and provenance checks, current key reconstruction and equality of both pixel and EXR hashes at every join. Each outgoing row precedes its incoming partner. Grade only incoming rows. The separate `--verify` command checks an existing log against the requested range and current inputs without writing or repairing it. A failed check leaves the evidence in place.
+
+## Deliver the recovered join
+
+Set `master` to the [verified soundtrack WAV](DELIVERY.md#rebuild) and use the same job as above. The outgoing rows check the join. Only the three incoming frames appear in the movie.
+
+```sh
+"$py" -m examples.integration.recovery "$job" --range 431 434 --spp 1 --verify &&
+  "$py" -m examples.integration.delivery "$job" "$job/ready.jsonl" "$master" 431 434 "$job/join-hevc.mp4"
+```
+
+The independent review produced identical HEVC Main 10 movies with 6,000 stereo ALAC samples from clean and resumed runs. The one-sample rehearsal reached 2.996 luma codes of mean absolute error on its worst frame, close to the delivery limit of 3. Other ranges may fail that check at this setting.
 
 ## Reproduce the failure checks
 
@@ -43,7 +54,7 @@ job=$(mktemp -d "$PWD/build/join.XXXXXXXX")
 "$py" -m unittest examples.integration.test_recovery
 ```
 
-The interruption test starts a real child, reads its first completed row, kills that child, checks that no ready log exists and compares resumed EXRs with an independent clean run. Other tests substitute a deterministic GPU response to exercise retry limits, damage, settings, locking and gap detection with Core's real EXR writer and reader.
+The interruption test runs Metal in a child that sends itself SIGKILL after committing the Motion witness and before starting World 432. The test checks that no ready log exists and compares the resumed EXRs with an independent clean run. Other tests substitute a deterministic GPU response to exercise retry limits, storage failures, changed inputs, incorrect origin, locking, missing rows and failed publication with Core's real EXR writer and reader.
 
 On Apple M2 (macOS 26B131, 1920 × 804, seed 15, batch 1, 1 spp), the original adapter produced five fresh EXRs for [431, 434) in 7.64 s. The driver reused all five. The [excerpt exporter](excerpt.py) read the ready log unchanged and FFprobe counted three 24 fps frames in the silent 10-bit H.264 clip.
 
