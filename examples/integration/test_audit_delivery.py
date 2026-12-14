@@ -39,6 +39,28 @@ class Audit(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "pixel aspect"):
                 d.probe(movie, 12, Fraction(24), 24000, first=257)
 
+    def test_fractional_rotation(self):
+        source = Path(__file__).parent / "proof/contact-hevc.mp4"
+        with tempfile.TemporaryDirectory() as tmp:
+            movie = Path(tmp) / "rotated.mp4"
+            subprocess.run(
+                d.FF
+                + [
+                    "-display_rotation:v:0",
+                    "0.5",
+                    "-i",
+                    source,
+                    "-c",
+                    "copy",
+                    "-tag:v",
+                    "hvc1",
+                    movie,
+                ],
+                check=True,
+            )
+            with self.assertRaisesRegex(ValueError, "video: unexpected display matrix"):
+                d.probe(movie, 12, Fraction(24), 24000, first=257)
+
     def test_clock_and_tags(self):
         movie = Path(__file__).parent / "proof/contact-hevc.mp4"
         info = json.loads(
@@ -60,6 +82,12 @@ class Audit(unittest.TestCase):
         for target, field, value, label in (
             (video[1], "pts", 0, "frame 258 PTS"),
             (video[2], "sample_aspect_ratio", "2:1", "frame 259 pixel aspect"),
+            (
+                video[3],
+                "side_data_list",
+                [{"side_data_type": "Display Matrix", "rotation": 0}],
+                "frame 260: unexpected display matrix",
+            ),
             (audio[-1], "duration", 1, "audio sample .* duration"),
             (video[-1], "color_transfer", "unknown", "frame 268 color_transfer"),
             (info["streams"][0], "profile", "Main", "profile"),

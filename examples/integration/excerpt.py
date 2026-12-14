@@ -30,8 +30,11 @@ def schedule(plan, rows, frames):
         if index >= len(rows):
             raise ValueError(f"schedule: missing {item}")
         row = rows[index]
-        equal(f"schedule row {index}", item,
-              (row["frame"], row["provenance"]["part"], row["witness"]))
+        equal(
+            f"schedule row {index}",
+            item,
+            (row["frame"], row["provenance"]["part"], row["witness"]),
+        )
     equal("schedule length", len(expected), len(rows))
     for i, row in enumerate(rows):
         if row["witness"]:

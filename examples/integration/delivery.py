@@ -191,6 +191,17 @@ def mux(video, pcm, movie):
     )
 
 
+def check_geometry(label, metadata):
+    # A fractional rotation can round to zero in FFprobe's rotation field.
+    # The production encoder writes no display matrix and can omit SAR.
+    if any(
+        side.get("side_data_type") == "Display Matrix"
+        for side in metadata.get("side_data_list", [])
+    ):
+        raise ValueError(f"{label}: unexpected display matrix")
+    equal(label + " pixel aspect", "1:1", metadata.get("sample_aspect_ratio", "1:1"))
+
+
 def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
     info = json.loads(
         subprocess.check_output(
@@ -208,9 +219,7 @@ def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
     )
     equal("stream count", 2, len(info["streams"]))
     video, audio = info["streams"]
-    # Our encoder can omit SAR. An anamorphic remux changes presentation
-    # without changing any of the decoded YUV planes.
-    equal("video pixel aspect", "1:1", video.get("sample_aspect_ratio", "1:1"))
+    check_geometry("video", video)
     for stream, expected, length, rate in (
         (
             video,
@@ -254,11 +263,17 @@ def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
             if frame["stream_index"] == stream["index"]:
                 if stream is video:
                     label = f"frame {first + cursor}"
-                    equal(label + " pixel aspect", "1:1", frame.get("sample_aspect_ratio", "1:1"))
+                    check_geometry(label, frame)
                     size = 1
                     for field in (
-                        "width", "height", "pix_fmt", "color_range", "color_space",
-                        "color_transfer", "color_primaries", "chroma_location",
+                        "width",
+                        "height",
+                        "pix_fmt",
+                        "color_range",
+                        "color_space",
+                        "color_transfer",
+                        "color_primaries",
+                        "chroma_location",
                     ):
                         equal(f"{label} {field}", expected[field], frame.get(field))
                 else:
