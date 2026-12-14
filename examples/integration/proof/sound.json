@@ -1,0 +1,77 @@
+{
+  "format": "lastdrop.sound.1",
+  "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+  "provisional": true,
+  "fps": [
+    24,
+    1
+  ],
+  "sample_rate_hz": 48000,
+  "samples_per_channel": 2880000,
+  "orbital_audition": "Ascent",
+  "thunder": {
+    "source": "discharge",
+    "visible_flash": false,
+    "policy": "fixed editorial delay, add once to discharge",
+    "delay_samples": 72000
+  },
+  "cues": {
+    "discharge": [
+      1920000
+    ],
+    "leaf.release": [
+      384000
+    ],
+    "drop.contact": [
+      526000
+    ],
+    "ripple.first": [
+      526000
+    ],
+    "drop.impact": [
+      528000
+    ],
+    "slide": [
+      0,
+      384000
+    ],
+    "fall": [
+      384000,
+      526000
+    ],
+    "piano": [
+      526000
+    ],
+    "splash": [
+      526000
+    ],
+    "storm": [
+      1920000
+    ],
+    "cloud": [
+      1952000
+    ],
+    "thunder": [
+      1992000
+    ],
+    "breakthrough": [
+      2057000
+    ],
+    "space": [
+      2360000
+    ],
+    "orbital.silence": [
+      2600000,
+      2648000
+    ],
+    "reveal": [
+      2648000
+    ]
+  },
+  "sha256": {
+    "flight.mp4": "e00ac93bf6d05f096628fcff1d65624c3391b8a315204ad3e033c9a84745e7c6",
+    "camera.json.gz": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+    "trajectory.json": "2fc70e538ed401b40522395fd3b38759d1f0baaba7cb0dae9faea98f522a5297",
+    "markers.json": "a885ba939209ffbed8a0224688636817c06863c8c20b38a49c8bd3af8a48e526"
+  }
+}

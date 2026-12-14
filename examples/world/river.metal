@@ -267,7 +267,10 @@ float3 stream(float3 p, float3 ray, float time, float width, float3 camera) {
     float3 mirror = sky;
     if (width < .12) {
         float3 origin = float3(q.x, .003, q.y);
-        float hit = traceHeight(Valley{}, origin, reflected, 120., .006, 120);
+#ifndef REFLECTION_STEPS
+#define REFLECTION_STEPS 120
+#endif
+        float hit = traceHeight(Valley{}, origin, reflected, 120., .006, REFLECTION_STEPS);
         Tree tree = forest(origin, reflected, hit, camera);
         if (hit < 120.)
             mirror = mix(land(origin + reflected * hit, .012 * hit, tree, camera), sky,

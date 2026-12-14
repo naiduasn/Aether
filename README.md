@@ -61,6 +61,7 @@ This renders all 36 seconds at 960 × 402. The first preview is silent. For the 
 
 | Scene | Start here | What it demonstrates |
 | --- | --- | --- |
+| [The Last Drop](examples/integration) | [Play the silent preview](examples/integration/proof/flight.mp4) | A continuous minute from a bead on a leaf to orbit, assembled on Director’s clock |
 | [Orbit](examples/orbit) | [orbit.metal](examples/orbit/orbit.metal) | A planet made from one shader, with no CPU animation data |
 | [Windward](examples/windward) | [flight.metal](examples/windward/flight.metal) | A continuous camera move, animated folded geometry, ocean reflections, volumetric clouds and an orchestral score |
 
