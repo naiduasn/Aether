@@ -1,6 +1,8 @@
 # The Last Drop · Where should the shadows sit?
 
-**Take B into the screening room first.** Look down the left bank. In A the nearest boulders merge with the hillside. In B you can follow the waterline between them. I prefer that sense of depth. The cost is clearest in the storm, where the ridge loses some separation from the haze. Keep A as the delivery default pending a human decision.
+**Screen B first, then compare the same frames in A.** Follow the waterline between the boulders on the shaded left bank. B makes it easier to trace, while A keeps more separation between the storm ridge and the haze. Keep A as the delivery default pending a human decision.
+
+The zero-black, 2.4-power display model used here shows the strongest shadow difference of the three responses tested. The 10-bit signal in A still contains detail. On frame 589 the rocks start to separate at 2.2 and are easier to read at 1.96. B lifts the bank in all three simulations. In motion, check whether it also reveals distracting noise on the bank.
 
 ![River 589. The shaded rocks separate on the right.](proof/grade/river.png)
 
@@ -20,7 +22,7 @@ Follow the pale ridge into shadow. B lifts the valleys more than the crests. By 
 
 ### Orbit · 1424
 
-Compare the blue between cloud bands and the falloff into night. The whole disc fits here, so the background dominates the median. Small differences close to black can disappear in the web still.
+Compare the blue between cloud bands and the falloff into night. The whole disc fits here, so the background dominates the median. The web still nearly hides a blue lift in B. At pixel (1400, 402), in the space to the right of the planet, decoded Y′/Cb/Cr is 65/513/512 in A and 82/522/508 in B. At (1200, 402) on the night side, both read 64/512/512. On a display that resolves those shadows, the dark limb can look darker than space itself. Coordinates start at zero in the upper left of the full 1920 × 804 frame.
 
 ![Orbit 1424 with the same crop across the cloud spiral](proof/grade/orbit.png)
 
@@ -34,7 +36,7 @@ Switch between the full-size A and B clips at matching local frames on the same 
 
 ## Decoded measurements
 
-Mean Y′ covers each entire take. Percentiles show shadows, median and highlights **only at the pictured frame**. All values are 10-bit codes, A → B.
+The [per-frame measurements](proof/grade/review.json) include both grades, the source keys and the decoded hashes. Mean Y′ covers each entire take. Percentiles show shadows, median and highlights **only at the pictured frame**. All values are 10-bit codes, A → B.
 
 | Take, inclusive | Mean | P1 | P50 | P99 |
 | --- | ---: | ---: | ---: | ---: |
@@ -52,7 +54,7 @@ No film-curve channel reached 1. No decoded Y′ reached 940, no chroma escaped 
 | Storm | 353–728 / 403–744 | 0 / 0 | 0 / 0 |
 | Orbit | 56–793 / 62–805 | 333 / 828 | 6,689 / 2,711 |
 
-**Delivery warning.** Compare each decode to its own pre-encode planes. River Y′ mean absolute error exceeded three codes at 584, 585, 589 and 590 for A and B, plus 592 for B. Peaks were 3.021 and 3.042 respectively. All other planes and takes stayed within tolerance. The comparison records these failures so they can be inspected. Production verification would reject both river cuts. Resolve picture error separately before delivery. Contact A decoded byte-for-byte like the [released excerpt](proof/contact-hevc.mp4) here.
+**Delivery warning.** Compare each decode to its own pre-encode planes. River Y′ mean absolute error exceeded three codes at 584, 585, 589 and 590 for A and B, plus 592 for B. Peaks were 3.021 and 3.042 respectively. All other planes and takes stayed within tolerance. The comparison records these failures so they can be inspected. Production verification would reject both river cuts. Frame 592 falls on opposite sides of the limit at 2.989 in A and 3.018 in B. The four-versus-five failure count is too close to guide the grade choice. [Issue #37](https://github.com/naiduasn/Aether/issues/37) tracks the encoding fix for both grades. Contact A decoded byte-for-byte like the [released excerpt](proof/contact-hevc.mp4) here.
 
 ## Repeat without rendering
 
@@ -75,4 +77,4 @@ for movie in examples/integration/proof/contact-hevc.mp4 "$work/review/contact-A
 done
 ```
 
-Expect two identical decoded hashes on the same build. Encoder versions can change bytes and errors. Use a fresh destination. Read only a completed run with review.json. It lists the source key and exposure, raw and decoded plane hashes, per-plane errors in Y′, Cb, Cr order, Y′ min/P1/P50/P99/max and excursion counts per frame. Each shot has a PNG and two silent MP4s, for example river-A.mp4 and river-B.mp4. Orbit is one frame. This sample cannot settle full-film continuity, sampling or delivery readiness.
+Expect two identical decoded hashes on the same build. The study exits successfully when the comparison completes, including when a frame exceeds the delivery limit. Check `exceeds_delivery_mae` in the report. The production exporter still refuses an over-limit frame. Encoder versions can change bytes and errors. Use a fresh destination. Read only a completed run with review.json. It lists the source key and exposure, raw and decoded plane hashes, per-plane errors in Y′, Cb, Cr order, Y′ min/P1/P50/P99/max and excursion counts per frame. Each shot has a PNG and two silent MP4s, for example river-A.mp4 and river-B.mp4. Orbit is one frame. This sample cannot settle full-film continuity, sampling or delivery readiness.

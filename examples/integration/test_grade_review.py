@@ -1,5 +1,7 @@
 """Opt-in checks with the delivery dependencies and 10-bit x265."""
 
+import csv
+import json
 import tempfile
 import unittest
 from fractions import Fraction
@@ -55,6 +57,37 @@ class Review(unittest.TestCase):
                 atol=0.005,
             )
             self.assertTrue(g.measure(d.yuv(c), decoded)["exceeds_delivery_mae"])
+
+    def test_published_measurements(self):
+        proof = Path(__file__).parent / "proof"
+        report = json.loads((proof / "grade/review.json").read_bytes())
+        with (proof / "temporal/runs.csv").open() as file:
+            keys = {
+                (r["job"], int(r["frame"])): r["key"]
+                for r in csv.DictReader(file)
+                if r["witness"] == "0"
+            }
+        self.assertEqual(report.keys(), g.TAKES.keys())
+        for shot, frames in g.TAKES.items():
+            rows = report[shot]
+            self.assertEqual([r["frame"] for r in rows], list(frames))
+            job = "grid71" if shot == "orbit" else "cut32-15"
+            for row in rows:
+                self.assertEqual(row["key"], keys[job, row["frame"]])
+                for label in "AB":
+                    m = row[label]
+                    self.assertEqual(m["exceeds_delivery_mae"], max(m["mae"]) > 3)
+        for label, expected in (
+            ("A", [584, 585, 589, 590]),
+            ("B", [584, 585, 589, 590, 592]),
+        ):
+            failed = [
+                r["frame"]
+                for rows in report.values()
+                for r in rows
+                if r[label]["exceeds_delivery_mae"]
+            ]
+            self.assertEqual(failed, expected)
 
     def test_missing_history(self):
         with tempfile.TemporaryDirectory() as tmp:
