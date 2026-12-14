@@ -294,3 +294,116 @@ class Actions(unittest.TestCase):
         self.assertNotEqual(a["controls"]["chime"], b["controls"]["chime"])
         self.assertEqual([r["sound"][1]["pan"] for r in (a, b)], [-.6, .6])
         self.assertEqual(b["world"]["tracks"]["plane"][0]["target"]["instance"], "right")
+
+
+class CameraLibrary(Library):
+    @classmethod
+    def compose(cls, *args, **kwargs):
+        result = super().compose(*args, **kwargs)
+        result["metal"] = """float3 shade(float2 uv, float t, constant SceneData& data) {
+    Pose pose_lantern = drift(t);
+    Pose anchor = drift(0.);
+    CameraRay ray = fixture_ray(i_camera, uv, t, pose_lantern, anchor);
+    return ray.d;
+}
+"""
+        return result
+
+
+class Direction(unittest.TestCase):
+    def setUp(self):
+        self.data = shot()
+        self.data["instances"].append(dict(id="lantern", component="shape"))
+        self.direction = dict(aim=dict(instance="lantern"),
+                              keys=[dict(time_s=0, offset_m=[0, 0, -2], frame=[0, .22])],
+                              subjects=[dict(instance="lantern", radius_m=.04, offscreen=[[0, 1]])])
+        self.data["connected"]["camera"] = self.direction
+
+    def run_shot(self, **options):
+        return prepare(self.data, CameraLibrary, Package(), 960, verify_seeks=True, **options)
+
+    def test_output_bounds_intent_and_reopen(self):
+        original = deepcopy(self.data)
+        first = self.run_shot()
+        self.assertEqual(first, self.run_shot())
+        self.assertEqual(self.data, original)
+        report = first["schedule"]["camera"]
+        self.assertEqual(report["height"], 402)
+        self.assertEqual([(i["start"], i["end"], i["severity"], i["reason"]) for i in report["ranges"]],
+                         [(0, 24, "info", "clipped"), (24, 288, "warning", "clipped")])
+        square = self.run_shot(height=960, samples=3, shutter=.8)
+        self.assertEqual(square["schedule"]["camera"]["ranges"], [])
+        self.assertIn("pose_lantern.pos", first["metal"])
+        self.assertNotIn("fixture_ray(", first["metal"])
+        del self.data["connected"]["camera"]
+        legacy = self.run_shot()
+        self.assertEqual(first["sound"], legacy["sound"])
+        self.assertEqual(first["controls"], legacy["controls"])
+        self.assertEqual({k: v for k, v in first["schedule"].items() if k != "camera"}, legacy["schedule"])
+
+    def test_locks_and_missing_bindings_fail_closed(self):
+        self.data["connected"]["locks"] = {"camera": {"zoom": 2}}
+        with self.assertRaisesRegex(ValueError, "unlocked"):
+            self.run_shot()
+        del self.data["connected"]["locks"]
+        for patch in [dict(aim=dict(instance="rustle")), dict(focus=dict(instance="absent")),
+                      dict(subjects=[]), dict(subjects=[dict(instance="lantern", radius_m=-1)]),
+                      dict(keys=[dict(time_s=0, offset_m=[0, 0, -1]), dict(time_s=2, offset_m=[0, 0, 1])]),
+                      dict(focus=dict(instance="lantern"), keys=[dict(time_s=0, offset_m=[1, 0, 0], focus_m=1)])]:
+            with self.subTest(patch=patch), self.assertRaises(ValueError):
+                self.data["connected"]["camera"] = dict(self.direction, **patch)
+                self.run_shot()
+        self.data["connected"]["camera"] = self.direction
+        with self.assertRaisesRegex(ValueError, "shutter pose"):
+            build(self.data)
+
+    def test_stationary_pan_and_reopened_focus(self):
+        from director import connected, lens
+        self.direction.update(aim={"world_m": [0, 0, 0]}, focus={"instance": "lantern"},
+                              keys=[dict(time_s=0, offset_m=[0, 0, -2], aperture_m=.02),
+                                    dict(time_s=3, pan_rad=.2)])
+        self.data["choices"] = {"side": "east"}
+        self.data["instances"][-1]["controls"] = {"x": {"choice": "side", "values": {"east": 1}}}
+        with self.assertRaisesRegex(ValueError, "two samples"):
+            self.run_shot(samples=1)
+        result = self.run_shot()
+        c = result["schedule"]["camera"]
+
+        class Bound(CameraLibrary):
+            @staticmethod
+            def sample_pose(project, *args, **kwargs):
+                if project["instances"][-1]["controls"]["x"] != 1 or project["cues"]["lift"] != 3.5:
+                    raise AssertionError("unresolved choice or cue")
+                return Library.sample_pose(project, *args, **kwargs)
+
+        sample = connected.pose_sampler(self.data, Bound, Package(), result["world"])
+        a, b = [lens.evaluate(c["keys"], c["aim"], c["focus"], t, sample) for t in (0, 2.75)]
+        self.assertEqual(a["origin"], b["origin"])
+        self.assertNotEqual(a["forward"], b["forward"])
+        self.assertGreater(b["focus_m"], a["focus_m"])
+        self.assertIn("cam_shift", result["metal"])
+        self.assertIn("pose_lantern.pos", result["metal"])
+        self.data["cues"]["gust"] = 4
+        with self.assertRaisesRegex(ValueError, "prepared world"):
+            connected.pose_sampler(self.data, Bound, Package(), result["world"])
+
+    def test_directed_glow_uses_live_focal_and_keeps_secondary_rays(self):
+        from director import lens
+        from director.camera import keys
+
+        del self.data["connected"]["camera"]
+        scene = self.run_shot()["metal"]
+        glow = "scene_emitter_glow(ray.o, ray.d, t, 1. / (i_camera.focal * 960.0), depth)"
+        secondary = "bounce_glow(hit, reflected, t, spread)"
+        scene = scene.replace("return ray.d;", f"return {glow} + {secondary};")
+        move = keys([dict(time_s=0, offset_m=[0, 0, -4]), dict(time_s=2, focal=2)], 2)
+
+        def compose(source):
+            return lens.compose(source, move, dict(instance="lantern"), None, ("pose_lantern.pos", None))
+
+        directed = compose(scene)
+        self.assertIn("1. / (cam_focal * 960.0)", directed)
+        self.assertIn(secondary, directed)
+        for bad in [scene.replace("960.0", "width"), scene + scene, scene.replace("Pose anchor", "Pose start")]:
+            with self.assertRaises(ValueError):
+                compose(bad)
