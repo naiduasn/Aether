@@ -54,7 +54,7 @@ No film-curve channel reached 1. No decoded Y′ reached 940, no chroma escaped 
 | Storm | 353–728 / 403–744 | 0 / 0 | 0 / 0 |
 | Orbit | 56–793 / 62–805 | 333 / 828 | 6,689 / 2,711 |
 
-**Delivery warning.** Compare each decode to its own pre-encode planes. River Y′ mean absolute error exceeded three codes at 584, 585, 589 and 590 for A and B, plus 592 for B. Peaks were 3.021 and 3.042 respectively. All other planes and takes stayed within tolerance. The comparison records these failures so they can be inspected. Production verification would reject both river cuts. Frame 592 falls on opposite sides of the limit at 2.989 in A and 3.018 in B. The four-versus-five failure count is too close to guide the grade choice. [Issue #37](https://github.com/naiduasn/Aether/issues/37) tracks the encoding fix for both grades. Contact A decoded byte-for-byte like the [released excerpt](proof/contact-hevc.mp4) here.
+**Delivery warning.** Compare each decode to its own pre-encode planes. River Y′ mean absolute error exceeded three codes at 584, 585, 589 and 590 for A and B, plus 592 for B. Peaks were 3.021 and 3.042 respectively. All other planes and takes stayed within tolerance. The comparison records these failures so they can be inspected. Production verification would reject both river cuts. Frame 592 falls on opposite sides of the limit at 2.989 in A and 3.018 in B. The four-versus-five failure count is too close to guide the grade choice. The [CRF 8 retry](#retry-at-crf-8) passed for both grades on this excerpt ([#37](https://github.com/naiduasn/Aether/issues/37)). Contact A decoded byte-for-byte like the [released excerpt](proof/contact-hevc.mp4) here.
 
 ## Repeat without rendering
 
@@ -126,4 +126,6 @@ ls -A "$work/failed"
   "$master" 583 595 "$work/river8.mp4" --crf 8
 ```
 
-With grade A the default run stopped after 16.99 s at 3.02113 codes and left no movie or temporary files. CRF 8 published 3,096,597 bytes with exact stereo PCM for [1166000,1190000). The exporter spent 13.51 s reading and checking sources, 2.09 s grading, 2.18 s encoding, 0.20 s muxing and 1.01 s verifying. The original log supports this export but lacks a current recovery manifest. Only the [fresh join](DELIVERY.md#when-delivery-exceeds-three-codes) exercised the standalone audit.
+The following timings are single observations. A repeat with warm files took 1.21 s for source checks alone. With grade A the default run stopped after 16.99 s at 3.02113 codes and left no movie or temporary files. CRF 8 published 3,096,597 bytes with exact stereo PCM for [1166000,1190000). The exporter spent 13.51 s reading and checking sources, 2.09 s grading, 2.18 s encoding, 0.20 s muxing and 1.01 s verifying. The original log supports this export but lacks a current recovery manifest. Only the [fresh join](DELIVERY.md#when-delivery-exceeds-three-codes) exercised the standalone audit.
+
+An independent review repeated the same grade A export on the noisier 4 spp river. CRF 10 failed at 3.470 codes. CRF 8 peaked at 2.895, leaving only 0.105 codes of margin. Recheck the [river](https://github.com/naiduasn/Aether/issues/29) at the chosen sample count and audit the [full cut](https://github.com/naiduasn/Aether/issues/31) before approving delivery. CRF 8 is the highest quality currently supported.

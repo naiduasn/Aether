@@ -114,12 +114,13 @@ class Delivery(unittest.TestCase):
             with (
                 patch.object(d, "soundtrack", return_value=(b"", [])),
                 patch.object(d, "frames", return_value=[]),
-                patch.object(d, "encode"),
+                patch.object(d, "encode") as encode,
                 patch.object(d, "mux"),
                 patch.object(d, "verify", side_effect=ValueError("bad movie")),
                 self.assertRaisesRegex(ValueError, "bad movie"),
             ):
                 d.export(None, None, None, 257, 269, output, crf=8)
+            self.assertEqual(encode.call_args.kwargs, {"crf": 8})
             self.assertEqual(output.read_bytes(), b"keep")
             self.assertEqual(list(Path(tmp).iterdir()), [output])
 

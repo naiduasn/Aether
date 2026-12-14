@@ -47,7 +47,7 @@ for q in 10 8; do
 done
 ```
 
-On Apple M2 with FFmpeg 9.0.2 the fresh 1 spp job took 10.09 s to render and publish five rows. Both audits agreed on the manifest, two witnesses, three incoming graded hashes and all 6,000 stereo samples in [862000,868000). CRF 10 reproduced the #35 movie and audit content hashes below. At CRF 8 the movie SHA-256 was `46b023dd565fb01b5f5c1c073fbbf29657b3be69326e9d2ceb8ee0cd8d87370a` and content SHA-256 was `01ab40c4cbb919b3c1baaad2ad5d88f1e927fde64ac28f7cd9edd0659e298301`.
+These single-run timings depend on cache state and concurrent work. On Apple M2 with FFmpeg 9.0.2 the fresh 1 spp job took 10.09 s to render and publish five rows. Both audits agreed on the manifest, two witnesses, three incoming graded hashes and all 6,000 stereo samples in [862000,868000). CRF 10 reproduced the #35 movie and audit content hashes below. At CRF 8 the movie SHA-256 was `46b023dd565fb01b5f5c1c073fbbf29657b3be69326e9d2ceb8ee0cd8d87370a` and content SHA-256 was `01ab40c4cbb919b3c1baaad2ad5d88f1e927fde64ac28f7cd9edd0659e298301`.
 
 | CRF | MP4 bytes | Encode s | Standalone audit s | Worst Y′ / Cb / Cr MAE |
 | --- | ---: | ---: | ---: | --- |

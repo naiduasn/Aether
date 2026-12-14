@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from fractions import Fraction
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
@@ -57,6 +58,18 @@ class Review(unittest.TestCase):
                 atol=0.005,
             )
             self.assertTrue(g.measure(d.yuv(c), decoded)["exceeds_delivery_mae"])
+
+    def test_both_grades_use_requested_crf(self):
+        grey = np.full((d.H, d.W, 3), 0.18, dtype="f")
+        source = ({"frame": 1424, "key": "test"}, 1.0, grey)
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(g, "sources", return_value=[source]),
+            patch.object(g, "plate"),
+            patch.object(d, "encode", wraps=d.encode) as encode,
+        ):
+            g.compare(None, Path(tmp), "orbit", crf=8)
+            self.assertEqual([c.kwargs["crf"] for c in encode.call_args_list], [8, 8])
 
     def test_published_measurements(self):
         proof = Path(__file__).parent / "proof"
