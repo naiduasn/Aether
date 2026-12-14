@@ -1,0 +1,1007 @@
+{
+ "pack": {
+  "commit": "1f6f7b2ab10f1f984fb946a71c095c11d4332883",
+  "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+  "sound.json": "2fbccb52c213f343b9dd9d7e0a8812d62651b73bad7ffb31887ec197a912a6e8",
+  "files": {
+   "flight.mp4": "e00ac93bf6d05f096628fcff1d65624c3391b8a315204ad3e033c9a84745e7c6",
+   "camera.json.gz": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+   "trajectory.json": "2fc70e538ed401b40522395fd3b38759d1f0baaba7cb0dae9faea98f522a5297",
+   "markers.json": "a885ba939209ffbed8a0224688636817c06863c8c20b38a49c8bd3af8a48e526"
+  },
+  "cues": {
+   "discharge": 1920000,
+   "leaf.release": 384000,
+   "drop.contact": 526000,
+   "ripple.first": 526000,
+   "drop.impact": 528000,
+   "slide": [
+    0,
+    384000
+   ],
+   "fall": [
+    384000,
+    526000
+   ],
+   "piano": 526000,
+   "splash": 526000,
+   "storm": 1920000,
+   "cloud": 1952000,
+   "thunder": 1992000,
+   "breakthrough": 2057000,
+   "space": 2360000,
+   "orbital.silence": [
+    2600000,
+    2648000
+   ],
+   "reveal": 2648000
+  },
+  "spans": {
+   "motion": [
+    0,
+    864000
+   ],
+   "world": [
+    864000,
+    2032000
+   ],
+   "atmosphere": [
+    2032000,
+    2880000
+   ]
+  },
+  "picture": {
+   "codec_name": "h264",
+   "width": 960,
+   "height": 402,
+   "r_frame_rate": "24/1",
+   "nb_frames": "1440"
+  }
+ },
+ "repeat_identical": true,
+ "stem_sha256_float64": {
+  "music": "08c128f6f98ca81b6611e0c9a81d04b97384ad5625f3fb18bc3a17ec6d14e184",
+  "effects": "a88ae12186689fc392cb1eaabfcd3bb5c0f2e7b3ffcd33256a11d5a399659e3d",
+  "ambience": "555b30bc41c17285d77b62dab6df1614b3fd8bb28b597123247254f402bbb0be",
+  "reverb": "9088990101510e750f94f803fbdbca914a466c999d8ebfbf31531e8b7cdc13c9"
+ },
+ "stems": {
+  "files": {
+   "music": "lastdrop-music.wav",
+   "effects": "lastdrop-effects.wav",
+   "ambience": "lastdrop-ambience.wav",
+   "reverb": "lastdrop-reverb.wav"
+  },
+  "rate": 48000,
+  "frames": 2880000,
+  "tolerance": 1e-06,
+  "float32_max_abs_error": 3.4731332920756586e-08,
+  "float32_worst": [
+   1792506,
+   1
+  ],
+  "float64_max_abs_error": 0.0,
+  "float32_rounding_max_abs": {
+   "music": 2.9797260436836837e-08,
+   "effects": 7.448544975252602e-09,
+   "ambience": 3.7129474078634317e-09,
+   "reverb": 1.4900369382786494e-08
+  },
+  "passed": true,
+  "file_sha256": {
+   "lastdrop-ambience.wav": "ba41da85bce482491c1f31f30a92027db9d2f0cdc83d75c326219f76fea92409",
+   "lastdrop-bus-float64.wav": "3041d227115449ceaa6f31bb321c40979612c03bef164faf2c8415d5ef661d1d",
+   "lastdrop-effects.wav": "fad0daa7a46895641f418126d00b6cf86818d5adbe49fea6a96767135f211c91",
+   "lastdrop-music.wav": "641f95a90a5e49dc96df9684e9a72a4778886d344f8b9016e3f11129d400a7b4",
+   "lastdrop-reverb.wav": "ca1f8a0ec93557e5be299e6474bbcb3e8cd2485dca6982e35c86d3ad68d51b3c"
+  },
+  "audio_sha256": {
+   "lastdrop-ambience.wav": "099fc77d94aa6b1309d429b37c3567228692c7cceebcebd1cce2fadaf1287843",
+   "lastdrop-bus-float64.wav": "47525e58540aae28839f22489f3241a033d85b3db532183dfbcad2e8d0a19203",
+   "lastdrop-effects.wav": "a21bd44036bf252791bbf040f8fb2352f3e7da7d0b9fb045fc1624c265380e59",
+   "lastdrop-music.wav": "f0c65c1ab247bf0d45b4a363eddb82d5bd829cc6b58271ee30d406839bfd787d",
+   "lastdrop-reverb.wav": "95cfc47af501b99b4f7f83e1eda020e9396aeaf6f821d44adb1f5ed61eb6e7e6"
+  }
+ },
+ "stem_checks": {
+  "music": {
+   "frames": 2880000,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "peak_dbfs": -2.71,
+   "rms_dbfs": -21.16,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -0.37,
+   "correlation": 0.8318,
+   "mono_fold_db": -0.38,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 2857999,
+    "seconds_after": 0.4583,
+    "last_frame_peak_dbfs": null,
+    "final_1_ms_peak_dbfs": null,
+    "final_100_ms_peak_dbfs": null
+   }
+  },
+  "effects": {
+   "frames": 2880000,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "peak_dbfs": -12.17,
+   "rms_dbfs": -40.04,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": 3.02,
+   "correlation": 0.4995,
+   "mono_fold_db": -1.33,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 2322464,
+    "seconds_after": 11.6153,
+    "last_frame_peak_dbfs": null,
+    "final_1_ms_peak_dbfs": null,
+    "final_100_ms_peak_dbfs": null
+   }
+  },
+  "ambience": {
+   "frames": 2880000,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "peak_dbfs": -22.05,
+   "rms_dbfs": -43.92,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": 0.01,
+   "correlation": 0.4038,
+   "mono_fold_db": -1.54,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 2286342,
+    "seconds_after": 12.3679,
+    "last_frame_peak_dbfs": null,
+    "final_1_ms_peak_dbfs": null,
+    "final_100_ms_peak_dbfs": null
+   }
+  },
+  "reverb": {
+   "frames": 2880000,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "peak_dbfs": -8.78,
+   "rms_dbfs": -26.29,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -0.43,
+   "correlation": 0.2229,
+   "mono_fold_db": -2.14,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 2867664,
+    "seconds_after": 0.257,
+    "last_frame_peak_dbfs": null,
+    "final_1_ms_peak_dbfs": -183.84,
+    "final_100_ms_peak_dbfs": -89.42
+   }
+  }
+ },
+ "stem_remix_vs_bus_max_abs": 3.4731332920756586e-08,
+ "master_gain": {
+  "bus_lufs": -17.1,
+  "bus_true_peak_dbtp": -1.9,
+  "gain_db": -0.9
+ },
+ "master": {
+  "file": "lastdrop-master.wav",
+  "file_sha256": "0bcbdea535524de5b424153a8c1b06c91b018ff826e9bee1e12f491aedfbf692",
+  "pcm_sha256": "3ccce360f387c6d8354f83b00436ddeea571105bbd86e1c971f650cc05077007",
+  "frames": 2880000,
+  "lufs": -18.0,
+  "lra_lu": 11.8,
+  "true_peak_dbtp": -2.8,
+  "channels": 2,
+  "sample_rate_hz": 48000,
+  "peak_dbfs": -2.77,
+  "rms_dbfs": -20.94,
+  "samples_at_full_scale": 0,
+  "left_minus_right_db": -0.77,
+  "correlation": 0.6672,
+  "mono_fold_db": -0.8,
+  "tail": {
+   "floor_db": -60,
+   "last_frame_above_floor": 2863740,
+   "seconds_after": 0.3387,
+   "last_frame_peak_dbfs": null,
+   "final_1_ms_peak_dbfs": -138.47,
+   "final_100_ms_peak_dbfs": -90.31
+  },
+  "format": {
+   "codec": "pcm_s24le",
+   "storage_bits": 24,
+   "valid_bits": 24,
+   "endpoints": "counted"
+  },
+  "wav_format": {
+   "format": "pcm",
+   "extensible": false,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "storage_bits": 24,
+   "valid_bits": 24
+  }
+ },
+ "sync": {
+  "splash_first_nonzero": 526000,
+  "piano_final_d": 526000,
+  "splash_and_d_together": true,
+  "centre_has_no_event": true,
+  "river_first_melody_note": 864000,
+  "world_join": 864000,
+  "valley_final_d": 1920000,
+  "storm": 1920000,
+  "thunder": {
+   "scheduled": 1920000,
+   "delay_samples": 72000,
+   "mixed_at": 1992000,
+   "first_nonzero": 1992001,
+   "pack_arrival": 1992000,
+   "delay_applied_twice_would_be": 2064000
+  },
+  "ascent_final_d": 2648000,
+  "reveal": 2648000,
+  "leaf_release_first_nonzero": 384001,
+  "release": 384000
+ },
+ "hush": {
+  "stems": {
+   "music": {
+    "nonzero_frames": 0,
+    "peak_dbfs": null,
+    "interior_trimmed_nonzero_frames": 0
+   },
+   "effects": {
+    "nonzero_frames": 0,
+    "peak_dbfs": null,
+    "interior_trimmed_nonzero_frames": 0
+   },
+   "ambience": {
+    "nonzero_frames": 0,
+    "peak_dbfs": null,
+    "interior_trimmed_nonzero_frames": 0
+   },
+   "reverb": {
+    "nonzero_frames": 0,
+    "peak_dbfs": null,
+    "interior_trimmed_nonzero_frames": 0
+   }
+  },
+  "master_pcm24": {
+   "nonzero_frames": 0,
+   "peak_dbfs": null,
+   "interior_trimmed_nonzero_frames": 0
+  },
+  "first_audible_after": 2648001
+ },
+ "joins": {
+  "world": {
+   "sample": 864000,
+   "rms_50_ms_before_dbfs": -30.15,
+   "rms_50_ms_after_dbfs": -27.31,
+   "max_step_within_10_ms_dbfs": -34.95,
+   "max_step_within_500_ms_dbfs": -28.68
+  },
+  "atmosphere": {
+   "sample": 2032000,
+   "rms_50_ms_before_dbfs": -22.64,
+   "rms_50_ms_after_dbfs": -22.27,
+   "max_step_within_10_ms_dbfs": -35.59,
+   "max_step_within_500_ms_dbfs": -30.06
+  }
+ },
+ "sections": {
+  "leaf": {
+   "samples": [
+    0,
+    526000
+   ],
+   "master_rms_dbfs": -21.56,
+   "stems_rms_dbfs": {
+    "music": -22.26,
+    "effects": -54.13,
+    "ambience": -48.44,
+    "reverb": -29.25
+   }
+  },
+  "water": {
+   "samples": [
+    526000,
+    864000
+   ],
+   "master_rms_dbfs": -24.73,
+   "stems_rms_dbfs": {
+    "music": -25.36,
+    "effects": -52.07,
+    "ambience": -45.25,
+    "reverb": -32.01
+   }
+  },
+  "river": {
+   "samples": [
+    864000,
+    1200000
+   ],
+   "master_rms_dbfs": -23.84,
+   "stems_rms_dbfs": {
+    "music": -24.71,
+    "effects": null,
+    "ambience": -38.5,
+    "reverb": -31.52
+   }
+  },
+  "valley": {
+   "samples": [
+    1200000,
+    1920000
+   ],
+   "master_rms_dbfs": -20.8,
+   "stems_rms_dbfs": {
+    "music": -22.28,
+    "effects": null,
+    "ambience": -45.23,
+    "reverb": -26.48
+   }
+  },
+  "storm": {
+   "samples": [
+    1920000,
+    2057000
+   ],
+   "master_rms_dbfs": -21.95,
+   "stems_rms_dbfs": {
+    "music": -23.57,
+    "effects": -40.36,
+    "ambience": -45.15,
+    "reverb": -27.98
+   }
+  },
+  "high": {
+   "samples": [
+    2057000,
+    2360000
+   ],
+   "master_rms_dbfs": -19.47,
+   "stems_rms_dbfs": {
+    "music": -20.16,
+    "effects": -31.49,
+    "ambience": -48.75,
+    "reverb": -26.01
+   }
+  },
+  "space": {
+   "samples": [
+    2360000,
+    2600000
+   ],
+   "master_rms_dbfs": -17.6,
+   "stems_rms_dbfs": {
+    "music": -18.62,
+    "effects": null,
+    "ambience": null,
+    "reverb": -22.72
+   }
+  },
+  "reveal": {
+   "samples": [
+    2648000,
+    2880000
+   ],
+   "master_rms_dbfs": -19.62,
+   "stems_rms_dbfs": {
+    "music": -21.61,
+    "effects": null,
+    "ambience": null,
+    "reverb": -26.3
+   }
+  }
+ },
+ "ascent_vs_r06": {
+  "r06_premaster_sha256": "0820a432ca5a2ee8de89efa572a517ccdc604a2a15711210bbd6b86bff3a46d6",
+  "compared_samples": [
+   1920000,
+   2735999
+  ],
+  "max_abs_difference": 2.220446049250313e-16
+ },
+ "delivery": {
+  "m4a": {
+   "bytes": 1200571,
+   "lufs": -18.1,
+   "lra_lu": 11.8,
+   "true_peak_dbtp": -2.9,
+   "frames": 2880000,
+   "channels": 2,
+   "sample_rate_hz": 48000,
+   "peak_dbfs": -2.93,
+   "rms_dbfs": -20.97,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -0.77,
+   "correlation": 0.668,
+   "mono_fold_db": -0.8,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 2864390,
+    "seconds_after": 0.3252,
+    "last_frame_peak_dbfs": -137.65,
+    "final_1_ms_peak_dbfs": -136.88,
+    "final_100_ms_peak_dbfs": -90.41
+   },
+   "format": {
+    "codec": "aac",
+    "storage_bits": null,
+    "valid_bits": null,
+    "endpoints": "unsupported codec aac: \u00b11 is assumed"
+   },
+   "decoded_frames": 2880000,
+   "hush": {
+    "nonzero_frames": 1088,
+    "peak_dbfs": -103.97,
+    "interior_trimmed_nonzero_frames": 0
+   },
+   "sync": {
+    "windows": [
+     {
+      "start": 24000,
+      "offset": 0,
+      "strength": 0.99905,
+      "accepted": true
+     },
+     {
+      "start": 1200000,
+      "offset": 0,
+      "strength": 0.998862,
+      "accepted": true
+     },
+     {
+      "start": 2784000,
+      "offset": 0,
+      "strength": 0.999948,
+      "accepted": true
+     }
+    ],
+    "offsets": [
+     0
+    ],
+    "drift_samples": 0
+   }
+  },
+  "mp4": {
+   "bytes": 25184971,
+   "picture_framemd5_sha256": "e67dbebb0db3763e6ca7293ae45ef2a9dc35f97c5304c3ddbdef3258d5ba1274",
+   "source_picture_framemd5_sha256": "e67dbebb0db3763e6ca7293ae45ef2a9dc35f97c5304c3ddbdef3258d5ba1274",
+   "audio": {
+    "lufs": -18.1,
+    "lra_lu": 11.8,
+    "true_peak_dbtp": -2.9,
+    "frames": 2880000,
+    "channels": 2,
+    "sample_rate_hz": 48000,
+    "peak_dbfs": -2.93,
+    "rms_dbfs": -20.97,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.77,
+    "correlation": 0.668,
+    "mono_fold_db": -0.8,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 2864390,
+     "seconds_after": 0.3252,
+     "last_frame_peak_dbfs": -137.65,
+     "final_1_ms_peak_dbfs": -136.88,
+     "final_100_ms_peak_dbfs": -90.41
+    },
+    "format": {
+     "codec": "aac",
+     "storage_bits": null,
+     "valid_bits": null,
+     "endpoints": "unsupported codec aac: \u00b11 is assumed"
+    }
+   },
+   "picture_unchanged": true,
+   "decoded_frames": 2880000,
+   "hush": {
+    "nonzero_frames": 1088,
+    "peak_dbfs": -103.97,
+    "interior_trimmed_nonzero_frames": 0
+   },
+   "sync": {
+    "windows": [
+     {
+      "start": 24000,
+      "offset": 0,
+      "strength": 0.99905,
+      "accepted": true
+     },
+     {
+      "start": 1200000,
+      "offset": 0,
+      "strength": 0.998862,
+      "accepted": true
+     },
+     {
+      "start": 2784000,
+      "offset": 0,
+      "strength": 0.999948,
+      "accepted": true
+     }
+    ],
+    "offsets": [
+     0
+    ],
+    "drift_samples": 0
+   },
+   "stream_seconds": {
+    "video": 60.0,
+    "audio": 60.0
+   }
+  }
+ },
+ "demonstration": {
+  "window_samples": [
+   432000,
+   1008000
+  ],
+  "picture_framemd5_sha256": "9b7e5a43b372a9da6cced63beee0c2e10646cdae0c8ce108cf9ea7f9cbd55e8a",
+  "before": {
+   "movie": "production-before.mp4",
+   "picture_framemd5_sha256": "9b7e5a43b372a9da6cced63beee0c2e10646cdae0c8ce108cf9ea7f9cbd55e8a",
+   "lufs": -18.6,
+   "lra_lu": 19.1,
+   "true_peak_dbtp": -3.0,
+   "rms_9_to_16_s_dbfs": -22.0,
+   "rms_16_to_21_s_dbfs": null,
+   "aac_rms_16_to_21_s_dbfs": -102.89,
+   "nonzero_frames_16_to_21_s": 0,
+   "splash_first_nonzero": 518000,
+   "landing_d_sample": 528000,
+   "splash_minus_picture_contact": -8000,
+   "landing_d_minus_picture_contact": 2000
+  },
+  "after": {
+   "movie": "production-after.mp4",
+   "picture_framemd5_sha256": "9b7e5a43b372a9da6cced63beee0c2e10646cdae0c8ce108cf9ea7f9cbd55e8a",
+   "lufs": -20.7,
+   "lra_lu": 9.8,
+   "true_peak_dbtp": -3.0,
+   "rms_9_to_16_s_dbfs": -21.91,
+   "rms_16_to_21_s_dbfs": -25.1,
+   "aac_rms_16_to_21_s_dbfs": -25.17,
+   "nonzero_frames_16_to_21_s": 240000,
+   "splash_first_nonzero": 526000,
+   "landing_d_sample": 526000
+  },
+  "ascent_premaster_sha256": "0820a432ca5a2ee8de89efa572a517ccdc604a2a15711210bbd6b86bff3a46d6",
+  "r07_bus_sha256": "62285d18403525bf5dabe69ce5cb99bb8271f67aac03301fbc007f778b5f86b9"
+ },
+ "unrelated_match": {
+  "offset": null,
+  "strength": null,
+  "accepted": false
+ },
+ "cue_sheet": [
+  {
+   "type": "music",
+   "id": "M1",
+   "title": "Leaf",
+   "binding": "piano",
+   "scheduled_sample": 526000,
+   "delay_samples": 0,
+   "first_sample": 45080,
+   "end_sample": 744864,
+   "frame": 22,
+   "seconds": "0.939167",
+   "stem": "music, reverb",
+   "notes": "piano, harp-piano, violas, cello; 72 bpm; final D on the splash; melody final D at 526000; 80 notes"
+  },
+  {
+   "type": "music",
+   "id": "M2",
+   "title": "River",
+   "binding": "world (span start)",
+   "scheduled_sample": 1104000,
+   "delay_samples": 0,
+   "first_sample": 682713,
+   "end_sample": 1281600,
+   "frame": 341,
+   "seconds": "14.223187",
+   "stem": "music, reverb",
+   "notes": "violins over spiccato celli and piano drops; 96 bpm; motif enters on the join; melody final D at 1104000; 102 notes"
+  },
+  {
+   "type": "music",
+   "id": "M3",
+   "title": "Valley",
+   "binding": "storm",
+   "scheduled_sample": 1920000,
+   "delay_samples": 0,
+   "first_sample": 1246713,
+   "end_sample": 2160000,
+   "frame": 623,
+   "seconds": "25.973188",
+   "stem": "music, reverb",
+   "notes": "cellos over piano, high violins, low cello; 60 bpm; F sharp to B minor; melody final D at 1920000; 85 notes"
+  },
+  {
+   "type": "music",
+   "id": "M4",
+   "title": "Ascent",
+   "binding": "reveal",
+   "scheduled_sample": 2648000,
+   "delay_samples": 0,
+   "first_sample": 1921688,
+   "end_sample": 2867986,
+   "frame": 960,
+   "seconds": "40.035167",
+   "stem": "music, reverb",
+   "notes": "R0.6 Ascent, seed 1: storm pulse, trombones, horn, hush, final D on the limb; melody final D at 2648000; 101 notes"
+  },
+  {
+   "type": "effect",
+   "id": "leaf.slide",
+   "title": "leaf.slide",
+   "binding": "slide",
+   "scheduled_sample": 0,
+   "delay_samples": 0,
+   "first_sample": 1,
+   "end_sample": 384000,
+   "frame": 0,
+   "seconds": "0.000021",
+   "stem": "effects",
+   "notes": "Motion trajectory speed"
+  },
+  {
+   "type": "effect",
+   "id": "leaf.release",
+   "title": "leaf.release",
+   "binding": "leaf.release",
+   "scheduled_sample": 384000,
+   "delay_samples": 0,
+   "first_sample": 384001,
+   "end_sample": 422400,
+   "frame": 192,
+   "seconds": "8.000021",
+   "stem": "effects",
+   "notes": ""
+  },
+  {
+   "type": "effect",
+   "id": "bead.fall",
+   "title": "bead.fall",
+   "binding": "fall",
+   "scheduled_sample": 384000,
+   "delay_samples": 0,
+   "first_sample": 384001,
+   "end_sample": 526000,
+   "frame": 192,
+   "seconds": "8.000021",
+   "stem": "effects",
+   "notes": "Motion trajectory speed"
+  },
+  {
+   "type": "effect",
+   "id": "bead.contact",
+   "title": "bead.contact",
+   "binding": "splash",
+   "scheduled_sample": 526000,
+   "delay_samples": 0,
+   "first_sample": 526000,
+   "end_sample": 540400,
+   "frame": 263,
+   "seconds": "10.958333",
+   "stem": "effects",
+   "notes": ""
+  },
+  {
+   "type": "effect",
+   "id": "storm.thunder",
+   "title": "storm.thunder",
+   "binding": "thunder",
+   "scheduled_sample": 1920000,
+   "delay_samples": 72000,
+   "first_sample": 1992001,
+   "end_sample": 2328000,
+   "frame": 996,
+   "seconds": "41.500021",
+   "stem": "effects",
+   "notes": "off-screen discharge, fixed editorial delay applied once, no visible flash"
+  },
+  {
+   "type": "ambience",
+   "id": "water.near",
+   "title": "water.near",
+   "binding": "camera height",
+   "scheduled_sample": 0,
+   "delay_samples": 0,
+   "first_sample": 0,
+   "end_sample": 1103621,
+   "frame": 0,
+   "seconds": "0.000000",
+   "stem": "ambience",
+   "notes": "peak gain 0.0700 at 0.00 s"
+  },
+  {
+   "type": "ambience",
+   "id": "water.river",
+   "title": "water.river",
+   "binding": "camera height",
+   "scheduled_sample": 0,
+   "delay_samples": 0,
+   "first_sample": 757913,
+   "end_sample": 2056942,
+   "frame": 378,
+   "seconds": "15.789854",
+   "stem": "ambience",
+   "notes": "peak gain 0.0850 at 18.00 s"
+  },
+  {
+   "type": "ambience",
+   "id": "air.breeze",
+   "title": "air.breeze",
+   "binding": "camera height",
+   "scheduled_sample": 0,
+   "delay_samples": 0,
+   "first_sample": 0,
+   "end_sample": 1823196,
+   "frame": 0,
+   "seconds": "0.000000",
+   "stem": "ambience",
+   "notes": "peak gain 0.0500 at 0.00 s"
+  },
+  {
+   "type": "ambience",
+   "id": "air.high",
+   "title": "air.high",
+   "binding": "camera height",
+   "scheduled_sample": 0,
+   "delay_samples": 0,
+   "first_sample": 1402478,
+   "end_sample": 2292341,
+   "frame": 701,
+   "seconds": "29.218292",
+   "stem": "ambience",
+   "notes": "peak gain 0.1100 at 40.66 s"
+  },
+  {
+   "type": "marker",
+   "id": "drop.impact",
+   "title": "centre crossing",
+   "binding": "drop.impact",
+   "scheduled_sample": 528000,
+   "delay_samples": 0,
+   "first_sample": 528000,
+   "end_sample": null,
+   "frame": 264,
+   "seconds": "11.000000",
+   "stem": "",
+   "notes": "separate from the splash; nothing scheduled here"
+  },
+  {
+   "type": "silence",
+   "id": "orbital.silence",
+   "title": "hush",
+   "binding": "orbital.silence",
+   "scheduled_sample": 2600000,
+   "delay_samples": 0,
+   "first_sample": 2600000,
+   "end_sample": 2648000,
+   "frame": 1300,
+   "seconds": "54.166667",
+   "stem": "all",
+   "notes": "exact zero in every stem; music fades over the 12000 samples before"
+  },
+  {
+   "type": "marker",
+   "id": "reveal",
+   "title": "limb reveal",
+   "binding": "reveal",
+   "scheduled_sample": 2648000,
+   "delay_samples": 0,
+   "first_sample": 2648000,
+   "end_sample": null,
+   "frame": 1324,
+   "seconds": "55.166667",
+   "stem": "music, reverb",
+   "notes": "horn and trombones take the final D"
+  }
+ ],
+ "credits": {
+  "instruments": {
+   "source": "https://github.com/sgossner/VSCO-2-CE",
+   "revision": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+   "license": "CC0-1.0",
+   "files": [
+    {
+     "path": "Brass/F Horn/sus/MOHorn_sus_C3_v1_1.wav",
+     "sha256": "d96bc1821e46352e620fc0e3eaa9bbc415824e0f84f19aac6373c54c6aaa34da"
+    },
+    {
+     "path": "Brass/F Horn/sus/MOHorn_sus_D4_v1_1.wav",
+     "sha256": "2866520e737f3826ee9f53693f148109a9cc2d2e54235db0b92f78b2c100b8f7"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_C3_pp_RR1.wav",
+     "sha256": "2fbe80d44b96c24980762eb805594cff6b84a5b4ed06ddfed70a8f8c692b856f"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_C4_pp_RR1.wav",
+     "sha256": "0354bf405b644eb16b0d1223e304de93b4abef4e2191c552665563784d40f1ea"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_C5_pp_RR1.wav",
+     "sha256": "e0d5353f67afe55e4d6d49253651f2a8aa0c456603f538175e103769e1e1e73c"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_G2_pp_RR1.wav",
+     "sha256": "3ac70e5610a9fd33e0b5512fdd29a29e2d4abeecea7edda53644cab5a16a6aa8"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_G3_pp_RR1.wav",
+     "sha256": "328f35968d8c52f854baae364529e41d4b1eeffc3c42de6fefe506617ddb4e88"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_G4_pp_RR1.wav",
+     "sha256": "23c25a7d2757a0aaca9292b6e9a9197223fd34a946dc4fa19883fda1f7bed9a2"
+    },
+    {
+     "path": "Keys/Upright Nr1/UR1_G5_pp_RR1.wav",
+     "sha256": "6006fc831f64d3f459825d58d5a51474ba77d59a009bd8282788abb410f7c174"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_A3_v2_rr1.wav",
+     "sha256": "f6baadc442ac3ae31076ff746ed2415f347e7260600ef05069ce7894cb147884"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_B2_v2_rr1.wav",
+     "sha256": "1d9b8a9047d11b06750c24bb783c8925ac300135235a94ce64c6c78934eb712f"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_C2_v2_rr1.wav",
+     "sha256": "ca9f0a63b8ddeabd604ab9a572ea8fd87b35b27d5a940d9b6a7dfcde2092dd79"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_D3_v2_rr1.wav",
+     "sha256": "7eab07c87ffc99ffed8ce111ff297e6bde95350136cf93db706d4f658c96570c"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_E2_v2_rr1.wav",
+     "sha256": "bb1336173a9640ffc6cc18ca4a18b7eeeb8d9128978e3ab337a863ac35a04d3b"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_F3_v2_rr1.wav",
+     "sha256": "96f7e921c5c929d225d63a3615afa2aacd5c2901fc66ec79b26ddd56d832efb9"
+    },
+    {
+     "path": "Strings/Viola Section/spic/Violas_spic_G2_v2_rr1.wav",
+     "sha256": "ebd5f73e697f3d68e263429c9ca62337bb20982316b959487c4f4c9efa44a5cf"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+     "sha256": "72817a53dfd2eb61eca94658c14e1cab6017629ca2f27bab8e394c6675bfaad7"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+     "sha256": "3fc4a9e22037643fce11e755da72c61c664893f83e637c24a7b5c2d3824ab986"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_B4_v2.wav",
+     "sha256": "bdb85532f47e4ebd681f9617a415116e7e5aeb786dce2eeab5ab9b93c1b31644"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v1.wav",
+     "sha256": "c07edd5b2119fa1da2207aba996961b50dd616f69bbcf2300ab271bc6c16239f"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_C4_v2.wav",
+     "sha256": "5857387b40c412f756ef281c1171247664432a4e5078c98142d595d15cd92ef9"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav",
+     "sha256": "583e660bc5daa4e094aef5fc014fbb92751040be8741ed7a16847306a1fe0a99"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_D5_v2.wav",
+     "sha256": "0c2ca9de723bed0a0968e32126b934f778cd678b367a29e7fde91004daf84daf"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav",
+     "sha256": "787fb4bcfb47d5c88ee1573c8db15f32d345386301be4a8eea6a825847413ae2"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_E4_v2.wav",
+     "sha256": "030c09a631ebbc7304fc0b47bb5c346cd646e7451d9fdc531870f2534c60d9e9"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_F#3_v1.wav",
+     "sha256": "8dc13d197373f0d1fe1b0744de57796800bde372906d3667398c55d473a383ea"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v1.wav",
+     "sha256": "ed2a89cf254432d2af073699fa43ebfa16cfbc5552c7fc964a184fc434eaaa39"
+    },
+    {
+     "path": "Strings/Violin Section/susVib/VlnEns_susVib_G4_v2.wav",
+     "sha256": "a1d6d5a0397541692e2f88a0cd9820eabe90407784ee631aa3bfa74772637a65"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_A2_v2_RR1.wav",
+     "sha256": "a0f0d6a225e5a31debd902b518b96987b322e064bd38c29f891196c06ed4b7be"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_B1_v2_RR1.wav",
+     "sha256": "3883a65c6d301bf6f61b21d5ec6e27f9740ba219b5b022a9e5f3a67c62aeaa2a"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_C1_v2_RR1.wav",
+     "sha256": "92de035cdbfab6e41f94115b2c23716a9e93554a4c23c1cc4b946f7492d9c927"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_D2_v2_RR1.wav",
+     "sha256": "c647723304b5f4b2d3af02739017e38bc4e85244c15355ebd6f8443c1445b5ab"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_E1_v2_RR1.wav",
+     "sha256": "c7fec3551d21e326c2478ce9073cf8239485de835042c01e34c85fd692bf1ff4"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_F2_v2_RR1.wav",
+     "sha256": "840ea94753ece4334d62da823cd74a83c3fc8ff28166ff8a71f589d75fc6e591"
+    },
+    {
+     "path": "Strings/Cello Section/spic/spic_G1_v2_RR1.wav",
+     "sha256": "7f536c013e9e24c0cde3577416bf27111b741fd331a0d041ff75e53eaa6102fa"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_A2_v3_1.wav",
+     "sha256": "b7f226f19b9616abe5fa4a27ef50116667e19eb0127f30eacfa6d1a83e9149f0"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
+     "sha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+     "sha256": "abdcea431f384e135c469b0f3e4ac2a437f282f521dc5bcbe22abc221536e8de"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_C3_v3_1.wav",
+     "sha256": "51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
+     "sha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_D2_v3_1.wav",
+     "sha256": "fc946615cd6550570c8f05d61c0d59b9079bf9daba8bf25be7943487fea5a7ae"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
+     "sha256": "de31a61b02d4e1d5a79b8bc432b0f35fe2e434290ad34402cc0f2dd7dc278cde"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_F2_v3_1.wav",
+     "sha256": "d965197faf2e6ab8675f1d65505e5ba934a5ab769412d314bad94133e18f24d0"
+    },
+    {
+     "path": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
+     "sha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba"
+    },
+    {
+     "path": "Brass/Tenor Trombone/sus/tenortbn_sus_C#1_v2_1.wav",
+     "sha256": "b957256f8057fef478fb8d713dd284ad9a1aa57f720ef9f18a4e0d1d59bbe65e"
+    },
+    {
+     "path": "Brass/Tenor Trombone/sus/tenortbn_sus_F1_v2_1.wav",
+     "sha256": "44939c24af3cc64bb5324830838d23ee2489ca90e4b679592e2535f86ec6418d"
+    }
+   ]
+  },
+  "procedural": "Foley, ambience, thunder and the hall response are synthesized by Resonance; no recordings",
+  "picture": "Aether 0.8 integration film, #21 at 1f6f7b2ab10f1f984fb946a71c095c11d4332883, copied without re-encoding"
+ }
+}

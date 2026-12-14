@@ -10,6 +10,8 @@
 
 [Score the climb to orbit two ways](conductor.md) · [Ascent](proof/conductor-ascent.mp4) · [Release](proof/conductor-release.mp4)
 
+[Hear the whole minute](production.md) · [Film with sound](proof/production.mp4) · [Before and after the World join](proof/production-after.mp4)
+
 ![A bead slides off a leaf, rings spread, stones and trees give way to a winding valley, clouds clear and a blue planet fills the bead’s place.](proof/sequence.png)
 
 The camera follows the bead until its centre reaches the water at 11 s. It pulls back past the same leaf,
