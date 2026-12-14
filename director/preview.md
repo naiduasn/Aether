@@ -55,7 +55,7 @@ phase times for cold and warm measurements: the first run includes the engine bu
 
 ## Limits
 
-- One shot per run, rendered sequentially. Nothing is cached between runs except the engine binary.
+- One shot per run. By default only the engine binary persists for reuse. Add `--cache "$CACHE"` to share verified scores and source frames with [sequence exports](sequence.md#reusing-work-across-edits). The cached path stages an additional raw RGBA stream before encoding. Allow four bytes per pixel per requested frame for that temporary stream. Keep the cache separate from output directories.
 - Dry mix. Connected sound instances can set pan.
 - Each isolated mixer contribution records its scheduled start, PCM hash and first sample reaching
   −80 dBFS in either channel (null if absent). This threshold is a pre-master diagnostic. Check audible

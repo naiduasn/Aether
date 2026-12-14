@@ -125,6 +125,43 @@ class Preview(unittest.TestCase):
         receipt = json.loads((self.dir / "out/receipt.json").read_text())
         self.assertEqual(receipt["camera"], dict(height=540, samples=5, shutter=.2, verify_seeks=True, ranges=[]))
 
+    @unittest.skipUnless(importlib.util.find_spec("numpy") and importlib.util.find_spec("resonance"), "needs Resonance")
+    def test_cached_range_preserves_encoder_input_and_receipt(self):
+        self.project.write_text(json.dumps(dict(self.data, duration_s=1, cues={})))
+        data = bytes(range(256)) * (64 * 64 * 4 * 6 // 256)
+        calls = []
+
+        def render(scene, aspect, fps, width, first, end, samples, shutter, args):
+            calls.append((first, end))
+            if args[-1].endswith(".rgba"):
+                Path(args[-1]).write_bytes(data)
+            else:
+                Path(args[-1]).write_bytes(b"encoded")
+            return 64
+
+        def encode(cmd, stdin, check):
+            self.assertEqual(stdin.read(), data)
+            self.assertTrue(check)
+            Path(cmd[-1]).write_bytes(b"encoded")
+
+        with mock.patch.object(preview, "metal_check"), mock.patch.object(preview, "build", return_value="build"), \
+                mock.patch.object(preview, "git", return_value="head"), mock.patch.object(preview, "render", render), \
+                mock.patch("director.picture_cache.renderer_identity", return_value="fixture"), \
+                mock.patch.object(preview, "decoded", return_value={"failures": []}) as decode, \
+                mock.patch.object(preview.subprocess, "run", side_effect=encode), \
+                mock.patch.object(preview.subprocess, "check_output", return_value="fixture"):
+            for name in ("baseline", "cold", "warm"):
+                args = [str(self.dir / "lib"), str(self.project), str(self.dir / name),
+                        "--width", "64", "--aspect", "1:1", "--frames", "6:12"]
+                if name != "baseline":
+                    args.extend(["--cache", str(self.dir / "cache"), "--expect", str(self.dir / "baseline/receipt.json")])
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(preview.main(args), 0)
+            self.assertEqual(calls, [(6, 12), (6, 12)])
+            self.assertEqual(decode.call_count, 3)
+            timing = preview.load_project(self.dir / "warm/timing.json")
+            self.assertEqual((timing["score_cache"], timing["reused_frames"]), ("cached", 6))
+
     def test_check_writes_schedule_and_plan_without_rendering(self):
         with mock.patch.object(preview, "render") as render, mock.patch.object(preview, "build") as build:
             code, out, _ = self.run_main("--check", "--frames", "144:216")

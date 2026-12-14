@@ -7,7 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from . import preview
+from . import picture_cache, preview
+from .score_cache import ScoreCache
 from .revision import canonical
 from .sequence_clock import mix, seek
 
@@ -65,7 +66,7 @@ def mux(report, files, wav, movie):
     return checksum.hexdigest(), frames
 
 
-def export(shots, report, out, library, instruments, start):
+def export(shots, report, out, library, instruments, start, cache=None):
     from resonance import pcm_sha256, write
 
     settings, edit = report["settings"], report["edit"]
@@ -74,6 +75,7 @@ def export(shots, report, out, library, instruments, start):
     fps, rate = edit["fps"], edit["rate"]
     width, height = settings["width"], settings["height"]
     timing = {"compose": monotonic() - start, "shots": {}}
+    bank = ScoreCache(cache, scratch=out)
     scores, sources, scenes = {}, {}, {}
     # Validate and score every source before starting the renderer.
     for index, (key, shot) in enumerate(shots.items()):
@@ -86,24 +88,27 @@ def export(shots, report, out, library, instruments, start):
         write_json(folder / "schedule.json", result["schedule"])
         write_json(folder / "plan.json", {k: result[k] for k in ("lock", "sound", "controls")})
         seconds = shot["project"]["duration_s"]
-        score, stems = preview.score(result["sound"], seconds, rate, instruments, folder / "stems")
+        score, stems, status = bank.materialize(result["sound"], seconds, rate, instruments, folder)
         if len(score) != round(seconds * rate):
             raise ValueError(f"{key}: wrong score length")
         scores[key] = score
-        write(folder / "score.wav", score, rate)
         sources[key] = dict(shot_sha256=report["shots"][key]["sha256"],
-                            score_pcm_sha256=pcm_sha256(folder / "score.wav")[0],
-                            stems={k: preview.pcm_sha(v) for k, v in stems["files"].items()},
-                            onsets=stems["onsets"])
-        timing["shots"][key] = dict(score=monotonic() - t)
+                            onsets=stems["onsets"], **stems["pcm"])
+        timing["shots"][key] = dict(score=monotonic() - t, score_cache=status)
+    t = monotonic()
     wav, movie = out / "range.wav", out / "film.mp4"
     write(wav, mix(edit, scores)[lo:hi], rate)
     pcm, count = pcm_sha256(wav)
     if count != hi - lo:
         raise ValueError("incorrect assembled sample count")
+    timing["audio_assembly"] = monotonic() - t
     t = monotonic()
+    checked = set()
     for scene in scenes.values():
-        preview.metal_check(scene)
+        code = preview.sha(scene)
+        if code not in checked:
+            preview.metal_check(scene)
+            checked.add(code)
     engine = preview.build()
     timing["metal_and_build"] = monotonic() - t
     with TemporaryDirectory(dir=out) as tmp:
@@ -116,11 +121,8 @@ def export(shots, report, out, library, instruments, start):
             t = monotonic()
             offset = clip["first"] - clip["start"]
             raw = Path(tmp) / f"{i}.rgba"
-            preview.render(scenes[key], settings["aspect"], fps, width, a + offset, b + offset,
-                           settings["samples"], settings["shutter"],
-                           ["-c:v", "copy", "-f", "rawvideo", str(raw)])
-            if raw.stat().st_size != (b - a) * width * height * 4:
-                raise ValueError(f"{key}: wrong rendered byte count")
+            reused = picture_cache.render(cache, scenes[key], settings, fps, a + offset, b + offset, raw)
+            timing["shots"][key]["reused_frames"] = reused
             files[key] = raw, a + offset
             sources[key].update(frames=[a + offset, b + offset], rgba_sha256=preview.sha(raw))
             timing["shots"][key]["render_and_hash"] = monotonic() - t
