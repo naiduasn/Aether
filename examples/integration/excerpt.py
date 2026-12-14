@@ -26,11 +26,13 @@ def schedule(plan, rows, frames):
         for part, (first, stop, end) in plan.items()
         if first <= f < end
     ]
-    equal(
-        "schedule",
-        expected,
-        [(r["frame"], r["provenance"]["part"], r["witness"]) for r in rows],
-    )
+    for index, item in enumerate(expected):
+        if index >= len(rows):
+            raise ValueError(f"schedule: missing {item}")
+        row = rows[index]
+        equal(f"schedule row {index}", item,
+              (row["frame"], row["provenance"]["part"], row["witness"]))
+    equal("schedule length", len(expected), len(rows))
     for i, row in enumerate(rows):
         if row["witness"]:
             for field in ("pixels", "sha256"):

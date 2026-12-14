@@ -137,7 +137,7 @@ Deliver the film, a 10-bit viewing copy, reproducible settings and a checker tha
 
 [Range recovery](../../../examples/integration/RECOVERY.md) plans 1,440 incoming frames and 40 overlap checks. A forced interruption at the Motion–World join recovered to the same five EXRs and three-frame HEVC movie as a clean run. [Renderer waits](../../../examples/integration/RECOVERY.md#bound-a-stalled-renderer) now default to 300 seconds per child. A second timeout anywhere in the range stops the default run for repair. The short join does not establish sustained GPU recovery or the unattended ten-hour target.
 
-[First contact in HEVC Main 10](../../../examples/integration/DELIVERY.md) checks twelve consecutive graded EXRs against the decoded picture and exact stereo interval. The full delivery proof remains open. Deferred work continues in [#28](https://github.com/naiduasn/Aether/issues/28), [#29](https://github.com/naiduasn/Aether/issues/29), [#30](https://github.com/naiduasn/Aether/issues/30) and [#31](https://github.com/naiduasn/Aether/issues/31).
+[First contact in HEVC Main 10](../../../examples/integration/DELIVERY.md) checks twelve consecutive graded EXRs against the decoded picture and exact stereo interval. The [standalone audit](../../../examples/integration/DELIVERY.md#recheck-an-existing-movie) connects a delivered join to both owners’ receipts and the pinned master after restart. The full delivery proof remains open. Deferred work continues in [#28](https://github.com/naiduasn/Aether/issues/28), [#29](https://github.com/naiduasn/Aether/issues/29), [#30](https://github.com/naiduasn/Aether/issues/30) and [#31](https://github.com/naiduasn/Aether/issues/31).
 
 ## Deferred
 
