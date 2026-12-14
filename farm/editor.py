@@ -18,7 +18,17 @@ def commands(parser, group):
     group.add_parser("editor").add_argument("output", type=Path)
     group.add_parser("jobs")
     submit = group.add_parser("submit")
-    submit.add_argument("operation", choices=("preview", "sequence", "production"))
+    submit.add_argument(
+        "operation",
+        choices=(
+            "preview",
+            "sequence",
+            "production",
+            "benchmark",
+            "benchmark-long",
+            "benchmark-film",
+        ),
+    )
     submit.add_argument("project", nargs="?", type=Path)
     submit.add_argument("--worker", help="run only on this worker (default: any eligible worker)")
     submit.add_argument("--frames", help="absolute first:stop, exclusive stop")
@@ -157,4 +167,4 @@ def fetch(args, call):
         "seconds": round(time.monotonic() - start, 3),
     }
     print(json.dumps({"fetched": job, "transfer": stats}), file=sys.stderr)
-    print(args.output / "movie.mp4")
+    print(args.output / ("comparison.json" if "comparison.json" in files else "movie.mp4"))

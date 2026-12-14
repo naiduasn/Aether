@@ -62,6 +62,8 @@ Run `uv run --frozen --project farm python -m unittest farm.test_farm` for regis
 
 ## Render on another Mac
 
+See [worker self-update and the remote GPU smoke test](worker-updates.md) for the one-time installer and subsequent coordinator requests.
+
 Use a W0.2 ZIP. A W0.1 ZIP can still register but cannot render. The two launchers share an identity. Run only one at a time. The worker never installs or executes source code supplied by an editor. It runs fixed operations from a trusted local checkout, including the Library's Python composer.
 
 ### One-time prerequisites

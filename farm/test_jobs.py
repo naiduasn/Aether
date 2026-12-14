@@ -527,6 +527,113 @@ class Jobs(unittest.TestCase):
         self.assertIn("W0.4 worker update", reasons[0])
         self.assertIsNone(self.claim(old))
 
+    def test_fixed_benchmark_claim_and_result(self):
+        spec = dict(
+            self.spec,
+            worker="gpu",
+            operation="benchmark",
+            files={},
+            project=None,
+            frames=[],
+            width=1920,
+            samples=2,
+        )
+        worker = self.enroll("gpu")
+
+        def submit(**changes):
+            return self.api.post("/v1/jobs", json={"spec": spec | changes}, headers=self.editor)
+
+        self.assertEqual(submit().status_code, 409)
+        for changes in (
+            {"frames": [1, 3]},
+            {"samples": 1},
+            {"width": 320},
+            {"command": "anything"},
+        ):
+            self.assertEqual(submit(**changes).status_code, 422)
+        self.report["tools"] = {name: "ok" for name in TOOLS["production"]}
+        self.report["tools"]["gpu_benchmark"] = "1"
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        job = submit().json()["id"]
+        self.assertIsNone(self.api.post("/v1/claim", headers=worker).json())
+        headers = worker | {"GPU-Benchmark": "1"}
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report | {"free": GIB})
+        self.assertIsNone(self.api.post("/v1/claim", headers=headers).json())
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        self.assertEqual(self.api.post("/v1/claim", headers=headers).json()["job"], job)
+        attempt = self.state(job)["attempt"]
+        proof = (
+            Path(__file__).resolve().parents[1] / "examples/integration/proof/gpu/m2-confirm.json"
+        )
+        data = json.loads(proof.read_bytes())
+
+        def send(report):
+            files = {
+                "farm.json": spec,
+                "timing.json": {"total": 90},
+                "comparison.json": report,
+                "attempt.json": {"attempt": attempt},
+            }
+            return self.publish(
+                attempt, {k: json.dumps(v).encode() for k, v in files.items()}, worker
+            ).status_code
+
+        self.assertEqual(send(data | {"matched_serial": False}), 422)
+        self.assertEqual(send(data | {"summary": {}}), 422)
+        for field, wrong in (("pixels", "0" * 64), ("reused", True), ("gpu_s", -1), ("frame", 1)):
+            broken = json.loads(proof.read_bytes())
+            broken["trials"][2]["chunks"][0]["rows"][0][field] = wrong
+            self.assertEqual(send(broken), 422)
+        self.assertEqual(send(data), 200)
+        self.assertEqual(send(data), 409)
+        self.assertEqual(self.api.get("/v1/jobs/" + job, headers=self.editor).status_code, 200)
+
+    def test_long_benchmark_and_full_film_gates(self):
+        worker = self.enroll("long")
+        spec = dict(
+            self.spec,
+            worker="long",
+            operation="benchmark-long",
+            project=None,
+            files={},
+            frames=[],
+            width=1920,
+            samples=2,
+        )
+
+        def submit(**fields):
+            return self.api.post("/v1/jobs", json={"spec": spec | fields}, headers=self.editor)
+
+        self.report["tools"] = {name: "ok" for name in TOOLS["production"]}
+        self.report["tools"].update(
+            gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1"
+        )
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        self.assertEqual(submit().status_code, 409)
+        self.report["free"] = 80 * GIB
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        job = submit().json()["id"]
+        self.assertIsNone(
+            self.api.post("/v1/claim", headers=worker | {"GPU-Benchmark": "1"}).json()
+        )
+        headers = worker | {"GPU-Benchmark-Long": "1"}
+        self.assertEqual(self.api.post("/v1/claim", headers=headers).json()["job"], job)
+        film = {"operation": "benchmark-film", "frames": [0, 1440]}
+        self.assertEqual(submit(**film, project="../bad").status_code, 422)
+        self.assertEqual(submit(**film, project=job).status_code, 409)
+        with self.registry.connect() as db:
+            db.execute(
+                "UPDATE jobs SET state='published',result=? WHERE id=?",
+                (json.dumps({"comparison.json": {"sha256": sha(b"test")}}), job),
+            )
+        self.assertEqual(submit(**film, project=job, engine="b" * 40).status_code, 409)
+        movie = submit(**film, project=job).json()["id"]
+        self.assertIsNone(self.api.post("/v1/claim", headers=headers).json())
+        self.assertEqual(
+            self.api.post("/v1/claim", headers=worker | {"GPU-Benchmark-Film": "1"}).json()["job"],
+            movie,
+        )
+
 
 class Migration(unittest.TestCase):
     """A W0.2 coordinator directory upgrades in place without losing results."""

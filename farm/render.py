@@ -19,6 +19,14 @@ class Cancelled(Exception):
     """The coordinator fenced this attempt. Stop without reporting."""
 
 
+# Fixed argument lists only. The submission cannot select flags or repeat counts.
+BENCHMARKS = {
+    "benchmark": "examples.integration.benchmark",
+    "benchmark-long": "examples.integration.longrun",
+}
+GPU_DISK = {"benchmark": 2, "benchmark-long": 50, "benchmark-film": 32}
+
+
 def head(root):
     return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
 
@@ -85,7 +93,7 @@ def build(run, engine, spec, record, python):
     """Reuse the trusted checkout's binary when its sources and toolchain are unchanged."""
     tool = toolchain()
     start = time.monotonic()
-    if spec["operation"] == "production":
+    if spec["operation"] in ("production", *GPU_DISK):
         binary = engine / "build/core"
         mark = engine / "build/core.farm"
         h = hashlib.sha256(tool.encode())
@@ -187,7 +195,7 @@ def run_job(args, work, spec, cache, stop, record):
     )
     library_revision = head(args.library) if args.library else None
     check(load(inputs / "job.json") == spec, "job manifest differs")
-    python = args.production_python if op == "production" else args.preview_python
+    python = args.production_python if op in ("production", *GPU_DISK) else args.preview_python
     build(run, engine, spec, record, python)
     record["seconds"]["build"] = record["build"]["seconds"]
     returned = {}
@@ -225,42 +233,65 @@ def run_job(args, work, spec, cache, stop, record):
             for path in stems:
                 parts = path.relative_to(out).parts
                 returned["stems/" + "/".join(parts[parts.index("stems") + 1 :])] = path
-    elif op == "production":
-        # One recoverable cache per job and renderer identity, reused only by the same renderer.
-        first, stop_frame = spec["frames"]
-        identity = renderer_identity(engine)
-        workdir, state = production_cache(cache, record["job"], identity)
-        record["renderer"] = identity
-        record["production_cache"] = {"folder": workdir.name, "state": state}
-        workdir.parent.mkdir(parents=True, exist_ok=True)
-        out.symlink_to(workdir, target_is_directory=True)
-        py = args.production_python
-        recover = [
-            py,
-            "-m",
-            "examples.integration.recovery",
-            workdir,
-            "--range",
-            str(first),
-            str(stop_frame),
-            "--spp",
-            str(spec["samples"]),
-        ]
-        run(*recover)
-        run(*recover, "--verify")
-        movie = work / "movie.mp4"
-        run(
-            py,
-            "-m",
-            "examples.integration.excerpt",
-            workdir,
-            workdir / "ready.jsonl",
-            str(first),
-            str(stop_frame),
-            movie,
-            "--spp",
-            str(spec["samples"]),
+    elif op in BENCHMARKS:
+        check(
+            spec["frames"] == []
+            and spec["width"] == 1920
+            and spec["samples"] == 2
+            and spec["project"] is None
+            and spec["files"] == {},
+            "invalid benchmark",
         )
+        run(args.production_python, "-m", BENCHMARKS[op], out)
+        (out / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
+        files = ["comparison.json", "timing.json"]
+    elif op in ("production", "benchmark-film"):
+        first, stop_frame = spec["frames"]
+        if op == "benchmark-film":
+            workdir = out
+            movie = out / "movie.mp4"
+            run(
+                args.production_python,
+                "-m",
+                "examples.integration.longrun",
+                out,
+                "--film-from",
+                inputs / "comparison.json",
+            )
+        else:
+            identity = renderer_identity(engine)
+            workdir, state = production_cache(cache, record["job"], identity)
+            record["renderer"] = identity
+            record["production_cache"] = {"folder": workdir.name, "state": state}
+            workdir.parent.mkdir(parents=True, exist_ok=True)
+            out.symlink_to(workdir, target_is_directory=True)
+            py = args.production_python
+            recover = [
+                py,
+                "-m",
+                "examples.integration.recovery",
+                workdir,
+                "--range",
+                str(first),
+                str(stop_frame),
+                "--spp",
+                str(spec["samples"]),
+            ]
+            run(*recover)
+            run(*recover, "--verify")
+            movie = work / "movie.mp4"
+            run(
+                py,
+                "-m",
+                "examples.integration.excerpt",
+                workdir,
+                workdir / "ready.jsonl",
+                str(first),
+                str(stop_frame),
+                movie,
+                "--spp",
+                str(spec["samples"]),
+            )
         run("ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", movie, "-f", "null", "-")
         count = int(
             subprocess.check_output(
@@ -281,8 +312,9 @@ def run_job(args, work, spec, cache, stop, record):
         )
         check(count == stop_frame - first, "production movie frame count differs")
         rows = [json.loads(line) for line in (workdir / "ready.jsonl").read_bytes().splitlines()]
-        record["production_cache"]["reused_rows"] = sum(bool(r["reused"]) for r in rows)
-        record["production_cache"]["rendered_rows"] = sum(not r["reused"] for r in rows)
+        if op == "production":
+            record["production_cache"]["reused_rows"] = sum(bool(r["reused"]) for r in rows)
+            record["production_cache"]["rendered_rows"] = sum(not r["reused"] for r in rows)
         receipt = {
             "frames": [first, stop_frame],
             "decoded_frames": count,
@@ -304,7 +336,8 @@ def run_job(args, work, spec, cache, stop, record):
     check(engine_revision(engine) == spec["engine"], "Aether changed during render")
     if args.library:
         check(head(args.library) == library_revision, "Library changed during render")
-    returned["movie.mp4"] = movie
+    if op not in BENCHMARKS:
+        returned["movie.mp4"] = movie
     for name in files:
         returned[name] = out / name
     (work / "farm.json").write_text(json.dumps(spec))
@@ -357,6 +390,9 @@ def execute(args, claim, call, stop, log):
         work.mkdir(mode=0o700)
         started = time.monotonic()
         fetch_inputs(call, base, spec, work, cache, record)
+        if claim.get("reference"):
+            ref = digest_name(claim["reference"])
+            pull(call, base + "/blobs/" + ref, ref, work / "inputs/comparison.json")
         record["seconds"]["inputs"] = round(time.monotonic() - started, 3)
         returned = run_job(args, work, spec, cache, stop, record)
         (work / "attempt.json").write_text(json.dumps(record, indent=1))

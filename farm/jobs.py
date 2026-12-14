@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .bundle import Job, decode, result_kind, verify
 from .registry import digest
+from .render import BENCHMARKS, GPU_DISK
 from .transfer import LIMIT, check, digest_name, relative, sha
 
 LEASE = 120
@@ -107,6 +108,16 @@ def migrate(db, root, blobs):
             "UPDATE jobs SET state=?,error=? WHERE id=?",
             ("failed" if error else "queued", error, job),
         )
+
+
+def benchmark_ready(status, operation):
+    report = status["report"]
+    return (
+        not status["blocked"]["production"]
+        and report["power"] == "ac"
+        and report["free"] >= GPU_DISK[operation] * 1024**3
+        and report["tools"].get("gpu_" + operation.replace("-", "_")) == "1"
+    )
 
 
 def install(api, registry):
@@ -328,6 +339,24 @@ def install(api, registry):
                     404,
                     "worker unavailable",
                 )
+                if spec.operation == "benchmark-film":
+                    source = db.execute(
+                        "SELECT spec FROM jobs WHERE id=? AND worker=? AND state='published'",
+                        (spec.project, spec.worker),
+                    ).fetchone()
+                    require(
+                        source
+                        and json.loads(source["spec"])["operation"] == "benchmark-long"
+                        and json.loads(source["spec"])["engine"] == spec.engine,
+                        409,
+                        "need a published long benchmark on this worker and revision",
+                    )
+                if spec.operation in GPU_DISK:
+                    require(
+                        benchmark_ready(registry.workers(spec.worker)[0], spec.operation),
+                        409,
+                        f"need online {spec.operation} support, AC, production tools and {GPU_DISK[spec.operation]} GiB free",
+                    )
             db.execute(
                 """INSERT INTO jobs(id,worker,spec,state,input_hash,priority,retries,submitted)
                    VALUES(?,?,?,'queued',?,?,?,?)""",
@@ -441,6 +470,12 @@ def install(api, registry):
             "text": data.decode(errors="replace"),
         }
 
+    def reference(db, spec):
+        if spec["operation"] != "benchmark-film":
+            return None
+        source = db.execute("SELECT result FROM jobs WHERE id=?", (spec["project"],)).fetchone()
+        return json.loads(source["result"])["comparison.json"]["sha256"]
+
     @api.post("/v1/claim")
     def claim(request: Request):
         with transaction() as db:
@@ -457,7 +492,14 @@ def install(api, registry):
                 (name,),
             ).fetchall():
                 spec = json.loads(row["spec"])
-                profile = "production" if spec["operation"] == "production" else "preview"
+                if spec["operation"] in GPU_DISK and (
+                    request.headers.get("gpu-" + spec["operation"]) != "1"
+                    or not benchmark_ready(status, spec["operation"])
+                ):
+                    continue
+                profile = (
+                    "production" if spec["operation"] in ("production", *GPU_DISK) else "preview"
+                )
                 if status["blocked"][profile] or (
                     profile == "preview" and request.headers.get("library") != "1"
                 ):
@@ -473,14 +515,21 @@ def install(api, registry):
                     "UPDATE jobs SET state='running',attempt=?,error=NULL WHERE id=?",
                     (attempt, row["id"]),
                 )
-                return {"attempt": attempt, "job": row["id"], "worker": name, "spec": spec}
+                return {
+                    "attempt": attempt,
+                    "job": row["id"],
+                    "worker": name,
+                    "spec": spec,
+                    "reference": reference(db, spec),
+                }
         return None
 
     @api.get("/v1/work/{attempt}/blobs/{h}")
     def inputs(attempt: str, h: str, request: Request):
         with transaction() as db:
             spec = json.loads(active(db, request, attempt)["spec"])
-        require(h in spec["files"].values(), 404, "not an input of this attempt")
+            ref = reference(db, spec)
+        require(h == ref or h in spec["files"].values(), 404, "not an input of this attempt")
         return blob(h)
 
     @api.post("/v1/work/{attempt}/blobs")
@@ -529,7 +578,7 @@ def install(api, registry):
             finish(db, attempt, "failed", str(data.get("error"))[:2000], data.get("retry") is True)
         return True
 
-    def inspect(spec, attempt, files):
+    def inspect(spec, attempt, files, ref):
         try:
             for name, item in files.items():
                 result_kind(name, spec)
@@ -547,7 +596,12 @@ def install(api, registry):
                     "result names another attempt",
                 )
                 verify(folder, spec, {k: v["sha256"] for k, v in files.items()})
-                decode(folder, spec)
+                if ref:
+                    from .benchmark import verify_winner
+
+                    verify_winner(folder, (blobs / ref).read_bytes())
+                if spec["operation"] not in BENCHMARKS:
+                    decode(folder, spec)
         except (
             ValueError,
             TypeError,
@@ -564,9 +618,10 @@ def install(api, registry):
     async def publish(attempt: str, request: Request, data: dict):
         with transaction() as db:
             spec = json.loads(active(db, request, attempt)["spec"])
+            ref = reference(db, spec)
         files = data.get("files")
         require(isinstance(files, dict) and len(files) <= 8192, 422, "expected result files")
-        await run_in_threadpool(inspect, spec, attempt, files)
+        await run_in_threadpool(inspect, spec, attempt, files, ref)
         with transaction() as db:
             row = active(db, request, attempt)
             db.execute(
