@@ -244,22 +244,30 @@ class Arrangement:
             raise ValueError("duplicate note ID")
         return sorted(notes, key=lambda n: (n.beat, n.id))
 
+    def onset(self, n, seed):
+        """Where note n is performed and its velocity jitter factor: the tempo position plus humanized timing.
+        Notes on the tempo's cue beat keep exact time."""
+        ph, at = self.phrasing.get(n.role, Phrasing()), self.tempo.at(n.beat)
+        if not (ph.humanize or ph.jitter):
+            return at, None
+        phrasing_seed = 0 if n.role == self.melody else seed
+        dt, dv = stream(phrasing_seed, n.id, "phrasing").standard_normal(2)
+        if n.beat != _beat(self.tempo.cue_beat):
+            at += float(dt * ph.humanize)
+        return at, max(0.0, 1 + float(dv * ph.jitter))
+
     def perform(self, notes, seed, mixer, bank):
         """Play notes into mixer. Returns (id, role, scheduled start, requested duration in samples, pitch, velocity) per note."""
-        rows, rate, cue_beat = [], mixer.rate, _beat(self.tempo.cue_beat)
+        rows, rate = [], mixer.rate
         for n in notes:
             ph, v = self.phrasing.get(n.role, Phrasing()), self.voices[n.role]
             times, levels = zip(*((float(b), l) for b, l in ph.dynamics))
             vel = n.velocity * float(np.interp(float(n.beat), times, levels))
             if n.beat % self.tempo.beats_per_bar == 0:
                 vel *= ph.accent
-            at = self.tempo.at(n.beat)
-            if ph.humanize or ph.jitter:
-                phrasing_seed = 0 if n.role == self.melody else seed
-                dt, dv = stream(phrasing_seed, n.id, "phrasing").standard_normal(2)
-                if n.beat != cue_beat:
-                    at += float(dt * ph.humanize)
-                vel *= max(0.0, 1 + float(dv * ph.jitter))
+            at, jitter = self.onset(n, seed)
+            if jitter is not None:
+                vel *= jitter
             d = float(self.tempo.seconds(n.beats)) * ph.legato + v.release
             sample, ratio = bank.nearest(v.key, n.pitch)
             mixer.play(sample, at, ratio, d, vel * v.gain, v.pan, v.attack, v.release, v.send, v.cut, v.shape)
