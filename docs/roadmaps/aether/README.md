@@ -36,7 +36,7 @@ For the [sunrise test](../director/README.md#windward-cue-map), evaluate the sun
 
 *The Last Drop* follows a droplet from a leaf to a stream, rises through a valley and clouds, and ends with a planet echoing the opening composition. Keep the camera journey continuous across scales.
 
-Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a 16 GB M2 allows 25 seconds per frame on average across 1,440 frames, including denoising and export. This is a planning budget. The isolated droplet is within budget. The rest of the film remains unmeasured.
+Start with a **60-second cut at 24 fps and 1920 × 804**. A ten-hour window on a 16 GB M2 allows 25 seconds per frame on average across 1,440 frames, including denoising and export. This is a planning budget. The isolated droplet is within budget. The [mixed 32 spp run](../../../examples/integration/TEMPORAL.md) samples the full timeline. The unattended cut remains unmeasured.
 
 **Iteration target.** Aim for a playable 960 × 402 preview with sound in under 20 seconds after an edit. Time from invocation through muxing with a warm build and local samples. Include regeneration of changed audio. Report cold-start time separately. This target applies to the simplified preview of the whole cut.
 
@@ -127,7 +127,7 @@ Assemble the continuous journey using Director's frame ranges. Report the frame 
 **Carry forward in 0.8**
 - Review the three cloud brightness surges at 988–994, 999–1004 and 1007–1010 around thunder. Listening and artistic approval remain open.
 - Reduce I/O variance on verified reuse and measure more picture edits against 20 s.
-- [Core now renders selected frames of all three segments](../../../examples/integration/LINEAR.md) into recoverable float32 EXRs. Check temporal quality, the full overlaps and sustained throughput before choosing a sample count or committing to the overnight budget.
+- [Core now renders selected frames of all three segments](../../../examples/integration/LINEAR.md) into recoverable float32 EXRs. [Three consecutive excerpts and a sustained M2 run](../../../examples/integration/TEMPORAL.md) compare spatial noise and motion at 4 and 32 spp. All 40 linear overlap pairs match at 4 spp. Review remaining glints, cloud surges, orbital shimmer, shutter and procedural filtering before choosing a sample count. Full-cut temporal quality and the overnight budget remain open.
 
 ### 1.0 · Production
 
