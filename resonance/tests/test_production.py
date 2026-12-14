@@ -120,7 +120,7 @@ class Remix(unittest.TestCase):
         rng = np.random.default_rng(9)
         root = Path(d)
         (root / "stems").mkdir()
-        stems = {k: 0.2 * rng.uniform(-1, 1, (n, 2)) for k in studio.STEMS}
+        stems = {k: 0.12 * rng.uniform(-1, 1, (n, 2)) for k in studio.STEMS}
         stems["effects"][:n // 2] = 0
         for k, x in stems.items():
             sf.write(root / "stems" / f"lastdrop-{k}.wav", x.astype(np.float32), 48000, subtype="FLOAT")
@@ -131,6 +131,9 @@ class Remix(unittest.TestCase):
                   "master_gain": {"gain_db": -0.9}}
         (root / "production-report.json").write_text(json.dumps(report))
         self.master(root, None)
+        pins = json.loads((root / "production-report.json").read_text())
+        pins["stems"]["audio_sha256"] = {f.name: production.sha(sf.read(f)[0]) for f in files.values()}
+        self.enterContext(mock.patch.object(production, "REFERENCE", pins))
         return root
 
     def master(self, root, x, codes=None):
@@ -159,6 +162,31 @@ class Remix(unittest.TestCase):
         self.assertEqual(r["unity_vs_master_max_lsb"], 1)
         self.assertGreater(r["unity_vs_master_differing_samples"], 0)
         self.assertTrue(r["picture_unchanged"])
+
+    def test_redistributing_stems_and_rehashing_the_export_is_refused(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.folder(d)
+            for part, sign in (("effects", 1), ("music", -1)):
+                path = root / "stems" / f"lastdrop-{part}.wav"
+                x, rate = sf.read(path)
+                x[30000, 0] += sign / 1024
+                sf.write(path, x, rate, subtype="FLOAT")
+                edit_json(root / "production-report.json",
+                          lambda r: r["stems"]["file_sha256"].update({path.name: production.checksum(path)}))
+            with self.assertRaisesRegex(ValueError, "audio differs from the published stem"):
+                production.remix(root, {"effects": -3}, PACK)
+            self.assertFalse(list(root.glob("lastdrop-remix*")))
+
+    def test_hot_remix_never_replaces_an_existing_audition(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = self.folder(d)
+            output = root / "lastdrop-remix.wav"
+            output.write_bytes(b"previous")
+            with mock.patch.object(studio, "check_file", return_value={"true_peak_dbtp": -0.2}):
+                with self.assertRaisesRegex(ValueError, "remix true peak"):
+                    production.remix(root, {"music": 1}, PACK)
+            self.assertEqual(output.read_bytes(), b"previous")
+            self.assertFalse(list(root.glob("lastdrop-remix.m*")))
 
     def test_a_master_two_steps_off_is_refused(self):
         with tempfile.TemporaryDirectory() as d:
@@ -204,6 +232,15 @@ class Score(unittest.TestCase):
     def setUpClass(cls):
         cls.pack = production.pack(PACK)
         cls.r = production.render(cls.pack)
+
+    def test_published_stems_and_master(self):
+        report = production.REFERENCE
+        self.assertEqual({k: production.sha(v) for k, v in self.r["stems"].items()},
+                         report["stem_sha256_float64"])
+        with tempfile.TemporaryDirectory() as d:
+            master = Path(d) / "master.wav"
+            write(master, self.r["bus"] * 10 ** (report["master_gain"]["gain_db"] / 20), production.RATE)
+            self.assertEqual(production.pcm_sha256(master)[0], report["master"]["pcm_sha256"])
 
     def test_cues_land_where_the_pack_puts_them(self):
         s = production.sync_report(self.pack, self.r)

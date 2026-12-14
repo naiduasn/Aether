@@ -2,8 +2,8 @@
 
 Every position comes from the first-mix pack that Aether 0.8 (#21) publishes beside its silent film: Director's
 lastdrop.json and examples/integration/proof/{sound.json, flight.mp4, camera.json.gz, trajectory.json, markers.json}.
-pack() reads it through Integration's own handoff reader, then refuses it unless its sound.json matches the pinned
-hash, Director recomputes the same revision from the pack's timeline, every sibling file matches sound.json, and
+pack() uses Integration's reader for the local checkout. All roots must supply sound.json with the pinned
+hash. Director recomputes the same revision from the pack's timeline, every sibling file matches sound.json, and
 each cue this score binds to agrees with Director's export.
 
   piano, splash  526,000  Leaf seed 1's final D and the bead's first underside contact, together (frame 263)
@@ -63,6 +63,7 @@ PROOF, TIMELINE = Path("examples/integration/proof"), Path("director/lastdrop.js
 CAMERA_FRAME = "lastdrop.planet-centre.x-right.y-up.z-forward"
 GROUND = 6371000.0
 STUDIO = json.loads((HERE / "proof" / "studio-report.json").read_text())
+REFERENCE = json.loads((HERE / "proof" / "production-report.json").read_text())
 MUSIC_GAIN = STUDIO["music_gain"]  # R0.7's level for Leaf against R0.4's Foley, kept for the whole score
 MIX_GAIN, ROOM_SEED = cue.MIX_GAIN, cue.ROOM_SEED  # one hall for the film, as in cue.py and climb.py
 TARGET_LUFS, CEILING_DBTP = -18.0, -1.5  # one linear master gain: the quieter of the two
@@ -587,7 +588,8 @@ def remix(folder, gains_db, root=ROOT, name="remix"):
     the proof's own master gain. No synthesis and no instruments. The master is one linear gain, so frames where
     no edited stem sounds are bit-identical to the unedited remix. Nothing is written unless the folder's report
     names this pack and revision, its stems and reference master match their recorded hashes, and the stems at unity
-    rebuild that master within one 24-bit step once both are quantized by the same PCM_24 writer."""
+    rebuild that master within one 24-bit step once both are quantized by the same PCM_24 writer. Require the
+    published master and stem samples, then check the edited WAV against the true-peak ceiling before publication."""
     folder, start = Path(folder), time_now()
     if unknown := set(gains_db) - set(studio.STEMS):
         raise ValueError(f"unknown stems {sorted(unknown)}")
@@ -602,7 +604,7 @@ def remix(folder, gains_db, root=ROOT, name="remix"):
     files = {k: folder / "stems" / f"lastdrop-{k}.wav" for k in studio.STEMS}
     for path in files.values():
         require(checksum(path) == report["stems"]["file_sha256"][path.name], f"{path.name} differs from its proof")
-    reference = folder / report["master"]["file"]
+    reference = folder / "lastdrop-master.wav"
     require(checksum(reference) == report["master"]["file_sha256"] and
             pcm_sha256(reference)[0] == report["master"]["pcm_sha256"], "the reference master differs from its proof")
     gain_db = report["master_gain"]["gain_db"]
@@ -616,10 +618,25 @@ def remix(folder, gains_db, root=ROOT, name="remix"):
         base = sf.read(Path(d) / "unity.wav", dtype="int32")[0] >> 8
     require(base.shape == ref.shape and np.abs(base - ref).max() <= 1,
             "the stems at unity do not rebuild the reference master")
+    # The writable export and its hashes can change together. Compare the actual
+    # samples with the repository proof, independently of WAV creation times.
+    require(report["master"]["pcm_sha256"] == REFERENCE["master"]["pcm_sha256"],
+            "master differs from the published soundtrack")
+    for path in files.values():
+        samples, rate = sf.read(path, dtype="float64")
+        require(rate == RATE and sha(samples) == REFERENCE["stems"]["audio_sha256"][path.name],
+                f"{path.name} audio differs from the published stem")
     x = gain * studio.remix(files, {k: 10 ** (v / 20) for k, v in gains_db.items()})
     require(np.abs(x).max() < 1, "the edit reaches full scale: lower a stem")
     wav = folder / f"lastdrop-{name}.wav"
-    write(wav, x, RATE)
+    with tempfile.TemporaryDirectory(dir=folder) as scratch:
+        candidate = Path(scratch) / wav.name
+        write(candidate, x, RATE)
+        measures = studio.check_file(candidate, pcm_bits=24)
+        peak = measures["true_peak_dbtp"]
+        require(peak is not None and peak <= CEILING_DBTP,
+                f"remix true peak {peak} dBTP exceeds {CEILING_DBTP} dBTP or is unavailable")
+        candidate.replace(wav)
     m4a, mp4 = wav.with_suffix(".m4a"), wav.with_suffix(".mp4")
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "160k", str(m4a)], check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-y", "-i", str(p["picture"]), "-i", str(m4a), "-map", "0:v:0",
@@ -630,7 +647,7 @@ def remix(folder, gains_db, root=ROOT, name="remix"):
     return {"gains_db": gains_db, "file": wav.name, "pcm_sha256": pcm_sha256(wav)[0], "seconds_to_movie": seconds,
             "changed_frames_vs_unity": [int(moved[0]), int(moved[-1])] if len(moved) else None,
             "unity_vs_master_max_lsb": int(np.abs(base - ref).max()),
-            "unity_vs_master_differing_samples": int(np.count_nonzero(base != ref)), **studio.check_file(wav, pcm_bits=24),
+            "unity_vs_master_differing_samples": int(np.count_nonzero(base != ref)), **measures,
             "movie": mp4.name, "picture_unchanged": frames_md5(mp4) == frames_md5(p["picture"])}
 
 
@@ -654,6 +671,8 @@ def main():
             if any("=" not in g for g in args.gain):
                 ap.error("--gain takes STEM=DB")
             gains = {k: float(v) for k, v in (g.split("=", 1) for g in args.gain)}
+            if len(gains) != len(args.gain):
+                ap.error("specify each stem gain only once")
             print(json.dumps(remix(args.remix, gains, args.pack), indent=1, allow_nan=False))
             return
     except ValueError as error:
