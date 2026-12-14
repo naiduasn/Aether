@@ -37,7 +37,7 @@ def change(master, start, ref, lag):
 
 
 def generate(pack, out):
-    report, cues, master = encoded.sources(pack, PIN, encoded.resolve(encoded.read_json(encoded.TIMELINE)))
+    report, _, cues, master = encoded.sources(pack, PIN, encoded.resolve(encoded.read_json(encoded.TIMELINE)))
     refs, _ = effects.references(pack, report, master, cues)
     for case in [*CASES, *MUTES]:
         if case in CASES:

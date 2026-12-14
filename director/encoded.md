@@ -12,8 +12,16 @@ Use Python 3.12+ with FFmpeg and ffprobe on PATH (tested with 3.12.9 and
 #21. It must include `production-report.json`, `production-cues.csv`,
 `lastdrop-master.wav` and `lastdrop.mp4`, plus the
 four float32 WAVs in `stems/` (music, reverb, ambience, effects). The
-repository alone supports the unit tests. Omit LASTDROP_REVIEW_PACK to
-skip film tests.
+unit tests run without a pack. Omit LASTDROP_REVIEW_PACK to skip film tests.
+
+To rebuild the pack from source, use the [Resonance R1.0 producer](https://github.com/naiduasn/Aether/pull/24)
+with the verified instrument library installed. Set R10 to that checkout and
+PACK to a new absolute output path. The original preview pack predates
+the addition of audio hashes. Both versions give the same reference samples.
+
+```sh
+(cd "$R10/examples/lastdrop" && uv run --frozen --project ../../resonance python production.py --out "$PACK")
+```
 
 From the repository root, set `PACK` to that read-only directory and
 `OUT` to a fresh writable directory. Keep inputs immutable. Take the PCM
@@ -178,10 +186,18 @@ macOS `/usr/bin/time -l`). Timing varies with other work.
 
 ## How to read these measurements
 
-- Pin the report bytes to the SHA-256 above before reading gain or stem
-  receipts. Each of the four exact float32 files must match its file
-  digest in that report. The float64 synthesis hashes describe a different
-  representation. At −0.9 dB the summed tracks must reproduce every master
+- The original pack requires the exact report SHA-256 above. For an R1.0
+  rebuild, libsndfile stamps the PEAK chunk of each WAV with the creation
+  time. Director pins the sorted compact JSON report with only
+  `stems.file_sha256` omitted to
+  `df75277d17d92f1eb07223f7438368f6d0bb58abf18035da8b67ce94de7873fd`.
+  This binds all four `stems.audio_sha256` values. Director independently
+  hashes each float32 payload expanded to little-endian float64, matching
+  Resonance's WAV readback. The pre-export float64 mix has separate hashes.
+  Changing one sample and refreshing the file receipt still fails. Both
+  pack versions require each WAV file to match its report's file digest
+  and record the actual input report SHA-256 in the result.
+- At −0.9 dB the summed tracks must reproduce every master
   sample within 1.5 PCM24 steps (one step for PCM quantization plus half
   for float32 stem rounding, with a step of 2⁻²³). Maximum observed was
   1.199731 steps rounded up. No fitted gain or alignment.

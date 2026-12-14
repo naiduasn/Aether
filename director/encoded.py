@@ -42,8 +42,9 @@ def read_json(path):
 
 def sources(pack, pin, cut):
     raw = (pack / "production-report.json").read_bytes()
-    expect("production report SHA256", sha256(raw).hexdigest(), effects.REPORT)
     report = json.loads(raw, object_pairs_hook=unique_object)
+    report_digest = sha256(raw).hexdigest()
+    effects.check_report(report, report_digest)
     source = report["pack"]
     expect("pack revision", source["revision"], REVISION)
     expect("pack picture", source["files"]["flight.mp4"], PICTURE)
@@ -78,8 +79,9 @@ def sources(pack, pin, cut):
         expect("PCM bytes", len(pcm), n * 6)
         expect("master PCM SHA256", sha256(pcm).hexdigest(), pin)
     # Decode exactly the bytes just hashed, without a second WAV parser.
-    return report, cues, decode(["-f", "s24le", "-ar", str(cut["sample_rate_hz"]),
-                         "-ac", "2", "-i", "pipe:0"], n, pcm)
+    master = decode(["-f", "s24le", "-ar", str(cut["sample_rate_hz"]),
+                     "-ac", "2", "-i", "pipe:0"], n, pcm)
+    return report, report_digest, cues, master
 
 
 def run(*args, data=None):
@@ -235,8 +237,9 @@ def review(movie, picture, pack, pin):
     cut = resolve(read_json(TIMELINE))
     expect("timeline", cut["revision"], REVISION)
     expect("original picture", digest(picture), PICTURE)
-    report, cues, master = sources(pack, pin, cut)
+    report, report_digest, cues, master = sources(pack, pin, cut)
     refs, provenance = effects.references(pack, report, master, cues)
+    provenance["report_sha256"] = report_digest
     identity = digest(movie)
     decoded, tail = mux(movie, picture, cut)
     expect("movie changed during review", digest(movie), identity)

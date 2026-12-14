@@ -2,12 +2,38 @@
 
 from array import array
 from hashlib import sha256
+import json
 from math import sqrt, sumprod
 import sys
 
 
 REPORT = "9e336e60ce408b629ee195a01e34ddc9b022f4f1a00f53ab63e49d8bceb5dcf1"
+# R1.0 rebuilds include decoded audio hashes. Only the container digests
+# change when libsndfile timestamps its PEAK chunks.
+REBUILD = "df75277d17d92f1eb07223f7438368f6d0bb58abf18035da8b67ce94de7873fd"
 LSB = 2 ** -23
+
+
+def check_report(report, digest):
+    if digest == REPORT:
+        return
+    if not isinstance(report, dict) or not isinstance(report.get("stems"), dict):
+        raise ValueError("production report SHA256 mismatch")
+    stems = {k: v for k, v in report["stems"].items() if k != "file_sha256"}
+    canonical = json.dumps(dict(report, stems=stems), sort_keys=True, separators=(",", ":"))
+    if sha256(canonical.encode()).hexdigest() != REBUILD:
+        raise ValueError("production report SHA256 mismatch")
+
+
+def audio_digest(values):
+    """Match Resonance's float32 WAV decoded as little-endian float64."""
+    digest = sha256()
+    for i in range(0, len(values), 65536):
+        block = array("d", values[i:i+65536])
+        if sys.byteorder != "little":
+            block.byteswap()
+        digest.update(block)
+    return digest.hexdigest()
 
 
 def stem(pack, receipt, name):
@@ -22,6 +48,8 @@ def stem(pack, receipt, name):
     values = array("f", raw[88:])
     if sys.byteorder != "little":
         values.byteswap()
+    if "audio_sha256" in receipt and audio_digest(values) != receipt["audio_sha256"][filename]:
+        raise ValueError(f"{name} stem audio SHA256 mismatch")
     return values
 
 
@@ -45,7 +73,7 @@ def references(pack, report, master, cues):
             start = cues[name]
             refs[name] = array("f", (v * gain for v in
                                      tracks["effects"][2*start:2*row["end_sample"]]))
-    return refs, dict(report_sha256=REPORT, gain=gain, max_error_pcm24_steps=error)
+    return refs, dict(gain=gain, max_error_pcm24_steps=error)
 
 
 def cosine(x, y):

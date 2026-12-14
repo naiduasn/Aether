@@ -1,11 +1,15 @@
 """Film-specific waveform checks. The external review pack is optional."""
 
 from array import array
+from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import random
+import struct
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from director import controls, effects, encoded
 
@@ -35,6 +39,25 @@ class Measurements(unittest.TestCase):
             receipt = dict(files={"effects": "x.wav"}, file_sha256={"x.wav": "0"*64})
             with self.assertRaisesRegex(ValueError, "effects stem SHA256"):
                 effects.stem(folder, receipt, "effects")
+
+    def test_rebuild_pin_covers_audio_and_gain(self):
+        report = {"gain": -0.9, "stems": {"audio_sha256": {"fx.wav": "a"*64}}}
+        canonical = json.dumps(report, sort_keys=True, separators=(",", ":")).encode()
+        with patch.object(effects, "REBUILD", sha256(canonical).hexdigest()):
+            report["stems"]["file_sha256"] = {"fx.wav": "b"*64}
+            effects.check_report(report, "new")
+            with self.assertRaisesRegex(ValueError, "report SHA256"):
+                effects.check_report(dict(report, gain=0), "new")
+            del report["stems"]["audio_sha256"]
+            with self.assertRaisesRegex(ValueError, "report SHA256"):
+                effects.check_report(report, "new")
+
+    def test_rebuild_sample_hash_is_little_endian_float64(self):
+        values = array("f", [.1, -.25, 0.] * 22000)
+        expected = sha256(struct.pack(f"<{len(values)}d", *values)).hexdigest()
+        self.assertEqual(effects.audio_digest(values), expected)
+        values[-1] = 1e-8
+        self.assertNotEqual(effects.audio_digest(values), expected)
 
     def test_lags_and_uncertainty(self):
         rng = random.Random(15)
@@ -74,6 +97,28 @@ class Measurements(unittest.TestCase):
 
 @unittest.skipUnless(PACK, "set LASTDROP_REVIEW_PACK to the independent R1.0 preview")
 class Controls(unittest.TestCase):
+    def test_rehashed_stem_cannot_substitute_samples(self):
+        pack = Path(PACK)
+        receipt = json.loads((pack / "production-report.json").read_bytes())["stems"]
+        filename = receipt["files"]["effects"]
+        samples = effects.stem(pack, receipt, "effects")
+        receipt.setdefault("audio_sha256", {filename: effects.audio_digest(samples)})
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "stems").mkdir()
+            raw = bytearray((pack / "stems" / filename).read_bytes())
+            raw[60] ^= 1  # PEAK timestamp
+            for changed in (False, True):
+                if changed:
+                    raw[88 + 8 * 526000] ^= 1
+                (folder / "stems" / filename).write_bytes(raw)
+                receipt["file_sha256"][filename] = sha256(raw).hexdigest()
+                if changed:
+                    with self.assertRaisesRegex(ValueError, "effects stem audio SHA256"):
+                        effects.stem(folder, receipt, "effects")
+                else:
+                    self.assertEqual(effects.stem(folder, receipt, "effects"), samples)
+
     def test_encoded_controls(self):
         pack = Path(PACK)
         picture = Path(__file__).resolve().parents[1] / "examples/integration/proof/flight.mp4"
