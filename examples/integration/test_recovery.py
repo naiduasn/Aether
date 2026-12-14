@@ -228,6 +228,32 @@ class Recovery(unittest.TestCase):
             self.assertIn("identity", err)
             self.assertEqual(self.files(), before)
 
+    def test_setup_exit_withdraws_only_matching_log(self):
+        bounds = ("431", "432")
+        self.assertEqual(self.go(bounds=bounds)[0], 0)
+        before = self.files()
+        crash = subprocess.CalledProcessError(1, "core")
+        with patch.object(recovery.Timeouts, "identity", side_effect=crash):
+            self.assertEqual(self.go("--verify", bounds=bounds)[0], 2)
+            self.assertEqual(self.go()[0], 2)
+            self.assertEqual(self.files(), before)
+            self.assertEqual(self.go(bounds=bounds)[0], 2)
+        self.assertFalse((self.out / "ready.jsonl").exists())
+
+    def test_mixed_failures(self):
+        stall = subprocess.TimeoutExpired(["core", "--volume"], 1)
+        crash = subprocess.CalledProcessError(1, "core")
+        for failures in ((crash, stall), (stall, crash)):
+            def fail(key, n, failures=failures):
+                if (key["frame"], key["part"]) == (432, "world"):
+                    return failures[n - 1]
+
+            code, _, err = self.go(fail=fail)
+            self.assertEqual(code, 2, err)
+            self.assertFalse((self.out / "ready.jsonl").exists())
+            self.assertEqual(self.calls.count((432, "world")), 2)
+            self.assertEqual((433, "world") in self.calls, failures[-1] is crash)
+
     def test_clean_reuse_and_verify(self):
         code, printed, err = self.go()
         self.assertEqual(code, 0, err)
@@ -440,6 +466,38 @@ class Recovery(unittest.TestCase):
 @unittest.skipUnless(core.HOST.exists(), "make build/core first")
 class Interrupted(unittest.TestCase):
     """Real Metal at full resolution. Stop between the two owners of frame 432."""
+
+    def test_sigterm_reaps_renderer(self):
+        # Signal only this test driver while it owns a sleeping native child.
+        hook = """
+import os, runpy, signal, subprocess, sys
+from engine import core
+
+class Stall(subprocess.Popen):
+    def __init__(self, command, **kwargs):
+        self.stall = command[0] == core.HOST
+        if self.stall:
+            command = [sys.executable, "-c", "import time; time.sleep(5)"]
+        super().__init__(command, **kwargs)
+
+    def communicate(self, *args, **kwargs):
+        if self.stall:
+            print(self.pid, flush=True)
+            os.kill(os.getpid(), signal.SIGTERM)
+        return super().communicate(*args, **kwargs)
+
+subprocess.Popen = Stall
+runpy.run_module("examples.integration.recovery", run_name="__main__")
+"""
+        with tempfile.TemporaryDirectory() as tmp:
+            result = subprocess.run(
+                [sys.executable, "-c", hook, tmp, "--range", *SPAN, "--spp", "1"],
+                check=False, capture_output=True, timeout=30,
+            )
+            self.assertEqual(result.returncode, 128 + signal.SIGTERM, result.stderr)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(int(result.stdout), 0)
+            self.assertFalse((Path(tmp) / "ready.jsonl").exists())
 
     def test_kill_and_resume(self):
         with tempfile.TemporaryDirectory() as tmp:

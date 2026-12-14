@@ -4,6 +4,7 @@ import argparse
 import errno
 import fcntl
 import json
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -17,14 +18,13 @@ from engine.core import digest, encode, integer
 from . import production as p
 from .excerpt import schedule
 
-
 DEFAULT_TIMEOUT = 300
 
 
 def timeout_seconds(value):
     seconds = float(value)
     if not 0 < seconds <= 3600:
-        raise argparse.ArgumentTypeError("require 0 < renderer timeout <= 3600 seconds")
+        raise ValueError("require 0 < renderer timeout <= 3600 seconds")
     return seconds
 
 
@@ -220,8 +220,7 @@ def render(output, spec, retries, timeouts):
 
 
 def run(output, job, spp, seed, batch, retries, check, timeout=DEFAULT_TIMEOUT):
-    timeouts = Timeouts(timeout, retries)
-    integer(retries, 0, 3)
+    timeouts = Timeouts(timeout_seconds(timeout), integer(retries, 0, 3))
     if not check:
         output.mkdir(parents=True, exist_ok=True)
     with (output / ".lock").open("rb" if check else "ab") as lock:
@@ -231,7 +230,7 @@ def run(output, job, spp, seed, batch, retries, check, timeout=DEFAULT_TIMEOUT):
         spec = manifest(job, spp, seed, batch)
         try:
             spec["shared"]["renderer"] = timeouts.identity("verify" if check else "setup")
-        except RendererTimeout:
+        except (RendererTimeout, subprocess.CalledProcessError, OSError):
             if not check and ready.exists() and settings.exists():
                 # Only withdraw an earlier log for the same static inputs.
                 # Never use a saved renderer identity to authorize a render.
@@ -277,7 +276,7 @@ def main():
     parser.add_argument("--retries", type=int, default=1)
     parser.add_argument(
         "--renderer-timeout-seconds",
-        type=timeout_seconds,
+        type=float,
         default=DEFAULT_TIMEOUT,
         help="seconds per native renderer call (default %(default)s, maximum 3600)",
     )
@@ -285,6 +284,7 @@ def main():
     try:
         job = plan(a.range)
         if a.plan:
+            timeout_seconds(a.renderer_timeout_seconds)
             print(json.dumps(job))
             return
         if a.output is None or a.spp is None or not (a.range or a.full):
@@ -305,5 +305,12 @@ def main():
         parser.error(str(exc))
 
 
+def terminate(signum, _frame):
+    # Unwind subprocess.run so it kills and waits for its direct child.
+    signal.signal(signum, signal.SIG_IGN)
+    raise SystemExit(128 + signum)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, terminate)
     main()

@@ -50,17 +50,21 @@ job=$(mktemp -d "$PWD/build/bounded-join.XXXXXXXX")
 
 The default **300 seconds per child** leaves headroom over the [32 spp storm measurements](TEMPORAL.md). Choose a positive finite number of seconds up to 3,600. Fractions are allowed. This covers the initial identity probe, every production stream identity probe, each uncached frame or witness and the final identity check. Both probes in `--verify` use the same policy. The Python subprocess timeout kills and waits for that direct child only. It does not reset the GPU, terminate descendants or bound process creation, kernel cleanup, filesystem stalls, other utilities or the entire job.
 
-A timeout consumes one of the **shared** `--retries` allowances for this invocation. Recovered frames do not replenish it. A frame must also have an attempt left under its usual per-frame limit. With defaults, the second timeout anywhere stops the range with exit 2, even if the first retry succeeded. Two fully stalled waits cost about ten minutes plus setup and cleanup. Ordinary process exits and transient I/O still use the per-frame policy above.
+A timeout consumes one of the **shared** `--retries` allowances for this invocation. Recovered frames do not replenish it. A frame must also have an attempt left under its usual per-frame limit. With defaults, the second timeout anywhere stops the range with exit 2, even if the first retry succeeded. Two fully stalled waits cost about ten minutes plus setup and cleanup. Ordinary process exits and transient I/O still use the per-frame policy above. On the final attempt a timeout stops the range, while an ordinary process failure records the frame and continues. Neither publishes an incomplete range.
 
-If World 432 hangs twice, expect a frame and part diagnostic, no ready log and no attempt at 433. Check the host, raise the limit if the render was merely slow and repeat the render in the same directory. Motion 432 can be reused. A render withdraws an old log when settings match, including on setup timeout if all static inputs match. A failed read-only verification keeps the log but cannot authorize delivery.
+If World 432 hangs twice, expect a frame and part diagnostic, no ready log and no attempt at 433. Check the host, raise the limit if the render was merely slow and repeat the render in the same directory. Motion 432 can be reused. A render withdraws an old log when settings match, including when the setup identity probe times out or crashes and all static inputs match. A failed read-only verification keeps the log but cannot authorize delivery.
 
-Timeout and retry choices never enter the manifest or pixel keys. The existing source hashes cover both `engine/core.py` and `examples/integration/production.py`. Passing a timeout through them changed those hashes, so jobs from before this change need a fresh directory or their original checkout. Keep the old records intact. Standalone Core and selected-frame commands retain their previous wait behavior.
+If a supervisor sends SIGTERM to the CLI while it waits for the renderer, the driver exits with status 143 after Python kills and reaps that direct child. A SIGKILL to the driver cannot run this cleanup. Confirm the old renderer has stopped before restarting.
+
+Timeout and retry choices never enter the manifest or pixel keys. The existing source hashes cover both `engine/core.py` and `examples/integration/production.py`. The change in #34 invalidates existing Core cache keys, including standalone Core renders. Earlier range jobs need a fresh directory or their original checkout. Keep the old records intact. Standalone Core and selected-frame commands retain their previous wait behavior.
 
 ### Stalled join rehearsal
 
 We ran the [431, 434) join on Apple M2 at 1 spp with a sleeping executable substituted only for World 432. At `842ca8c` the call was still blocked after 2.51 s and required an external supervisor to kill that child. The control exited 2 after 8.18 s. With a five-second limit and one retry, the updated driver stopped on its own after 14.55 s. Only 431 reached stdout. Both Motion entries survived, with no World 432 commit or ready log.
 
 Repair took 7.15 s and verification took 1.20 s. Two entries reused and three rendered. All five ordered triples of key, pixel SHA-256 and EXR SHA-256 matched the 9.32 s clean run. Their compact JSON array of arrays hashed to `e257c3a75433c354458acfeedc9a2bd843a7e0f046573c45e23de50890db37e7`. The old job failed the new settings check as expected, although its pixels and EXRs matched.
+
+In a separate test an external supervisor sent SIGTERM to the driver while World 432 was stalled. The driver exited 143, the child was gone, both Motion entries survived and no ready log existed. The repaired movie matched the clean encode byte for byte.
 
 The #32 exporter produced byte-identical baseline, clean and repaired movies with SHA-256 `1d4b9723cf15ddfe78176553c90547ff958d39c1717815fc70dbca88a9911a5e`. Each contained three HEVC Main 10 frames at 24 fps and 6,000 stereo ALAC samples per channel. Worst luma error was 2.99565 codes against the limit of 3. This tests a stalled process and a short Metal join. A GPU driver lockup, sustained throughput and full-film delivery remain untested.
 
@@ -82,6 +86,10 @@ The independent review produced identical HEVC Main 10 movies with 6,000 stereo 
 ```
 
 The interruption test runs Metal in a child that sends itself SIGKILL after committing the Motion witness and before starting World 432. The test checks that no ready log exists and compares the resumed EXRs with an independent clean run. Other tests substitute a deterministic GPU response to exercise retry limits, storage failures, changed inputs, incorrect origin, locking, missing rows and failed publication with Core's real EXR writer and reader.
+
+### Original #33 evidence at `842ca8c`
+
+The key hashes below predate #34. Use the [stalled join rehearsal](#stalled-join-rehearsal) for the updated keys.
 
 On Apple M2 (macOS 26B131, 1920 × 804, seed 15, batch 1, 1 spp), the original adapter produced five fresh EXRs for [431, 434) in 7.64 s. The driver reused all five. The [excerpt exporter](excerpt.py) read the ready log unchanged and FFprobe counted three 24 fps frames in the silent 10-bit H.264 clip.
 
