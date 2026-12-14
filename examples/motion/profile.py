@@ -74,26 +74,25 @@ class Motion:
         # A truncated sphere rolls around the tip. Pull the wet end into
         # a fine filament, then let it retract into a damped axial mode.
         cut = (0.18 + 0.023 * math.cos(0.085 * f)) * (
-            1 - 0.95 * ease((age + 46) / 18) - 0.05 * ease((age + 6) / 6)
+            1 - 0.98 * ease((age + 64) / 26) - 0.02 * ease((age + 7) / 7)
         )
         pull = ease((age + 20) / 20) * (1 - ease(age / 2.5))
         z = np.linspace(0.0, 1.0, N + 1)
         u = z * (2 - cut) - 1 + cut
         length = 0.29 * pull
         bulb = 2 * (z - length) / (1 - length) - 1
-        thread = (0.022 * (1 - ease((age + 7) / 7)) + 0.0001) * np.exp(-6 * z)
-        # Smooth the join in squared radius, so the shoulder travels
-        # down the axis without forming a second suspended bulb.
-        neck = (thread + 0.19 * (1 - pull) * (1 - ease(age)) * np.exp(-3 * z)) * (1 - z)
+        # Round the shoulder with a soft positive part of the bulb.
+        # Pin its endpoint to the receding wet radius. Keep both poles
+        # closed after separation, including the brief axial recoil.
         body = 1 - bulb * bulb
-        join = 0.16
-        rounded = np.maximum(neck, body) + np.maximum(
-            join - np.abs(neck - body), 0
-        ) ** 2 / (4 * join)
-        blend = ease(pull / (0.32 + 0.6 * ease(age)))
+        softness = 0.19
+        flare = softness * np.logaddexp(0, body / softness)
+        flare -= flare[0] * (1 - z) + flare[-1] * z**10
+        wet = (2 - cut) * cut * (1 - ease((age + 6) / 6))
+        rounded = flare + wet * (1 - z)
+        blend = ease(pull / 0.45)
         area = (1 - blend) * (1 - u * u) + blend * rounded
         area[-1] = 0
-        area[0] *= 1 - ease((age + 4) / 4)
         if age >= 0:
             area[0] = 0
         wave = (

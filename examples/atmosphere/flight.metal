@@ -1,3 +1,7 @@
+#if defined(MOTION) && !defined(WORLD)
+#error "Motion needs World for stream intersections"
+#endif
+
 // A continuous, world-locked weather field. Coarse weather warps the
 // smaller cells, which disappear into their mip averages with distance.
 float field(texture3d<float> tex, float3 p, float scale, float footprint) {

@@ -13,6 +13,7 @@ from examples.lastdrop.check import compare as check_poses
 from examples.lastdrop.check import motion
 from examples.lastdrop.run import export
 from examples.motion.profile import Motion
+from examples.motion.trajectory import read
 
 HERE = Path(__file__).resolve().parent
 SHA = "1d0863dce2ed25da1dedb05edf1084f474fa8aa0e8c766e79b7ac45c4999f1cf"
@@ -131,7 +132,7 @@ def proof(root, reference):
     export(cinema)
     check_poses(motion(cinema), root / "flight.trace", 0, 456)
     model = Motion()
-    assert model.markers() == json.loads((root / "markers.json").read_text())
+    read(root, model)
     assert model.metal() in (root / "flight.metal").read_text()
     compare(
         HERE / "../lastdrop/proof/journey.mp4",
@@ -185,4 +186,4 @@ def proof(root, reference):
 
 
 if __name__ == "__main__":
-    proof(Path(sys.argv[1]), Path(sys.argv[2]))
+    proof(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve())

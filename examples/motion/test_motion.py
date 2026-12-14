@@ -1,7 +1,12 @@
+import json
+import tempfile
 import unittest
+from hashlib import sha256
+from pathlib import Path
 
 import numpy as np
 
+from examples.motion import trajectory
 from examples.motion.profile import Motion, N
 
 
@@ -87,3 +92,67 @@ class TestMotion(unittest.TestCase):
             self.assertEqual(e["sample"], 2000 * f)
             a, b = e["seconds"]
             self.assertEqual(24 * a, b * f)
+
+
+class TestTrajectory(unittest.TestCase):
+    def test_half_frame_path(self):
+        for m in (
+            Motion(),
+            Motion(radius=1.6, drift=-1, release=200, contact=271, centre=272),
+        ):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                trajectory.export(root, m)
+                _, xyz = trajectory.read(root, m)
+                self.assertEqual(len(xyz), m.centre * 2 + 1)
+                np.testing.assert_allclose(
+                    (xyz[2 * m.contact] - [0, 6371000, 0]) * 1000,
+                    [m.drift, m.radius, 0],
+                    atol=1e-6,
+                )
+                c = trajectory.foley_cues(root, 16, m)
+                self.assertEqual(
+                    [c[k] for k in ("release", "contact", "centre")],
+                    [2000 * f for f in (m.release, m.contact, m.centre)],
+                )
+                self.assertGreater(c["slide_speed"][: c["release"]].max(), 0)
+                self.assertTrue(
+                    np.all(np.diff(c["fall_speed"][c["release"] : c["contact"]]) >= 0)
+                )
+                if m != Motion():
+                    with self.assertRaises(ValueError):
+                        trajectory.foley_cues(root, 16)
+
+    def test_stale_or_spliced_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            m = Motion()
+            trajectory.export(root, m)
+            path = root / "trajectory.json"
+            original = path.read_bytes()
+            path.write_bytes(original + b" ")
+            with self.assertRaisesRegex(ValueError, "checksum"):
+                trajectory.read(root, m)
+            for field in ("time", "join", "unit", "position"):
+                data = json.loads(original)
+                drop = data["paths"]["drop"]
+                iv = drop["intervals"]
+                if field == "time":
+                    iv[10][0] = [0, 1]
+                elif field == "join":
+                    iv[10][2][0] += 1e-4
+                elif field == "unit":
+                    drop["unit"] = "mm"
+                else:
+                    iv[10][2][0] = iv[9][3][0] = 0.1
+                raw = json.dumps(data).encode()
+                path.write_bytes(raw)
+                (root / "trajectory.sha256").write_text(
+                    sha256(raw).hexdigest() + "  trajectory.json\n"
+                )
+                with self.assertRaises(ValueError):
+                    trajectory.read(root, m)
+            trajectory.export(root, m)
+            (root / "markers.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "markers"):
+                trajectory.read(root, m)

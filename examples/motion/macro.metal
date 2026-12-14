@@ -39,11 +39,18 @@ float leafHit(float3 eye, float3 d) {
     float2 p = eye.xz + t * d.xz;
     float width = 9. * sin(M_PI_F * saturate(-p.x / 47.));
     width *= .98 + .04 * noise(p * 2.) + .012 * noise(p * 13.);
-    if (p.x < .18)
-        width = max(width, sqrt(max(0., .18 * .18 - p.x * p.x)));
-    float stem = abs(p.y - .12 * min(0., p.x + 42.));
-    return t > .00005 && (abs(p.y) < width || (p.x < -42. && p.x > -2300. && stem < .83)) ? t
-                                                                                          : faraway;
+    // Maintain support all the way from the blade into the rounded tip.
+    if (p.x > -.36 && p.x < .18) {
+        float end = max(p.x, 0.);
+        width = max(width, sqrt(max(0., .18 * .18 - end * end)));
+    }
+    // A tapering petiole arcs back toward the shaded bank.
+    float reach = max(0., -p.x - 42.);
+    float stem = abs(p.y + .18 * reach + 17. * (1. - cos(.017 * reach)));
+    return t > .00005 && (abs(p.y) < width || (p.x < -42. && p.x > -2300. &&
+                                               stem < .43 + .45 * smoothstep(0., 175., reach)))
+               ? t
+               : faraway;
 }
 
 float3 blade(float2 p, float3 d, constant Bead& b, float time) {
@@ -65,6 +72,7 @@ float3 blade(float2 p, float3 d, constant Bead& b, float time) {
     float3 n = normalize(float3(.045 * cos(line * 2.07) + .11 * (cells - .5) + .055 * mesh, 1.,
                                 .18 * (2. * smoothstep(-.06, .06, p.y) - 1.) * exp(-y * 5.)));
     float3 lit = illuminate(green, n, float3(0, 1, 0));
+    lit = mix(lit, float3(.034, .069, .019), smoothstep(43., 58., -p.x));
     float2 offset = p - float2(b.x, 0);
     float shadow = exp(-length_squared(offset + sun.xz * 1.8) * .5);
     float rimLight = exp(-pow(abs(length(offset) - sqrt(b.a[0])) * 5., 2.));
@@ -126,7 +134,9 @@ float3 opening(float3 eye, float3 d, float time, float3 behind, thread float& de
 #else
     float3 ray = refract(d, n, 1. / 1.333);
 #endif
-    float3 pass = float3(.027, .077, .078);
+    // Fill unresolved paths after the internal reflection budget with
+    // diffuse stream light rather than a dark cap on the neck.
+    float3 pass = float3(.085, .205, .198);
     for (int i = 0; i < 3; i++) {
         float3 exitN = 0.;
         float dist = surface(b, p, ray, exitN);
@@ -143,7 +153,9 @@ float3 opening(float3 eye, float3 d, float time, float3 behind, thread float& de
         float3 outRay = refract(ray, -exitN, 1.333);
 #endif
         if (dot(outRay, outRay) > .5) {
-            pass = surround(p, outRay, b, time);
+            float3 environment = surround(p, outRay, b, time);
+            float grazing = pow(1. - saturate(dot(outRay, exitN)), 5.);
+            pass = mix(environment, pass, grazing);
             break;
         }
         ray = reflect(ray, exitN);
