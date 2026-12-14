@@ -1,0 +1,467 @@
+{
+ "cues": {
+  "release": {
+   "seconds": "8",
+   "frame": 192,
+   "sample": 384000
+  },
+  "contact": {
+   "seconds": "259/24",
+   "frame": 259,
+   "sample": 518000
+  },
+  "centre": {
+   "seconds": "11",
+   "frame": 264,
+   "sample": 528000
+  }
+ },
+ "edit": {
+  "stem": "effects",
+  "db": 6.0
+ },
+ "music_gain": 0.9940616825331199,
+ "music_gain_db": -0.0517,
+ "leaf_clip_gain_db": -2.6,
+ "stem_sha256_float64": {
+  "music": "7e1ccf2fd63f8fb59f19a7e0c109c77f855b65cd230f7ebc7c3e1df47c18ff4b",
+  "effects": "ce4ea4f8e07cae80278af39abf100077b4ebcaf3a48f4c1f47afae1115f48285",
+  "ambience": "c700759776b4ac8060bb919e22846442043d1761d23f1f98696c4718141344a9",
+  "reverb": "493c1925778ecda0f841d5dba98565e1b0f46596012943eb7f4ff00ff7a612af"
+ },
+ "bus_vs_r04_baked_track": {
+  "max_abs_difference": 0.19668352788888888,
+  "worst_frame": 530014,
+  "difference_rms_db_re_bus": -27.29
+ },
+ "export": {
+  "rate": 48000,
+  "frames": 768000,
+  "tolerance": 1e-06,
+  "float32_max_abs_error": 3.24396991491227e-08,
+  "float32_worst": [
+   429908,
+   0
+  ],
+  "float64_max_abs_error": 3.3306690738754696e-16,
+  "float32_rounding_max_abs": {
+   "music": 2.979732416363845e-08,
+   "effects": 6.107285316359068e-09,
+   "ambience": 9.309419693459553e-10,
+   "reverb": 1.488116752046409e-08
+  },
+  "passed": true,
+  "files": [
+   "stem-ambience.wav",
+   "stem-effects.wav",
+   "stem-music.wav",
+   "stem-reverb.wav",
+   "stem-bus-float64.wav"
+  ]
+ },
+ "stems": {
+  "music": {
+   "frames": 768000,
+   "peak_dbfs": -2.71,
+   "rms_dbfs": -22.05,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -1.17,
+   "correlation": 0.4763,
+   "mono_fold_db": -1.33,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 736334,
+    "seconds_after": 0.6597,
+    "final_100_ms_peak_dbfs": null
+   }
+  },
+  "effects": {
+   "frames": 768000,
+   "peak_dbfs": -15.63,
+   "rms_dbfs": -50.85,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": 0.01,
+   "correlation": 0.9999,
+   "mono_fold_db": -0.0,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 525676,
+    "seconds_after": 5.0484,
+    "final_100_ms_peak_dbfs": null
+   }
+  },
+  "ambience": {
+   "frames": 768000,
+   "peak_dbfs": -30.69,
+   "rms_dbfs": -47.22,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": 0.0,
+   "correlation": 0.3815,
+   "mono_fold_db": -1.61,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 767956,
+    "seconds_after": 0.0009,
+    "final_100_ms_peak_dbfs": -35.19
+   }
+  },
+  "reverb": {
+   "frames": 768000,
+   "peak_dbfs": -8.96,
+   "rms_dbfs": -28.87,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -0.49,
+   "correlation": 0.0721,
+   "mono_fold_db": -2.71,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 753412,
+    "seconds_after": 0.3039,
+    "final_100_ms_peak_dbfs": -91.87
+   }
+  },
+  "bus": {
+   "frames": 768000,
+   "peak_dbfs": -2.02,
+   "rms_dbfs": -21.37,
+   "samples_at_full_scale": 0,
+   "left_minus_right_db": -0.98,
+   "correlation": 0.3847,
+   "mono_fold_db": -1.6,
+   "tail": {
+    "floor_db": -60,
+    "last_frame_above_floor": 767808,
+    "seconds_after": 0.004,
+    "final_100_ms_peak_dbfs": -35.19
+   }
+  }
+ },
+ "ab": {
+  "b_minus_a_vs_scaled_stem_max_abs": 8.312134819986932e-17,
+  "a_vs_bus_max_abs": 3.24396991491227e-08,
+  "changed_frames": [
+   1,
+   532399
+  ],
+  "effects_sounding_frames": [
+   1,
+   532399
+  ],
+  "contact_2_to_16_khz_first_50_ms_dbfs": [
+   -32.68,
+   -26.74
+  ],
+  "contact_effects_peak_dbfs": [
+   -15.63,
+   -9.63
+  ],
+  "music_200_to_5000_hz_landing_800_ms_dbfs": -17.42,
+  "baked_alternative": "one gain or filter on all four stems at once"
+ },
+ "tails": {
+  "reverb_outlasts_music_seconds": 0.3558
+ },
+ "clips": {
+  "studio-a": {
+   "clip": "studio-a.m4a",
+   "wav": {
+    "lufs": -17.9,
+    "lra_lu": 12.4,
+    "true_peak_dbtp": -2.0,
+    "frames": 768000,
+    "peak_dbfs": -2.02,
+    "rms_dbfs": -21.37,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.98,
+    "correlation": 0.3847,
+    "mono_fold_db": -1.6,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767808,
+     "seconds_after": 0.004,
+     "final_100_ms_peak_dbfs": -35.19
+    }
+   },
+   "aac": {
+    "lufs": -17.9,
+    "lra_lu": 12.4,
+    "true_peak_dbtp": -2.0,
+    "frames": 768000,
+    "peak_dbfs": -2.02,
+    "rms_dbfs": -21.41,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.98,
+    "correlation": 0.3865,
+    "mono_fold_db": -1.6,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767840,
+     "seconds_after": 0.0033,
+     "final_100_ms_peak_dbfs": -36.69
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000,
+   "movie": "studio-a.mp4",
+   "picture_framemd5_sha256": "246a5ffa6f51469ea0b217803b737804484fffa64f29198e390f5563cddabb3f",
+   "movie_aac_frames": 768000
+  },
+  "studio-b": {
+   "clip": "studio-b.m4a",
+   "wav": {
+    "lufs": -17.9,
+    "lra_lu": 12.4,
+    "true_peak_dbtp": -2.0,
+    "frames": 768000,
+    "peak_dbfs": -2.02,
+    "rms_dbfs": -21.36,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.98,
+    "correlation": 0.3866,
+    "mono_fold_db": -1.6,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767808,
+     "seconds_after": 0.004,
+     "final_100_ms_peak_dbfs": -35.19
+    }
+   },
+   "aac": {
+    "lufs": -17.9,
+    "lra_lu": 12.4,
+    "true_peak_dbtp": -2.0,
+    "frames": 768000,
+    "peak_dbfs": -2.04,
+    "rms_dbfs": -21.39,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.97,
+    "correlation": 0.3874,
+    "mono_fold_db": -1.6,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767840,
+     "seconds_after": 0.0033,
+     "final_100_ms_peak_dbfs": -36.69
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000,
+   "movie": "studio-b.mp4",
+   "picture_framemd5_sha256": "246a5ffa6f51469ea0b217803b737804484fffa64f29198e390f5563cddabb3f",
+   "movie_aac_frames": 768000
+  },
+  "studio-ab": {
+   "clip": "studio-ab.m4a",
+   "wav": {
+    "lufs": -15.6,
+    "lra_lu": 0.1,
+    "true_peak_dbtp": -2.0,
+    "frames": 264000,
+    "peak_dbfs": -2.02,
+    "rms_dbfs": -18.36,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -1.02,
+    "correlation": 0.6279,
+    "mono_fold_db": -0.91,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 263986,
+     "seconds_after": 0.0003,
+     "final_100_ms_peak_dbfs": -14.5
+    }
+   },
+   "aac": {
+    "lufs": -15.6,
+    "lra_lu": 0.0,
+    "true_peak_dbtp": -2.0,
+    "frames": 264000,
+    "peak_dbfs": -2.03,
+    "rms_dbfs": -18.39,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -1.02,
+    "correlation": 0.6319,
+    "mono_fold_db": -0.9,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 263990,
+     "seconds_after": 0.0002,
+     "final_100_ms_peak_dbfs": -14.67
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 264000
+  },
+  "studio-music": {
+   "clip": "studio-music.m4a",
+   "wav": {
+    "lufs": -18.6,
+    "lra_lu": 12.2,
+    "true_peak_dbtp": -2.7,
+    "frames": 768000,
+    "peak_dbfs": -2.71,
+    "rms_dbfs": -22.05,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -1.17,
+    "correlation": 0.4763,
+    "mono_fold_db": -1.33,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 736334,
+     "seconds_after": 0.6597,
+     "final_100_ms_peak_dbfs": null
+    }
+   },
+   "aac": {
+    "lufs": -18.6,
+    "lra_lu": 12.2,
+    "true_peak_dbtp": -2.8,
+    "frames": 768000,
+    "peak_dbfs": -2.78,
+    "rms_dbfs": -22.08,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -1.15,
+    "correlation": 0.4778,
+    "mono_fold_db": -1.33,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 736336,
+     "seconds_after": 0.6596,
+     "final_100_ms_peak_dbfs": null
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000
+  },
+  "studio-effects": {
+   "clip": "studio-effects.m4a",
+   "wav": {
+    "lufs": -41.3,
+    "lra_lu": 19.4,
+    "true_peak_dbtp": -15.5,
+    "frames": 768000,
+    "peak_dbfs": -15.63,
+    "rms_dbfs": -50.85,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": 0.01,
+    "correlation": 0.9999,
+    "mono_fold_db": -0.0,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 525676,
+     "seconds_after": 5.0484,
+     "final_100_ms_peak_dbfs": null
+    }
+   },
+   "aac": {
+    "lufs": -41.4,
+    "lra_lu": 19.3,
+    "true_peak_dbtp": -15.8,
+    "frames": 768000,
+    "peak_dbfs": -15.8,
+    "rms_dbfs": -51.02,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": 0.0,
+    "correlation": 1.0,
+    "mono_fold_db": -0.0,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 525676,
+     "seconds_after": 5.0484,
+     "final_100_ms_peak_dbfs": null
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000,
+   "contact_quarter_peak_from_cue": {
+    "float64_stem": 2,
+    "aac": 2
+   }
+  },
+  "studio-ambience": {
+   "clip": "studio-ambience.m4a",
+   "wav": {
+    "lufs": -42.6,
+    "lra_lu": 2.7,
+    "true_peak_dbtp": -30.6,
+    "frames": 768000,
+    "peak_dbfs": -30.69,
+    "rms_dbfs": -47.22,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": 0.0,
+    "correlation": 0.3815,
+    "mono_fold_db": -1.61,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767956,
+     "seconds_after": 0.0009,
+     "final_100_ms_peak_dbfs": -35.19
+    }
+   },
+   "aac": {
+    "lufs": -42.7,
+    "lra_lu": 2.7,
+    "true_peak_dbtp": -31.0,
+    "frames": 768000,
+    "peak_dbfs": -30.95,
+    "rms_dbfs": -47.36,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": 0.01,
+    "correlation": 0.3716,
+    "mono_fold_db": -1.64,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 767999,
+     "seconds_after": 0.0,
+     "final_100_ms_peak_dbfs": -35.5
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000
+  },
+  "studio-reverb": {
+   "clip": "studio-reverb.m4a",
+   "wav": {
+    "lufs": -24.8,
+    "lra_lu": 13.9,
+    "true_peak_dbtp": -9.0,
+    "frames": 768000,
+    "peak_dbfs": -8.96,
+    "rms_dbfs": -28.87,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.49,
+    "correlation": 0.0721,
+    "mono_fold_db": -2.71,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 753412,
+     "seconds_after": 0.3039,
+     "final_100_ms_peak_dbfs": -91.87
+    }
+   },
+   "aac": {
+    "lufs": -24.9,
+    "lra_lu": 14.0,
+    "true_peak_dbtp": -9.0,
+    "frames": 768000,
+    "peak_dbfs": -8.97,
+    "rms_dbfs": -28.9,
+    "samples_at_full_scale": 0,
+    "left_minus_right_db": -0.49,
+    "correlation": 0.0739,
+    "mono_fold_db": -2.7,
+    "tail": {
+     "floor_db": -60,
+     "last_frame_above_floor": 752764,
+     "seconds_after": 0.3174,
+     "final_100_ms_peak_dbfs": -91.84
+    }
+   },
+   "aac_lag_samples": 0,
+   "aac_frames": 768000
+  },
+  "picture": {
+   "source": "leaf.mp4",
+   "framemd5_sha256": "246a5ffa6f51469ea0b217803b737804484fffa64f29198e390f5563cddabb3f"
+  }
+ }
+}

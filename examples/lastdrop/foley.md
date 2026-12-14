@@ -2,7 +2,7 @@
 
 A quiet leaf, the falling bead and its stream impact, with no music, built from the [Resonance Foley module](../../resonance/src/resonance/foley.py) and timed from the bead’s path in the [Cinema export](README.md#motion-handoff). Every sound comes from procedural noise, damped vibrations and synthesized bubbles.
 
-[Watch the opening with Foley](proof/foley-opening.mp4) · [effects stem](proof/foley-opening-effects.m4a) · [ambience stem](proof/foley-opening-ambience.m4a) · [Leaf seed 1 with Foley](proof/foley-leaf-seed1.mp4) · [impact edit, before then after](proof/foley-impact-edit.m4a) · [full palette](proof/foley-palette.m4a)
+[Watch the opening with Foley](proof/foley-opening.mp4) · [effects stem](proof/foley-opening-effects.m4a) · [ambience stem](proof/foley-opening-ambience.m4a) · [Leaf seed 1 with Foley](proof/foley-leaf-seed1.mp4) · [impact edit, before then after](proof/foley-impact-edit.m4a) · [full palette](proof/foley-palette.m4a) · [stems for the editor, A/B](#stems-for-the-editor)
 
 The two videos copy the picture stream of R0.3’s [leaf.mp4](proof/leaf.mp4), the same 384 clay frames, and replace only its audio. No frame was rendered for this phase.
 
@@ -88,6 +88,61 @@ The first implementation was checked by measurement. During review a model audit
 In the clay picture the underside first meets the water at frame 259. The bead sinks through frame 264, and the first clear ring appears at 265. The splash leads the ring by six frames (250 ms). Keep the splash at contact for this preview. Its sharp attack feels stronger than the slow settling motion, so revisit it when the fall and ring animation are coupled. With music, the splash is mostly a high tick. Its lower plop is clearer in the Foley-only clip.
 
 The isolated slide and fall still sound airy. The rain and thunder stay in the separate palette. Check the rightward balance of Leaf on stereo speakers and headphones before the final mix. The 16 kHz mono audition could not judge stereo balance at all, and its 8 kHz Nyquist limit hid the splash energy above 8 kHz, which is where intensity raises the impact most (6–16 kHz). Those judgments remain open for full-band stereo playback.
+
+## Stems for the editor
+
+R0.7 adds stems for this opening. *Leaf* seed 1 and the Foley are no longer delivered as one baked track. The music, effects, ambience and reverb are exported as separate float32 stems. These stems are post-gain and pre-master, and their sum is the mix bus. [studio.py](studio.py) reuses existing material only: R0.3's *Leaf* seed 1, this opening's Foley and R0.3's clay picture. Nothing is composed, synthesized or rendered again.
+
+[A: the stems at unity](proof/studio-a.mp4) · [B: effects stem +6 dB](proof/studio-b.mp4) · [A then B, 9.5–12 s](proof/studio-ab.m4a) · stems: [music](proof/studio-music.m4a), [effects](proof/studio-effects.m4a), [ambience](proof/studio-ambience.m4a), [reverb](proof/studio-reverb.m4a) · [report](proof/studio-report.json) · before: [R0.4's baked track](proof/foley-leaf-seed1.mp4)
+
+**Before and after.** In R0.4, *Leaf* was mastered first and the Foley was added afterward. That produced a single stereo file. An editor who wanted the splash louder could only raise the whole track, including the piano, or use an EQ band where the strings and piano also have energy. With stems, the editor can change one department and leave the others exactly as they were. A and B are rebuilt from the four float32 stem files with `resonance.studio.remix`, and the renderer is not called. B differs from A in one setting: the effects stem gain, raised by 6 dB (×1.995).
+
+| Check | Result |
+| --- | --- |
+| Four float32 stems summed in float64, compared with the original float64 bus | max abs difference 3.24 × 10⁻⁸ of full scale (frame 429,908, left). Target ≤ 1 × 10⁻⁶ |
+| The same four stems in float64 | 3.3 × 10⁻¹⁶: the bus and stems are added in different orders. The float32 difference is the stems' rounding, at most 2.98 × 10⁻⁸ (music) |
+| B − A against 0.995 × the effects stem file | max abs 8.3 × 10⁻¹⁷ |
+| Frames changed by the edit | 1 to 532,399, exactly the effects stem's span. Music, ambience and reverb are the same arrays in A and B |
+| Effects peak at contact, 300 ms | −15.63 → −9.63 dBFS |
+| 2–16 kHz, 50 ms after contact, whole mix | −32.68 → −26.74 dBFS (the band filter described above) |
+| Music, 200 Hz–5 kHz, 800 ms after the landing | −17.42 dBFS in both, the same stem |
+| Integrated loudness, A and B | −17.9 LUFS for both. The change is local |
+
+The effects and ambience stems are R0.4's float64 stems unchanged (`ce4ea4f8…`, `c7007597…`). The music and reverb stems are *Leaf*'s dry and hall buses multiplied by the same gains as its pre-master: `MIX_GAIN`, the 0.6 return and the 1.5 s closing fade. They are then scaled by 0.9941 (−0.05 dB). That factor is a least-squares fit of the pre-master to R0.4's mastered *Leaf* clip, so the music sits where R0.4 placed it against the Foley. The Foley sends nothing to the hall, so the reverb stem contains only the music's hall. The bus is not R0.4's baked track. R0.4 mastered *Leaf* with a soft clip and a limiter before adding the Foley. The difference is −27.3 dB RMS relative to the bus, with a largest single difference of 0.197 at frame 530,014, the landing chord. A and B are unmastered. If `master()` were applied, its whole-file gain would spread a one-stem change across every frame.
+
+**Cues.** The release (knot 384), the contact (knot 518) and the `drop.impact` marker (11 s) are passed through Director's `Clock` for *The Last Drop*. They land on samples 384,000, 518,000 and 528,000, frames 192, 259 and 264, as the export says. These are still the clay animatic's provisional cues. The Motion phase's newer contact is not used here. This opening is not synchronized to it.
+
+**After encoding.** Each clip is written as 24-bit PCM, then encoded as 128 kb/s AAC and decoded with FFmpeg to f32le. A and B copy the picture stream of [leaf.mp4](proof/leaf.mp4). Both have the same `framemd5` digest (`246a5ffa…`) and decode to 768,000 frames, 16.000 s. The cross-correlation lag between every source and its AAC decode is 0 samples. In the effects stem, the contact reaches a quarter of its peak 2 samples after 518,000. This holds in float64 and in AAC, as in R0.4.
+
+| Clip, 24-bit · AAC | Loudness | True peak | L − R | Correlation | Mono fold | Full-scale samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | −17.9 · −17.9 LUFS | −2.0 · −2.0 dBTP | −0.98 · −0.98 dB | 0.385 · 0.387 | −1.60 · −1.60 dB | 0 · 0 |
+| B | −17.9 · −17.9 | −2.0 · −2.0 | −0.98 · −0.97 | 0.387 · 0.387 | −1.60 · −1.60 | 0 · 0 |
+| music | −18.6 · −18.6 | −2.7 · −2.8 | −1.17 · −1.15 | 0.476 · 0.478 | −1.33 · −1.33 | 0 · 0 |
+| effects | −41.3 · −41.4 | −15.5 · −15.8 | 0.01 · 0.00 | 1.000 · 1.000 | 0.00 · 0.00 | 0 · 0 |
+| ambience | −42.6 · −42.7 | −30.6 · −31.0 | 0.00 · 0.01 | 0.382 · 0.372 | −1.61 · −1.64 | 0 · 0 |
+| reverb | −24.8 · −24.9 | −9.0 · −9.0 | −0.49 · −0.49 | 0.072 · 0.074 | −2.71 · −2.70 | 0 · 0 |
+
+Stems are encoded at film level, so they play as they sit in the mix. Correlation is mean(L·R) / (RMS L · RMS R). Mono fold is the RMS change of (L + R) / 2. The reverb's low correlation makes it lose the most in mono, 2.7 dB.
+
+**Tails.** `studio.check` reports the last frame within 60 dB of a signal's peak, followed by the peak of its final 100 ms.
+
+- The music falls below that floor at 15.34 s and ends at exact zero. The reverb lasts 0.36 s longer and falls below it at 15.70 s. Its final 100 ms peaks at −91.9 dBFS. The file end does not cut the hall. Both tails come from *Leaf*'s 1.5 s closing fade, not from the hall's own decay time.
+- The effects stem ends at frame 532,399, 300 ms after contact.
+- **The ambience runs to the last frame.** Its final 100 ms peaks at −35.2 dBFS, and the mix ends on it. An editor cutting at 16 s gets a hard stop. A cut there needs a handle or a fade. This is a finding, so R0.4's stem was not changed to fix it.
+
+**Listening.** No one listened to these clips while building them. The figures above are measurements. They do not judge how the clips sound. Several choices are still open. One is whether +6 dB on the effects is an improvement. R0.4's audition kept the quieter impact intensity. That was a timbre choice, while this is only a level change, so it is a different decision. Others are whether the ambience's hard stop is audible, and whether the −0.05 dB music fit keeps the balance R0.4 heard. The A/B exists to answer these questions on headphones and speakers.
+
+**Reproduce.** Run from this directory with the instruments in place. The proof takes about 16 s, including encoding.
+
+```sh
+work=$(mktemp -d "$PWD/../../build/studio.XXXXXX")
+python3 -S run.py export "$work"
+uv run --frozen --project ../../resonance python studio.py "$work/motion.json" --out "$work/out" --clips > "$work/studio-report.json"
+uv run --frozen --project ../../resonance resonance check "$work/out/studio-b.m4a"
+```
+
+`--out` keeps `stem-{music,effects,ambience,reverb}.wav` (float32, 5.9 MiB each) and `stem-bus-float64.wav` (11.7 MiB). Any tool that reads float WAVs can repeat the sum. `--clips` adds the 24-bit and AAC clips and the two movies. In total, the folder uses about 70 MiB.
 
 ## Limits
 

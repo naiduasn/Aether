@@ -220,13 +220,14 @@ def decode(path):
                          "<f4").reshape(-1, 2).astype(np.float64)
 
 
-def leaf_music():
-    """R0.3's Leaf seed 1 master at its clip gain, with 20 ms edge fades, exactly as proof/lastdrop-leaf-seed1.m4a."""
+def leaf_music(leaf=None):
+    """R0.3's Leaf seed 1 master at its clip gain, with 20 ms edge fades, exactly as proof/lastdrop-leaf-seed1.m4a.
+    leaf: an existing cue.render(cue.LEAF, 1) to reuse instead of rendering again."""
     report = json.loads((HERE / "proof" / "report.json").read_text())
     gain = next(r["gain_db"] for r in report["clips"] if r["clip"] == "lastdrop-leaf-seed1.m4a")
     # Composer reads its packed 24-bit master before applying the clip fade and gain.
     with io.BytesIO() as wav:
-        sf.write(wav, cue.render(cue.LEAF, 1)["master"], RATE, format="WAV", subtype="PCM_24")
+        sf.write(wav, (leaf or cue.render(cue.LEAF, 1))["master"], RATE, format="WAV", subtype="PCM_24")
         wav.seek(0)
         x, _ = sf.read(wav)
     fade = np.minimum(1, np.minimum(np.arange(len(x)), np.arange(len(x))[::-1]) / (0.02 * RATE))[:, None]

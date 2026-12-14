@@ -76,7 +76,7 @@ def bank(instruments=MUSIC / "instruments"):
 
 
 def render(arrangement, seed, instruments=MUSIC / "instruments", tap=None):
-    """Notes, performed rows, the pre-master mix and the master. tap(note_id, first_sample, pair) sees each
+    """Notes, performed rows, the pre-master mix, the master and the post-gain music and reverb stems. tap(note_id, first_sample, pair) sees each
     dry contribution as summed."""
     notes = arrangement.compose(seed)
     mixer, rows, b = Mixer(SECONDS, RATE), [], bank(instruments)
@@ -86,8 +86,11 @@ def render(arrangement, seed, instruments=MUSIC / "instruments", tap=None):
     mixer.tap = None
     wet = hall(mixer.send, stream(ROOM_SEED, "room.hall", "impulse"), RATE, length=2.6,
                bands=((118, 590, 2.4), (590, 4390, 2.0), (4390, 11500, 1.2)))
-    mix = MIX_GAIN * (mixer.dry + 0.6 * wet) * env(time(SECONDS, RATE), 0, 1.5)[:, None]
-    return {"notes": notes, "rows": rows, "premaster": mix, "master": master(mix, RATE, target=0.12)}
+    fade = env(time(SECONDS, RATE), 0, 1.5)[:, None]
+    mix = MIX_GAIN * (mixer.dry + 0.6 * wet) * fade
+    # Studio stems: the same gains applied to the dry and wet buses separately. They add up to mix within roundoff.
+    return {"notes": notes, "rows": rows, "premaster": mix, "master": master(mix, RATE, target=0.12),
+            "music": MIX_GAIN * mixer.dry * fade, "reverb": MIX_GAIN * 0.6 * wet * fade}
 
 
 def main():

@@ -26,6 +26,7 @@ from resonance import (Arrangement, At, Bank, Caesura, Conductor, Harmony, Mood,
                        rustle, stream, stream_digest, thunder, time, wind, write)
 from resonance.composer import DOM7, MAJOR, MINOR
 from resonance.spatial import AIR, OPEN, SEA, WATER, Environment, Path as Track, Plane, delay_samples, place, underwater
+from resonance import studio
 
 ROOT = Path(__file__).resolve().parents[2]
 MUSIC = ROOT / "examples" / "windward" / "music"
@@ -48,6 +49,11 @@ CLIMB = {  # storm-to-orbit masters, R0.6
 FOLEY = {  # Last Drop opening stems, float64, R0.4
     "effects": "ce4ea4f8e07cae80278af39abf100077b4ebcaf3a48f4c1f47afae1115f48285",
     "ambience": "c700759776b4ac8060bb919e22846442043d1761d23f1f98696c4718141344a9",
+}
+STUDIO = {  # Last Drop opening stems, float64, R0.7. Effects and ambience are R0.4's.
+    "music": "7e1ccf2fd63f8fb59f19a7e0c109c77f855b65cd230f7ebc7c3e1df47c18ff4b",
+    "effects": FOLEY["effects"], "ambience": FOLEY["ambience"],
+    "reverb": "493c1925778ecda0f841d5dba98565e1b0f46596012943eb7f4ff00ff7a612af",
 }
 have_instruments = (MUSIC / "instruments").is_dir()
 if os.environ.get("RESONANCE_REQUIRE_INSTRUMENTS") and not have_instruments:
@@ -231,6 +237,84 @@ class Package(unittest.TestCase):
         self.assertEqual(len(moved), 2)  # one sample per channel
         self.assertTrue(all(0.006 * 48000 <= k <= 0.014 * 48000 for k in moved))
         self.assertTrue(np.allclose(np.abs((placed - silent)[moved].sum(axis=1)), 0.5))
+
+
+class Studio(unittest.TestCase):
+    def stems(self):
+        rng = np.random.default_rng(4)
+        stems = {name: rng.standard_normal((4800, 2)) * 0.3 for name in studio.STEMS}
+        bus = 0.0
+        for x in stems.values():  # a different order from export's, as a renderer may sum its buses
+            bus = x + bus
+        return stems, bus
+
+    def test_float32_stems_sum_to_the_float64_bus_and_remix_changes_one_stem_only(self):
+        stems, bus = self.stems()
+        with tempfile.TemporaryDirectory() as d:
+            r = studio.export(d, stems, bus, 48000, "s")
+            self.assertTrue(r["passed"])
+            self.assertLess(r["float32_max_abs_error"], 1e-6)
+            self.assertGreater(r["float32_max_abs_error"], r["float64_max_abs_error"])
+            self.assertLess(r["float64_max_abs_error"], 1e-15)
+            self.assertNotIn("float64_files", r)
+            self.assertEqual(sf.info(r["files"]["music"]).subtype, "FLOAT")
+            self.assertTrue(np.array_equal(sf.read(Path(d) / "s-bus-float64.wav", dtype="float64")[0], bus))
+            files = r["files"]
+            a, b = studio.remix(files), studio.remix(files, {"effects": 2.0})
+            effects = studio.remix({"effects": files["effects"]})
+            self.assertLess(np.abs(b - a - effects).max(), 1e-15)
+            with self.assertRaisesRegex(ValueError, "unknown stems"):
+                studio.remix(files, {"dialogue": 0.5})
+
+    def test_a_stem_missing_from_the_bus_fails_and_float64_stems_locate_it(self):
+        stems, bus = self.stems()
+        bus[1234, 1] += 1e-3  # a contribution no stem carries
+        with tempfile.TemporaryDirectory() as d:
+            r = studio.export(d, stems, bus, 48000, "s")
+            self.assertFalse(r["passed"])
+            self.assertEqual(r["float32_worst"], [1234, 1])
+            self.assertAlmostEqual(r["float64_files_max_abs_error"], 1e-3, delta=1e-12)
+            self.assertEqual(r["float64_files_worst"], [1234, 1])
+            self.assertEqual(sf.info(r["float64_files"]["music"]).subtype, "DOUBLE")
+        with self.assertRaisesRegex(ValueError, "match the bus shape"), tempfile.TemporaryDirectory() as d:
+            studio.export(d, {"music": np.zeros((3, 2))}, np.zeros((4, 2)))
+        with self.assertRaisesRegex(ValueError, "non-finite"), tempfile.TemporaryDirectory() as d:
+            studio.export(d, {"music": np.full((4, 2), np.nan)}, np.zeros((4, 2)))
+
+    def test_check_reports_balance_mono_fold_clipping_and_tail(self):
+        x = np.zeros((1000, 2))
+        x[:500, 0], x[:500, 1] = 0.5, 0.25
+        x[100, 0] = 1.0
+        r = studio.check(x, 1000)
+        self.assertEqual(r["samples_at_full_scale"], 1)
+        self.assertGreater(r["left_minus_right_db"], 6)
+        self.assertGreater(r["correlation"], 0.99)
+        self.assertEqual(r["tail"]["last_frame_above_floor"], 499)
+        self.assertEqual(r["tail"]["seconds_after"], 0.5)
+        self.assertIsNone(r["tail"]["final_100_ms_peak_dbfs"])
+        anti = np.stack([np.ones(10), -np.ones(10)], axis=1)
+        self.assertEqual(studio.check(anti)["correlation"], -1.0)
+        self.assertIsNone(studio.check(anti)["mono_fold_db"])  # cancels completely
+        self.assertIsNone(studio.check(np.stack([np.ones(10), np.zeros(10)], axis=1))["left_minus_right_db"])
+
+    def test_lag_finds_a_delay_or_advance(self):
+        x = np.random.default_rng(1).standard_normal((8000, 2))
+        self.assertEqual(studio.lag(x, x), 0)
+        self.assertEqual(studio.lag(x, np.roll(x, 37, axis=0)), 37)
+        self.assertEqual(studio.lag(x, np.roll(x, -5, axis=0)), -5)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg measures loudness")
+    def test_loudness_and_decode_round_trip_through_ffmpeg(self):
+        t = np.arange(48000) / 48000
+        x = np.stack([0.1 * np.sin(2 * np.pi * 997 * t)] * 2, axis=1)
+        with tempfile.TemporaryDirectory() as d:
+            sf.write(Path(d) / "x.wav", x, 48000, subtype="FLOAT")
+            r = studio.loudness(Path(d) / "x.wav")
+            self.assertAlmostEqual(r["true_peak_dbtp"], -20, delta=0.2)
+            self.assertLess(np.abs(studio.decode(Path(d) / "x.wav") - x).max(), 1e-7)
+            out = subprocess.run([sys.executable, "-m", "resonance", "check", str(Path(d) / "x.wav")],
+                                 capture_output=True, text=True, check=True).stdout
+            self.assertEqual(json.loads(out)[str(Path(d) / "x.wav")]["samples_at_full_scale"], 0)
 
 
 class Streams(unittest.TestCase):
@@ -1231,6 +1315,45 @@ class Examples(unittest.TestCase):
         self.assertLess(m["peak_dbfs"], -3)
         self.assertLess(abs(m["balance"]["foley"]["left_minus_right_db"]), 0.5)
         self.assertGreater(m["balance"]["both"]["mono_fold_db"], -3)
+
+    @unittest.skipUnless(shutil.which("clang++") and shutil.which("ffmpeg"), "the Cinema export needs clang++")
+    def test_lastdrop_studio_stems_sum_to_the_bus_and_one_stem_changes_without_resynthesis(self):
+        sys.path.insert(0, str(ROOT / "examples" / "lastdrop"))
+        try:
+            import studio as example
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
+                           stdout=subprocess.DEVNULL)
+            r = example.prove(Path(d) / "motion.json", Path(d) / "out", clips=True)
+        self.assertEqual({k: v["sample"] for k, v in r["cues"].items()}, {"release": 384000, "contact": 518000, "centre": 528000})
+        self.assertEqual({k: v["frame"] for k, v in r["cues"].items()}, {"release": 192, "contact": 259, "centre": 264})
+        self.assertEqual(r["stem_sha256_float64"], STUDIO)
+        e = r["export"]
+        self.assertTrue(e["passed"])
+        self.assertLess(e["float32_max_abs_error"], 1e-7)
+        self.assertLess(e["float64_max_abs_error"], 1e-15)
+        ab = r["ab"]
+        self.assertLess(ab["b_minus_a_vs_scaled_stem_max_abs"], 1e-15)
+        self.assertEqual(ab["changed_frames"], ab["effects_sounding_frames"])
+        self.assertEqual(ab["changed_frames"][1], 532399)
+        self.assertAlmostEqual(ab["contact_effects_peak_dbfs"][1] - ab["contact_effects_peak_dbfs"][0], 6, delta=0.02)
+        self.assertGreater(ab["contact_2_to_16_khz_first_50_ms_dbfs"][1] - ab["contact_2_to_16_khz_first_50_ms_dbfs"][0], 5)
+        c = r["clips"]
+        picture = c.pop("picture")["framemd5_sha256"]
+        for name, clip in c.items():
+            with self.subTest(clip=name):
+                self.assertEqual(clip["aac_lag_samples"], 0)
+                for form in ("wav", "aac"):
+                    self.assertEqual(clip[form]["samples_at_full_scale"], 0)
+                    self.assertLess(clip[form]["true_peak_dbtp"], -1)
+                    self.assertGreater(clip[form]["mono_fold_db"], -3)
+                if "movie" in clip:
+                    self.assertEqual(clip["picture_framemd5_sha256"], picture)
+                    self.assertEqual((clip["aac_frames"], clip["movie_aac_frames"]), (768000, 768000))
+        self.assertEqual(c["studio-effects"]["contact_quarter_peak_from_cue"], {"float64_stem": 2, "aac": 2})
+        self.assertLess(abs(c["studio-a"]["wav"]["lufs"] + 18), 0.5)
 
     @unittest.skipUnless(shutil.which("clang++") and shutil.which("ffmpeg"), "the CPU path exports need clang++")
     def test_windward_passes_follow_director_and_aether_paths(self):
