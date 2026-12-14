@@ -6,6 +6,7 @@ import json
 import subprocess
 from fractions import Fraction
 from pathlib import Path
+from time import monotonic
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
@@ -171,7 +172,7 @@ def measure(source, decoded):
     }
 
 
-def compare(root, out, shot):
+def compare(root, out, shot, *, crf=d.DEFAULT_CRF):
     rows = []
     a, b = [out / f"{shot}-{name}.yuv" for name in ("A", "B")]
     with a.open("xb") as left, b.open("xb") as right:
@@ -187,9 +188,12 @@ def compare(root, out, shot):
                 }
             )
     stills = []
+    encodes = {}
     for label, raw in zip("AB", (a, b)):
         movie = raw.with_suffix(".mp4")
-        d.encode(raw, movie, Fraction(24))
+        start = monotonic()
+        d.encode(raw, movie, Fraction(24), crf=crf)
+        encodes[label] = {"seconds": monotonic() - start, "bytes": movie.stat().st_size}
         probe(movie, len(rows))
         planes = np.memmap(raw, dtype="<u2", mode="r").reshape(-1, d.WORDS)
         for row, source, decoded in zip(rows, planes, d.pixels(movie), strict=True):
@@ -198,7 +202,7 @@ def compare(root, out, shot):
                 stills.append(display(signal(decoded)))
         raw.unlink()
     plate(out, shot, stills)
-    return rows
+    return rows, encodes
 
 
 def plate(out, shot, stills):
@@ -241,9 +245,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
     parser.add_argument("out", type=Path)
+    d.add_crf(parser)
     args = parser.parse_args()
     args.out.mkdir()
-    report = {shot: compare(args.root, args.out, shot) for shot in TAKES}
+    report, encodes = {}, {}
+    for shot in TAKES:
+        report[shot], encodes[shot] = compare(args.root, args.out, shot, crf=args.crf)
+    settings = {"crf": args.crf, "encodes": encodes}
+    (args.out / "encode.json").write_text(json.dumps(settings, indent=2) + "\n")
     (args.out / "review.json").write_text(json.dumps(report, indent=2) + "\n")
     for shot, rows in report.items():
         for label in "AB":

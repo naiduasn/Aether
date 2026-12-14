@@ -117,7 +117,23 @@ def yuv(rgb):
     ).astype("<u2")
 
 
-def encode(raw, movie, fps):
+DEFAULT_CRF = 10
+CRF_CHOICES = (10, 8)
+
+
+def add_crf(parser):
+    parser.add_argument(
+        "--crf",
+        type=int,
+        choices=CRF_CHOICES,
+        default=DEFAULT_CRF,
+        help="x265 quality (default 10, use 8 for higher fidelity and larger files)",
+    )
+
+
+def encode(raw, movie, fps, *, crf=DEFAULT_CRF):
+    if type(crf) is not int or crf not in CRF_CHOICES:
+        raise ValueError(f"expected integer CRF in {CRF_CHOICES}")
     # Label the raw input too. Output tags alone can trigger a second matrix conversion.
     color = [
         "-color_range",
@@ -150,7 +166,7 @@ def encode(raw, movie, fps):
             "-preset",
             "fast",
             "-crf",
-            "10",
+            str(crf),
             "-x265-params",
             "log-level=error:pools=4:chromaloc=1:colorprim=bt709:transfer=bt709:colormatrix=bt709:range=limited",
             "-tag:v",
@@ -337,7 +353,7 @@ def verify(movie, raw, fps, pcm):
     }
 
 
-def export(cache, log, master, first, stop, output):
+def export(cache, log, master, first, stop, output, *, crf=DEFAULT_CRF):
     cut = resolve(read(SOURCE), source=SOURCE.name)
     equal("revision", PIN, cut["revision"])
     core.integer(first, 0, cut["frames"] - 1)
@@ -357,7 +373,7 @@ def export(cache, log, master, first, stop, output):
                 yuv(grade(rgb, exposure)).tofile(file)
                 t = monotonic()
                 times["grade"] += t - now
-        encode(raw, video, fps)
+        encode(raw, video, fps, crf=crf)
         now = monotonic()
         times["encode"] = now - t
         mux(video, pcm, movie)
@@ -366,11 +382,14 @@ def export(cache, log, master, first, stop, output):
         result = verify(movie, raw, fps, pcm)
         times["verify"] = monotonic() - t
         os.link(movie, output)  # Atomic, never replace an existing name.
-    return dict(frames=[first, stop], samples=interval, seconds=times, **result)
+    return dict(
+        frames=[first, stop], samples=interval, crf=crf, seconds=times, **result
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    add_crf(parser)
     for name in ("cache", "log", "master", "first", "stop", "output"):
         parser.add_argument(name, type=int if name in ("first", "stop") else Path)
     print(json.dumps(export(**vars(parser.parse_args())), indent=2))

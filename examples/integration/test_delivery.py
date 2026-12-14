@@ -45,6 +45,34 @@ class Delivery(unittest.TestCase):
             frame = d.yuv(np.broadcast_to(np.array(color, dtype="f"), (d.H, d.W, 3)))
             np.testing.assert_allclose(frame[[0, d.W * d.H, -1]], expected, atol=1)
 
+    def test_crf(self):
+        with patch.object(d.subprocess, "run") as run:
+            cases = (({}, "10"), ({"crf": 10}, "10"), ({"crf": 8}, "8"))
+            for options, expected in cases:
+                d.encode("raw", "movie", Fraction(24), **options)
+                command = run.call_args.args[0]
+                self.assertEqual(command[command.index("-crf") + 1], expected)
+            run.reset_mock()
+            for invalid in (9, 8.0, "8", None):
+                with self.assertRaisesRegex(ValueError, "CRF"):
+                    d.encode("raw", "movie", Fraction(24), crf=invalid)
+            run.assert_not_called()
+
+    def test_crf8_rejects_one_bad_plane(self):
+        # One bad Cb frame would pass if averaged across frames or planes.
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, video, movie = [Path(tmp) / n for n in ("raw", "v.mp4", "cut.mp4")]
+            source = np.full((2, d.WORDS), 512, dtype="<u2")
+            source.tofile(raw)
+            pcm = bytes(2 * 2000 * 6)
+            d.encode(raw, video, Fraction(24), crf=8)
+            d.mux(video, pcm, movie)
+            d.verify(movie, raw, Fraction(24), pcm)
+            source[1, d.W * d.H : d.W * d.H * 5 // 4] += 4
+            source.tofile(raw)
+            with self.assertRaisesRegex(ValueError, "exceeds 3 codes"):
+                d.verify(movie, raw, Fraction(24), pcm)
+
     def test_encoded_color(self):
         # A neutral ramp cannot expose an unintended second matrix conversion.
         with tempfile.TemporaryDirectory() as tmp:
@@ -91,7 +119,7 @@ class Delivery(unittest.TestCase):
                 patch.object(d, "verify", side_effect=ValueError("bad movie")),
                 self.assertRaisesRegex(ValueError, "bad movie"),
             ):
-                d.export(None, None, None, 257, 269, output)
+                d.export(None, None, None, 257, 269, output, crf=8)
             self.assertEqual(output.read_bytes(), b"keep")
             self.assertEqual(list(Path(tmp).iterdir()), [output])
 
