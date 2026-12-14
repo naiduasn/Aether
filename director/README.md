@@ -2,7 +2,8 @@
 
 [D1.0 work in progress · Verify a lossless master](handoff.md) includes a reproducible
 encoded example and a one-sample failure. [Check The Last Drop preview](encoded.md)
-against the original Integration picture and Resonance PCM24 master. Final-film
+against the Integration picture, Resonance master and stems. Measure splash and
+thunder independently and check both channels throughout the minute. Final-film
 acceptance remains open.
 
 ## D0.4 · Synchronize Windward schedules offline

@@ -1,18 +1,27 @@
 # The Last Drop · encoded preview review
 
-The original minute passed. Delaying the mix by 20 ms for just 300 ms at
-thunder kept whole-film correlation at **0.997285**. Both channels placed
-the matching passage at **1,992,960** instead of **1,992,000**. The movie
-kept its picture, clock, revision and length. Pulse and the lossless ledger
-do not measure local alignment in AAC.
+Delay just the splash by **20 ms** and keep the piano on time. The five
+mix windows still pass, as do all 2,400 channel blocks. The isolated
+splash matches at **526,960** instead of **526,000**. The original preview
+passes. This is a technical preview check. D1.0 remains open.
 
 ## Reproduce
 
 Use Python 3.12+ with FFmpeg and ffprobe on PATH (tested with 3.12.9 and
 9.0.2). Obtain the independent Resonance R1.0 preview pack for Integration
 #21. It must include `production-report.json`, `production-cues.csv`,
-`lastdrop-master.wav` and `lastdrop.mp4`. These are external review inputs.
-The repository alone supports the unit tests. No renders or stems required.
+`lastdrop-master.wav` and `lastdrop.mp4`, plus the
+four float32 WAVs in `stems/` (music, reverb, ambience, effects). The
+unit tests run without a pack. Omit LASTDROP_REVIEW_PACK to skip film tests.
+
+To rebuild the pack from source, use the [Resonance R1.0 producer](https://github.com/naiduasn/Aether/pull/24)
+with the verified instrument library installed. Set R10 to that checkout and
+PACK to a new absolute output path. The original preview pack predates
+the addition of audio hashes. Both versions give the same reference samples.
+
+```sh
+(cd "$R10/examples/lastdrop" && uv run --frozen --project ../../resonance python production.py --out "$PACK")
+```
 
 From the repository root, set `PACK` to that read-only directory and
 `OUT` to a fresh writable directory. Keep inputs immutable. Take the PCM
@@ -31,13 +40,13 @@ review_minute "$OUT/late.mp4" > "$OUT/late.json" || test "$?" = 1
 LASTDROP_REVIEW_PACK="$PACK" python3.12 -S -m unittest discover -s tests -p 'test_director*.py'
 ```
 
-Exit 0 passes, 1 reports a mix discrepancy in JSON, 2 rejects inputs,
+Exit 0 passes, 1 reports a waveform discrepancy in JSON, 2 rejects inputs,
 timestamps or decoder errors. The [control](late.py) replaces PCM frames
 [1992000, 2006400) with the same length from 960 samples earlier, then
 encodes AAC at 160 kb/s. This deliberately shifts the entire local mix.
 The regression test requires exit 1 and checks both channels and all anchors.
 
-## Recorded evidence
+## Original mux and mix evidence (#22)
 
 - [Integration](../examples/integration/README.md) at `1f6f7b2`, Director revision
   `6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356`.
@@ -55,7 +64,7 @@ The regression test requires exit 1 and checks both channels and all anchors.
 | Fade into silence | 2600000 | 2600000 / 2600000 | 0.99978 |
 | Reveal | 2648000 | 2648000 / 2648000 | 0.999998 |
 
-The altered passage scored 0.0126 / 0.1417 at zero lag and 0.9985 /
+The 300 ms whole-mix splice scored 0.0126 / 0.1417 at zero lag and 0.9985 /
 0.9995 at +960. Only the mix window at the thunder cue failed. One clean run took 3.75 s with
 171 MiB peak Python RSS. Keeping decoded float stereo and probe records
 in memory makes random access simple. This is a fixed one-minute check.
@@ -91,7 +100,7 @@ in memory makes random access simple. This is a fixed one-minute check.
   and last 1,024 samples and 0.000001 inside. Report the first violation.
   No lag can be inferred from zeros.
 
-## What the checker missed
+## What #22 missed
 
 The five windows sample 1.25 seconds of the minute. Music dominates the
 contact and thunder windows. In the reviewed mix, thunder accounted for
@@ -103,8 +112,7 @@ In independent controls, deleting thunder or delaying only thunder by
 splash by 20 ms also passed. In each case the other stems stayed on time.
 A whole-mix splice starting 250 ms after the thunder cue escaped detection,
 as did muting one second at 30 s. The aggregate score cannot guarantee
-uninterrupted sound between windows. Verifying individual effects against
-their source stems remains open.
+uninterrupted sound between windows. The new measurements below supplement all five windows.
 
 The observations locate matching **mix passages**. The cue sheet identifies
 contact at frame 263 and the separate centre crossing at 528000 (frame 264).
@@ -118,3 +126,117 @@ Picture by Aether Integration, score and synthesized effects by Resonance.
 Instrument samples from [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE)
 (CC0, see the pack credits). Director uses FFmpeg and ffprobe for decoding
 and inspection. No media is redistributed here.
+
+## Same movies, two checks
+
+[Generate controls](controls.py) from the trusted master. Subtract just
+the selected effect over its entire cue and optionally add it back later,
+including the tail. Round the delta to PCM24 steps. Other contributions
+stay fixed before encoding. The mute cases zero both channels in the
+specified range. Stream-copy picture and encode AAC-LC at 160 kb/s once
+per case. Use the same resulting files with both scripts.
+
+Run after the setup above in a checkout with #22 in its history. Allow
+about 216 MiB for nine movies. Use a fresh output directory for each run.
+
+```sh
+set -eu
+mkdir "$OUT/old" "$OUT/cases"
+git archive b3ad238 director | tar -x -C "$OUT/old"
+python3.12 -S director/controls.py "$PACK" "$OUT/cases"
+for movie in "$PACK/lastdrop.mp4" "$OUT/cases/"*.mp4; do
+  name=${movie##*/}
+  python3.12 -S "$OUT/old/director/encoded.py" "$movie" \
+    --picture examples/integration/proof/flight.mp4 --pack "$PACK" \
+    --trusted-pcm-sha256 3ccce360f387c6d8354f83b00436ddeea571105bbd86e1c971f650cc05077007 \
+    > "$OUT/old/$name.json"
+  review_minute "$movie" > "$OUT/$name.json" || test "$?" = 1
+  python3.12 -S - "$OUT/old/$name.json" "$OUT/$name.json" <<'PY'
+import json, sys
+a, b = (json.load(open(path)) for path in sys.argv[1:])
+for key in ("movie_sha256", "global_correlation", "mix_windows", "silence"):
+    assert a[key] == b[key], key
+print(sys.argv[2], a["ok"], b["ok"], b["coverage"]["failed_channel_blocks"],
+      {k: v["observed"] for k, v in b["effects"].items()})
+PY
+done
+```
+
+#22 passed every row. Movie hashes and all original measurements agreed
+pairwise. Expected splash is 526000 and expected thunder is 1992000.
+Both aligned on the original and on all mute controls. The unaffected
+effect aligned on every single-effect edit.
+
+| Edit | New verdict | Edited cue observed (samples) | Failed channel blocks | Global cosine |
+|---|---|---:|---:|---:|
+| Original | Pass | — | 0 | 0.999582 |
+| Remove splash | Fail | No match | 0 | 0.999483 |
+| Splash +20 ms | Fail | 526960 | 0 | 0.999469 |
+| Remove thunder | Fail | No match | 78 | 0.994659 |
+| Thunder +20 ms | Fail | 1992960 | 115 | 0.989850 |
+| Thunder +40 ms | Fail | 1993920 | 118 | 0.990073 |
+| Thunder +300 ms | Fail | 2006400 | 119 | 0.989670 |
+| Mute 30–31 s | Fail | — | 40 | 0.998518 |
+| Mute first 250 ms | Fail | — | 10 | 0.999647 |
+| Mute 1 ms at 30 s | **False accept** | — | 0 | 0.999581 |
+
+Before extending the thunder template, one clean run per version on the same machine used 4.55 s / 177 MiB
+for #22 and 5.88 s / 264 MiB here (wall time / Python peak RSS from
+macOS `/usr/bin/time -l`). Timing varies with other work.
+
+## How to read these measurements
+
+- The original pack requires the exact report SHA-256 above. For an R1.0
+  rebuild, libsndfile stamps the PEAK chunk of each WAV with the creation
+  time. Director pins the sorted compact JSON report with only
+  `stems.file_sha256` omitted to
+  `df75277d17d92f1eb07223f7438368f6d0bb58abf18035da8b67ce94de7873fd`.
+  This binds all four `stems.audio_sha256` values. Director independently
+  hashes each float32 payload expanded to little-endian float64, matching
+  Resonance's WAV readback. The pre-export float64 mix has separate hashes.
+  Changing one sample and refreshing the file receipt still fails. Both
+  pack versions require each WAV file to match its report's file digest
+  and record the actual input report SHA-256 in the result.
+- At −0.9 dB the summed tracks must reproduce every master
+  sample within 1.5 PCM24 steps (one step for PCM quantization plus half
+  for float32 stem rounding, with a step of 2⁻²³). Maximum observed was
+  1.199731 steps rounded up. No fitted gain or alignment.
+- The effects track has non-overlapping splash [526000,540400) and
+  thunder [1992000,2328000). For each, subtract the trusted master
+  minus that gained cue from decoded AAC. This cancels music, reverb,
+  ambience and other effects while retaining codec error. Match the full 300 ms splash and the first second of thunder
+  against that residual over ±350 ms. Pool stereo,
+  sampling every 31st interleaved value at every integer frame lag, then
+  refine ±4 frames at full density. The timing belongs to the scheduled
+  waveform, including thunder's initial zero.
+- Require template RMS ≥0.001, cosine ≥0.45, margin ≥0.15 over coarse
+  competitors at least 48 frames away and projection onto the template
+  ≥0.5 times reference level. Original splash and thunder scored 0.888
+  and 0.979 with margins 0.439 and 0.489. A confident result must be
+  within two samples and 0.75–1.25 times reference level to pass.
+  Low confidence fails with null lag and observation. It cannot distinguish
+  deletion, masking, an ambiguous peak or a shift outside the search.
+- Independently compare each channel in consecutive 50 ms blocks across
+  the minute. Require cosine ≥0.90 and RMS within 30% of reference.
+  The opening left block was only 0.00000420 RMS and still checked.
+  Below 0.000001 reference RMS, only test for leakage above 0.00001 RMS.
+  The stricter orbital silence check still applies. A failed block can
+  indicate changed content as well as lost audio. Its start identifies the
+  block boundary. Exact dropout onset remains unknown.
+- These thresholds are empirical for this preview. Lossy AAC can alter
+  unrelated passages after an edit. Other encoders can produce false
+  rejects. Short or low-energy edits, changes in one channel of a pooled
+  cue, or changes after its opening can evade detection. Correlation
+  cannot establish perceptual quality, the identity of a performer or
+  presence of every instrument. No production or artistic sign-off follows.
+- Only splash and thunder have isolated references. Removing the leaf
+  slide or both release and fall passed the original preview checks.
+  At 30 s, a 5 ms mute passed and a 10 ms mute failed. These limits
+  depend on the material and position. A change after the thunder
+  template can fail a channel block without changing the observed cue.
+- The first 300 ms of thunder are faint under music. In review, extending
+  that template to one second raised its cosine from 0.611 to 0.979 at
+  160 kb/s and from 0.404 to 0.921 at 128 kb/s. Independent early edits
+  placed splash at 525040 and thunder at 1991040 for a 20 ms advance.
+  The control helper accepts signed shifts and refuses moves outside
+  the master.

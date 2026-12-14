@@ -124,6 +124,13 @@ class Film(unittest.TestCase):
                 report = json.loads(result.stdout)
                 self.assertGreater(report["global_correlation"], .995)
                 self.assertTrue(report["silence"]["ok"])
+                if status == 0:
+                    self.assertTrue(report["coverage"]["ok"])
+                    self.assertLessEqual(report["stems"]["max_error_pcm24_steps"], 1.5)
+                    for name, start in (("splash", 526000), ("thunder", 1992000)):
+                        match = report["effects"][name]
+                        self.assertTrue(match["confident"])
+                        self.assertEqual((match["expected"], match["observed"]), (start, start))
                 self.assertEqual(set(report["mix_windows"]),
                                  {"contact", "storm", "thunder", "fade", "reveal"})
                 self.assertEqual(report["mix_windows"]["contact"]["expected"], 526000)
