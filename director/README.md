@@ -6,6 +6,10 @@ against the Integration picture, Resonance master and stems. Measure splash and
 thunder independently and check both channels throughout the minute. Final-film
 acceptance remains open.
 
+## Connected shots
+
+[Direct a moving contact](connected.md) and [export a scored preview](preview.md) with a trusted installed Library.
+
 ## D0.4 · Synchronize Windward schedules offline
 
 A mix edit can now leave the entire picture schedule untouched. A sunrise
