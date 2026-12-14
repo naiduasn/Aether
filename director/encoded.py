@@ -13,8 +13,10 @@ import sys
 import wave
 
 if __package__:
+    from . import effects
     from .timeline import resolve, unique_object
 else:
+    import effects
     from timeline import resolve, unique_object
 
 
@@ -39,7 +41,9 @@ def read_json(path):
 
 
 def sources(pack, pin, cut):
-    report = read_json(pack / "production-report.json")
+    raw = (pack / "production-report.json").read_bytes()
+    expect("production report SHA256", sha256(raw).hexdigest(), effects.REPORT)
+    report = json.loads(raw, object_pairs_hook=unique_object)
     source = report["pack"]
     expect("pack revision", source["revision"], REVISION)
     expect("pack picture", source["files"]["flight.mp4"], PICTURE)
@@ -74,7 +78,7 @@ def sources(pack, pin, cut):
         expect("PCM bytes", len(pcm), n * 6)
         expect("master PCM SHA256", sha256(pcm).hexdigest(), pin)
     # Decode exactly the bytes just hashed, without a second WAV parser.
-    return cues, decode(["-f", "s24le", "-ar", str(cut["sample_rate_hz"]),
+    return report, cues, decode(["-f", "s24le", "-ar", str(cut["sample_rate_hz"]),
                          "-ac", "2", "-i", "pipe:0"], n, pcm)
 
 
@@ -176,9 +180,7 @@ def mux(movie, picture, cut):
     return decode(["-f", "mov", "-i", str(movie)], n + tail)[:2*n], tail
 
 
-def score(x, y):
-    energy = sumprod(x, x) * sumprod(y, y)
-    return sumprod(x, y) / sqrt(energy) if energy else 0.0
+score = effects.cosine
 
 
 def match(x, search, radius=2400):
@@ -233,16 +235,23 @@ def review(movie, picture, pack, pin):
     cut = resolve(read_json(TIMELINE))
     expect("timeline", cut["revision"], REVISION)
     expect("original picture", digest(picture), PICTURE)
-    cues, master = sources(pack, pin, cut)
+    report, cues, master = sources(pack, pin, cut)
+    refs, provenance = effects.references(pack, report, master, cues)
     identity = digest(movie)
     decoded, tail = mux(movie, picture, cut)
     expect("movie changed during review", digest(movie), identity)
+    mix = compare(master, decoded, cues)
+    coverage = effects.coverage(master, decoded)
+    matches = {name: effects.measure(master, decoded, cues[name], refs[name])
+               for name in ("splash", "thunder")}
+    mix["mix_ok"] = mix["ok"]
+    mix["ok"] = mix["ok"] and coverage["ok"] and all(r["ok"] for r in matches.values())
     return dict(revision=REVISION, movie_sha256=identity, picture_sha256=PICTURE,
                 pcm_sha256=pin, sheet_sha256=SHEET, frames=cut["frames"],
                 stereo_samples=cut["samples_per_channel"], priming=1024, padding=(-cut["samples_per_channel"]) % 1024,
                 padding_removed_manually=tail, source_cues=cues,
-                scope="mux and local mix timing only; discharge offscreen; no event detection",
-                **compare(master, decoded, cues))
+                scope="preview waveform alignment; discharge offscreen",
+                effects=matches, coverage=coverage, stems=provenance, **mix)
 
 
 def main():
