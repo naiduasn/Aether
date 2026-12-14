@@ -36,12 +36,12 @@ def preflight(stage, cache, audio, report_sha):
         report["master"]["file_sha256"],
         checksum(audio / "lastdrop-master.wav"),
     )
-    if report_sha == REPORT:
-        equal(
-            "original film",
-            "8f6f241ab67d6ea8866794a54dc44c0e48b40e57187ffc0d9cbd3b8b7e30716f",
-            checksum(audio / "lastdrop.mp4"),
-        )
+    # A rebuilt pack can change WAV timestamps, never the reviewed cut.
+    equal(
+        "original film",
+        "8f6f241ab67d6ea8866794a54dc44c0e48b40e57187ffc0d9cbd3b8b7e30716f",
+        checksum(audio / "lastdrop.mp4"),
+    )
     for part in ("music", "effects", "ambience", "reverb"):
         name = f"lastdrop-{part}.wav"
         equal(
@@ -243,6 +243,7 @@ if __name__ == "__main__":
         for name in ("production-report.json", "lastdrop-master.wav", "lastdrop.mp4"):
             (work / name).hardlink_to(audio / name)
         (work / "stems").symlink_to(audio / "stems", target_is_directory=True)
+        cli_sha = checksum(args.production)
         checked = time.monotonic()
         result = json.loads(
             subprocess.check_output(
@@ -259,19 +260,20 @@ if __name__ == "__main__":
             )
         )
         finished = time.monotonic()
+        equal("remix CLI", cli_sha, checksum(args.production))
         equal("edit", {"effects": -3}, result["gains_db"])
         equal("decoded picture", True, result["picture_unchanged"])
         evidence = review(work)
         equal("remix PCM", result["pcm_sha256"], evidence["pcm_sha256"])
-        if args.report_sha256 == REPORT:
-            equal(
-                "published effects edit",
-                "0c2682525f2301f49ccbf608c7b62796d18fc935866d650e850a36159e77f51e",
-                evidence["pcm_sha256"],
-            )
+        equal(
+            "published effects edit",
+            "0c2682525f2301f49ccbf608c7b62796d18fc935866d650e850a36159e77f51e",
+            evidence["pcm_sha256"],
+        )
         evidence.update(
             revision=PIN,
             report_sha256=args.report_sha256,
+            production_py_sha256=cli_sha,
             picture_sha256=checksum(PROOF / "flight.mp4"),
             audited_local_takes=bool(records),
             inputs={k: v["input_sha256"] for k, v in records.items()},
