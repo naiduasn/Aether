@@ -17,7 +17,7 @@ TOOLS = {
 
 class Report(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    version: Literal[1]
+    version: Literal[1, 2]
     arch: Text
     os_build: Text | None
     gpu: Text | None
@@ -31,6 +31,8 @@ class Report(BaseModel):
 
 def blockers(report: Report, profile: Profile, disk_bytes: int, memory_bytes: int) -> list[str]:
     reasons = []
+    if report.version < 2:
+        reasons.append("install the W0.4 worker update to receive jobs")
     if report.arch != "arm64" or not report.os_build:
         reasons.append("use native arm64 macOS with a readable OS build")
     if not report.gpu or report.metal_error:

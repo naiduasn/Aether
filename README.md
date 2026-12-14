@@ -41,7 +41,7 @@ The four tracks can develop in parallel and ship independently. Each roadmap sep
 | [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | [0.15 · Droplet benchmark](examples/droplet/) and [0.2 · Recoverable renders](examples/firstlight/) |
 | [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.7 · Studio: music, effects, ambience and reverb stems that sum to the mix, with loudness, peak, balance, mono and tail checks after encoding. [R1.0 · The Last Drop soundtrack preview](examples/lastdrop/production.md) |
 | [Director · Timeline](docs/roadmaps/director/) | The project clock, named events and revisioned JSON exports | D0.1 · Map the sunrise cue and identify which actions follow it |
-| [Render Farm · Workers](docs/roadmaps/farm/) | Remote jobs, Mac workers, recovery and verified delivery | [W0.1 · Connect a Mac](farm/README.md) and [W0.2 · Return a verified movie](farm/README.md#render-on-another-mac) |
+| [Render Farm · Workers](docs/roadmaps/farm/) | Remote jobs, Mac workers, recovery and verified delivery | [W0.1 · Connect a Mac](farm/README.md), [W0.2 · Return a verified movie](farm/README.md#render-on-another-mac), [W0.3 · Reuse and resume](farm/README.md#reuse-inputs-and-resume-transfers) and [W0.4 · Recover work](farm/README.md#queue-retries-and-recovery) |
 
 The first shared test for picture, sound and timing moves the *Windward* sunrise from 21.40 to 21.90 seconds. The light and orchestra should move together while the flight path and earlier tower passes stay fixed. Render Farm's first end-to-end test sends a Director project to another Mac and retrieves a checked, scored MP4.
 

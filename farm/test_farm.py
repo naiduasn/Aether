@@ -29,7 +29,7 @@ class FarmTest(unittest.TestCase):
         self.invite = self.registry.invite("test")
         self.key = secrets.token_urlsafe(32)
         self.report = {
-            "version": 1,
+            "version": 2,
             "gpu": "test GPU",
             "arch": "arm64",
             "os_build": "test",
@@ -79,7 +79,7 @@ class FarmTest(unittest.TestCase):
         self.assertEqual(self.beat(secrets.token_urlsafe(32), second).json()["name"], "second")
 
     def test_invalid_report_does_not_consume_invitation(self):
-        for override in ({"free": -1}, {"version": 2}, {"state": "online"}, {"memory": "16"}):
+        for override in ({"free": -1}, {"version": 3}, {"state": "online"}, {"memory": "16"}):
             self.assertEqual(self.beat(invitation=self.invite, **override).status_code, 422)
         self.assertEqual(self.registry.workers()[0]["state"], "invited")
         self.registry.revoke("test")

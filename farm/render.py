@@ -1,14 +1,22 @@
 """Fixed local render operations. No command, executable or install path comes from a job."""
 
+import hashlib
 import http.client
 import json
 import os
+import signal
 import subprocess
+import threading
 import time
-import zipfile
+from contextlib import suppress
 from pathlib import Path
 
-from .transfer import check, relative, sha, unpack
+from .probe import output
+from .transfer import Refused, check, digest_name, pull, push, relative, sha
+
+
+class Cancelled(Exception):
+    """The coordinator fenced this attempt. Stop without reporting."""
 
 
 def head(root):
@@ -40,7 +48,116 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
-def run_job(args, work, spec):
+class LogStream:
+    """Send new render.log bytes to the coordinator. Safe to call from both worker threads."""
+
+    def __init__(self, call, base, path):
+        self.call, self.base, self.path = call, base, path
+        self.sent = 0
+        self.lock = threading.Lock()
+
+    def flush(self):
+        with self.lock:
+            while self.path.exists() and self.path.stat().st_size > self.sent:
+                with self.path.open("rb") as stream:
+                    stream.seek(self.sent)
+                    data = stream.read(1024 * 1024)
+                reply = self.call(
+                    "POST",
+                    self.base + "/log",
+                    data=data,
+                    headers={"Upload-Offset": str(self.sent)},
+                )
+                self.sent = reply["offset"]
+
+
+def toolchain():
+    """Rebuild when the compiler, Metal toolchain or macOS build changes, not just the sources."""
+    versions = [
+        output("clang++", "--version"),
+        output("xcrun", "-sdk", "macosx", "metal", "--version"),
+        output("sw_vers", "-buildVersion"),
+    ]
+    return hashlib.sha256("\n".join(versions).encode()).hexdigest()
+
+
+def build(run, engine, spec, record, python):
+    """Reuse the trusted checkout's binary when its sources and toolchain are unchanged."""
+    tool = toolchain()
+    start = time.monotonic()
+    if spec["operation"] == "production":
+        binary = engine / "build/core"
+        mark = engine / "build/core.farm"
+        h = hashlib.sha256(tool.encode())
+        for name in ("engine/core.mm", "Makefile"):
+            h.update((engine / name).read_bytes())
+        key = h.hexdigest()
+        hit = binary.is_file() and mark.is_file() and mark.read_text() == key
+        if not hit:
+            run("make", "-B", "build/core")
+            mark.write_text(key)
+    else:
+        # Director keys build/preview by its sources and flags. Add the toolchain here.
+        binary = engine / "build/preview"
+        mark = engine / "build/preview.toolchain"
+        if not mark.is_file() or mark.read_text() != tool:
+            (engine / "build/preview.sources").unlink(missing_ok=True)
+        before = binary.stat().st_mtime_ns if binary.is_file() else None
+        run(python, "-c", "from director import preview; preview.build()")
+        hit = before == binary.stat().st_mtime_ns
+        mark.write_text(tool)
+    record["build"] = {
+        "target": binary.name,
+        "hit": hit,
+        "toolchain": tool,
+        "seconds": round(time.monotonic() - start, 3),
+    }
+
+
+def supervise(argv, cwd, env, log_path, stop):
+    """Run one fixed command in its own process group. stop ends the whole group."""
+    with log_path.open("ab") as log:
+        process = subprocess.Popen(
+            [str(a) for a in argv],
+            cwd=cwd,
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        try:
+            while process.poll() is None:
+                if stop.is_set():
+                    with suppress(ProcessLookupError):
+                        os.killpg(process.pid, signal.SIGTERM)
+                    with suppress(subprocess.TimeoutExpired):
+                        process.wait(15)
+                    raise Cancelled()
+                with suppress(subprocess.TimeoutExpired):
+                    process.wait(0.5)
+        finally:
+            # Also reap descendants left in the group after a cancel or worker error.
+            with suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, argv)
+
+
+def production_cache(cache, job, identity):
+    """Same job and renderer identity resume one folder. Any other renderer starts fresh."""
+    folder = cache / "production" / (job + "-" + identity[:16])
+    return folder, "resumed" if (folder / "render.json").exists() else "fresh"
+
+
+def renderer_identity(engine):
+    """The production driver's own renderer identity: device, compiler, flags and binary."""
+    shown = subprocess.check_output([engine / "build/core", "--identity"], cwd=engine, timeout=120)
+    return hashlib.sha256(shown + sha(engine / "build/core").encode()).hexdigest()
+
+
+def run_job(args, work, spec, cache, stop, record):
     engine = args.engine
     inputs = work / "inputs"
     out = work / "output"
@@ -54,16 +171,7 @@ def run_job(args, work, spec):
     }
 
     def run(*argv):
-        with (work / "render.log").open("ab") as log:
-            subprocess.run(
-                argv,
-                check=True,
-                cwd=engine,
-                env=env,
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-            )
+        supervise(argv, engine, env, work / "render.log", stop)
 
     env["AETHER_ENGINE"] = str(engine)
     if args.library:
@@ -79,6 +187,10 @@ def run_job(args, work, spec):
     )
     library_revision = head(args.library) if args.library else None
     check(load(inputs / "job.json") == spec, "job manifest differs")
+    python = args.production_python if op == "production" else args.preview_python
+    build(run, engine, spec, record, python)
+    record["seconds"]["build"] = record["build"]["seconds"]
+    returned = {}
     if op in ("preview", "sequence"):
         project = inputs / "project" / relative(spec["project"])
         check(args.library is not None, "worker needs --library")
@@ -93,6 +205,8 @@ def run_job(args, work, spec):
             str(spec["width"]),
             "--samples",
             str(spec["samples"]),
+            "--cache",
+            cache / "director",
         ]
         if spec["frames"]:
             cmd += ["--frames", ":".join(map(str, spec["frames"]))]
@@ -105,34 +219,44 @@ def run_job(args, work, spec):
         files = ["receipt.json", "timing.json"]
         if op == "sequence":
             files.append("frames.json")
+        if "stems" in spec.get("outputs", []):
+            stems = sorted(p for p in out.rglob("*.wav") if "stems" in p.relative_to(out).parts)
+            check(stems, "no stems were produced")
+            for path in stems:
+                parts = path.relative_to(out).parts
+                returned["stems/" + "/".join(parts[parts.index("stems") + 1 :])] = path
     elif op == "production":
-        # Keep the recoverable cache on this worker. Return the verified log and silent excerpt.
-        first, stop = spec["frames"]
-        out.mkdir()
+        # One recoverable cache per job and renderer identity, reused only by the same renderer.
+        first, stop_frame = spec["frames"]
+        identity = renderer_identity(engine)
+        workdir, state = production_cache(cache, record["job"], identity)
+        record["renderer"] = identity
+        record["production_cache"] = {"folder": workdir.name, "state": state}
+        workdir.parent.mkdir(parents=True, exist_ok=True)
+        out.symlink_to(workdir, target_is_directory=True)
         py = args.production_python
-        run("make", "-B", "build/core")
         recover = [
             py,
             "-m",
             "examples.integration.recovery",
-            out,
+            workdir,
             "--range",
             str(first),
-            str(stop),
+            str(stop_frame),
             "--spp",
             str(spec["samples"]),
         ]
         run(*recover)
         run(*recover, "--verify")
-        movie = out / "movie.mp4"
+        movie = work / "movie.mp4"
         run(
             py,
             "-m",
             "examples.integration.excerpt",
-            out,
-            out / "ready.jsonl",
+            workdir,
+            workdir / "ready.jsonl",
             str(first),
-            str(stop),
+            str(stop_frame),
             movie,
             "--spp",
             str(spec["samples"]),
@@ -155,62 +279,133 @@ def run_job(args, work, spec):
                 ]
             )
         )
-        check(count == stop - first, "production movie frame count differs")
+        check(count == stop_frame - first, "production movie frame count differs")
+        rows = [json.loads(line) for line in (workdir / "ready.jsonl").read_bytes().splitlines()]
+        record["production_cache"]["reused_rows"] = sum(bool(r["reused"]) for r in rows)
+        record["production_cache"]["rendered_rows"] = sum(not r["reused"] for r in rows)
         receipt = {
-            "frames": [first, stop],
+            "frames": [first, stop_frame],
             "decoded_frames": count,
             "mp4_sha256": sha(movie),
-            "ready_sha256": sha(out / "ready.jsonl"),
-            "render_sha256": sha(out / "render.json"),
+            "ready_sha256": sha(workdir / "ready.jsonl"),
+            "render_sha256": sha(workdir / "render.json"),
         }
-        (out / "receipt.json").write_text(json.dumps(receipt))
-        (out / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
+        (work / "receipt.json").write_text(json.dumps(receipt))
+        (work / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
         files = ["receipt.json", "timing.json", "render.json", "ready.jsonl"]
+        out = work
+        for name in ("render.json", "ready.jsonl"):
+            (work / name).write_bytes((workdir / name).read_bytes())
+        if "exr" in spec.get("outputs", []):
+            for r in rows:
+                returned[f"exr/{r['key']}/linear.exr"] = workdir / r["key"] / "linear.exr"
     else:
         raise ValueError("unknown operation")
     check(engine_revision(engine) == spec["engine"], "Aether changed during render")
     if args.library:
         check(head(args.library) == library_revision, "Library changed during render")
-    with zipfile.ZipFile(work / "result.zip", "x") as archive:
-        archive.write(movie, "movie.mp4")
-        for name in files:
-            archive.write(out / name, name)
-        archive.writestr("farm.json", json.dumps(spec))
+    returned["movie.mp4"] = movie
+    for name in files:
+        returned[name] = out / name
+    (work / "farm.json").write_text(json.dumps(spec))
+    returned["farm.json"] = work / "farm.json"
+    record["seconds"]["render"] = round(time.monotonic() - start, 3)
+    return returned
 
 
-def execute(args, claim, call):
-    job = claim["id"]
-    check(len(job) == 32 and all(c in "0123456789abcdef" for c in job), "invalid job ID")
-    work = args.scratch / ("aether-" + job)
-    base = "/v1/work/" + job
-    print(f"Rendering {job} in {work}", flush=True)
+def fetch_inputs(call, base, spec, work, cache, record):
+    """Link each input from the local blob cache, downloading only what is missing."""
+    blobs = cache / "blobs"
+    blobs.mkdir(parents=True, exist_ok=True)
+    inputs = work / "inputs"
+    inputs.mkdir()
+    received = hits = 0
+    for name, h in sorted(spec["files"].items()):
+        target = blobs / digest_name(h)
+        if target.is_file() and sha(target) == h:
+            hits += 1
+        else:
+            target.unlink(missing_ok=True)
+            received += pull(call, f"{base}/blobs/{h}", h, target)
+        dest = inputs / relative(name)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        os.link(target, dest)
+    (inputs / "job.json").write_text(json.dumps(spec))
+    record["inputs"] = {"files": len(spec["files"]), "cached": hits, "bytes": received}
+
+
+def workspace(args, claim):
+    attempt = claim["attempt"]
+    check(len(attempt) == 32 and all(c in "0123456789abcdef" for c in attempt), "invalid ID")
+    return args.scratch / ("aether-attempt-" + attempt)
+
+
+def execute(args, claim, call, stop, log):
+    """Run one attempt in a fresh workspace. Returns True only after publication."""
+    attempt, spec = claim["attempt"], claim["spec"]
+    work = workspace(args, claim)
+    cache = args.scratch / "aether-cache"
+    base = "/v1/work/" + attempt
+    record = {
+        "attempt": attempt,
+        "job": claim["job"],
+        "worker": claim["worker"],
+        "seconds": {},
+    }
+    print(f"Attempt {attempt} of job {claim['job']} in {work}", flush=True)
     try:
         work.mkdir(mode=0o700)
-        archive = work / "input.zip"
-        call("GET", base, download=archive)
-        check(sha(archive) == claim["sha256"], "different input archive")
-        unpack(archive, work / "inputs")
-        archive.unlink()
-        run_job(args, work, claim["spec"])
-        call("POST", base + "/result", upload=work / "result.zip")
+        started = time.monotonic()
+        fetch_inputs(call, base, spec, work, cache, record)
+        record["seconds"]["inputs"] = round(time.monotonic() - started, 3)
+        returned = run_job(args, work, spec, cache, stop, record)
+        (work / "attempt.json").write_text(json.dumps(record, indent=1))
+        returned["attempt.json"] = work / "attempt.json"
+        hashes = {name: sha(path) for name, path in returned.items()}
+        sent = push(call, base, {hashes[n]: p for n, p in returned.items()})
+        with (work / "render.log").open("a") as stream:
+            stream.write(f"Uploaded {sent['bytes']} bytes, reused {sent['reused']} files\n")
+        log.flush()
+        files = {
+            name: {"sha256": hashes[name], "size": path.stat().st_size}
+            for name, path in returned.items()
+        }
+        call("POST", base + "/result", data={"files": files})
+    except Cancelled:
+        print(f"Stopped attempt {attempt}. The coordinator withdrew it.", flush=True)
+        return False
+    except Refused as exc:
+        # A fenced attempt cannot report or publish. The coordinator already decided.
+        print(exc, flush=True)
+        if exc.status == 409:
+            return False
+        report_failure(call, base, work, exc, False, log)
+        return False
     except (
         ValueError,
         OSError,
         RuntimeError,
         KeyError,
         subprocess.SubprocessError,
-        zipfile.BadZipFile,
         http.client.HTTPException,
         StopIteration,
     ) as exc:
-        error = str(exc)
-        log = work / "render.log"
-        if log.exists():
-            with log.open("rb") as f:
-                f.seek(max(0, log.stat().st_size - 1200))
-                error += "\n" + f.read().decode(errors="replace")
-        print(error, flush=True)
-        call("POST", base + "/failure", data={"error": error[-2000:]})
+        report_failure(call, base, work, exc, not isinstance(exc, ValueError), log)
         return False
-    print(f"Published {job}", flush=True)
+    print(f"Published attempt {attempt}", flush=True)
     return True
+
+
+def report_failure(call, base, work, exc, retry, stream):
+    error = str(exc)
+    log = work / "render.log"
+    if log.exists():
+        with log.open("rb") as f:
+            f.seek(max(0, log.stat().st_size - 1200))
+            error += "\n" + f.read().decode(errors="replace")
+    print(error, flush=True)
+    try:
+        stream.flush()
+        call("POST", base + "/failure", data={"error": error[-2000:], "retry": retry})
+    except (Refused, OSError, http.client.HTTPException) as again:
+        print(f"Could not report the failure: {again}", flush=True)

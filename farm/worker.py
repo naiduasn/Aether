@@ -6,14 +6,15 @@ import json
 import os
 import secrets
 import ssl
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
 from pathlib import Path
 
 from .probe import capabilities, report
-from .render import execute
-from .transfer import request
+from .render import LogStream, execute, workspace
+from .transfer import Refused, request
 
 
 def device_key(folder):
@@ -88,7 +89,7 @@ def main():
 
 
 def poll(args, config, context, key, static, call, pool):
-    pending = None
+    pending = claim = stop = log = None
     previous = None
     while True:
         try:
@@ -102,15 +103,25 @@ def poll(args, config, context, key, static, call, pool):
             if args.engine and pending is None:
                 claim = call("POST", "/v1/claim", headers={"Library": "1" if args.library else "0"})
                 if claim:
-                    pending = pool.submit(execute, args, claim, call)
+                    stop = threading.Event()
+                    base = "/v1/work/" + claim["attempt"]
+                    log = LogStream(call, base, workspace(args, claim) / "render.log")
+                    pending = pool.submit(execute, args, claim, call, stop, log)
             elif pending is not None and not pending.done():
-                call("POST", "/v1/work/" + claim["id"] + "/renew")
+                try:
+                    call("POST", "/v1/work/" + claim["attempt"] + "/renew")
+                    log.flush()
+                except Refused as exc:
+                    # Cancelled, drained to battery, expired or superseded. Stop rendering now.
+                    if exc.status == 409:
+                        stop.set()
+                    summary = f"Attempt withdrawn: {exc}"
         except ssl.SSLCertVerificationError:
             raise SystemExit(
                 "Coordinator certificate mismatch. Check the host and package."
             ) from None
         except (OSError, http.client.HTTPException, RuntimeError) as exc:
-            if args.once:
+            if args.once and pending is None:
                 raise SystemExit(str(exc)) from None
             summary = f"Disconnected: {exc}. Retrying in 10 seconds."
         if summary != previous:

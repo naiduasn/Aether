@@ -210,7 +210,7 @@ def main():
                 )
             print(args.output)
             return
-        if args.action in ("submit", "jobs", "fetch"):
+        if args.action in editor.ACTIONS:
             editor.run(args)
             return
         if args.action == "init":

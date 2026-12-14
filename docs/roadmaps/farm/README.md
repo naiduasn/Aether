@@ -4,7 +4,7 @@
 
 **Target.** Submit a Director project from a MacBook, close the lid and retrieve a checked, scored movie when you reconnect. An always-on Mac Studio can coordinate jobs and render them. Other Apple silicon Macs can join when available.
 
-Today the [shot](../../../director/preview.md), [sequence](../../../director/sequence.md) and [production range](../../../examples/integration/RECOVERY.md) commands run locally. Keep those commands usable offline. The [LAN coordinator and worker](../../../farm/README.md) support discovery, submission, verified single-worker renders and retrieval. W0.3 onward is planned.
+Today the [shot](../../../director/preview.md), [sequence](../../../director/sequence.md) and [production range](../../../examples/integration/RECOVERY.md) commands run locally. Keep those commands usable offline. The [LAN coordinator and worker](../../../farm/README.md) support discovery, submission, verified single-worker renders and retrieval. They reuse inputs and builds, resume transfers, and queue, retry and recover work. W0.5 onward is planned.
 
 ## Technology choices
 
@@ -64,11 +64,40 @@ Synchronize missing files, cache builds by source and toolchain, stream logs and
 
 **Proof** — Compare cold and warm submissions, then edit one shader. Report bytes transferred, cache hits, build time and time to a playable movie. Edit the source again while the job runs and verify it consumed the submitted snapshot. Interrupt a transfer and reject a corrupted file before publication.
 
+**Status — implemented, single-Mac rehearsal passed.** [Reuse inputs and resume transfers](../../../farm/README.md#reuse-inputs-and-resume-transfers). The [rehearsal](../../../farm/README.md#reproduce-w02w04) ran the coordinator, editor CLI and two packaged workers as separate processes over loopback HTTPS on an Apple M2 running macOS build 26B131. Local bare copies of Aether `ba4fc2e` and Library `1fa0fac` stood in for GitHub `main`. The job was *After the Rain* frames [24, 48) at 320 × 134 and 1 spp with the 122-file input set (about 200 MiB).
+
+| Run | Editor upload | Worker input cache | Build | Director cache | Time to playable movie |
+| --- | --- | --- | --- | --- | --- |
+| Cold, after an interrupted upload | 148.7 MB of 209 MB; 35 files reused | 0 of 122; 209 MB | `build/preview` miss, 0.97 s | score computed, 0 of 24 frames | 27.1 s |
+| Warm, identical inputs | 0 bytes; 122 files reused | 122 of 122; 0 bytes | hit, 0.04 s | score cached, 24 of 24 frames | 8.0 s |
+| One-shader edit on `main` | 0 bytes | 122 of 122 | hit, 0.04 s | score cached, 0 of 24 frames | 5.6 s |
+
+Times run from submission to a verified fetch. They exclude the worker's polling interval and include each worker's Git refresh. Repeated runs varied by several seconds with disk caching. Upload, decode and fetch stayed under one second for warm jobs. The cold, warm and shader-edit movies were byte-identical. The edit was a comment in `engine/finish.metal`. It invalidated every cached frame but no binary.
+
+- The cold submission was killed after about 60 MB. A half-length copy of a missing instrument with one flipped byte was planted as its partial upload. The resubmission continued from the held offset. The coordinator discarded the damaged file when its hash failed and the editor restarted that file once.
+- The project file was edited while its job rendered. The receipt named the submitted project hash, not the edited one.
+- A fetch of twelve production EXRs (223 MB) was killed after 42 MB, and one partial file was corrupted. The rerun downloaded 199 MB, restarted the damaged file and checked every EXR against `ready.jsonl`. Stems returned only when requested.
+- A first-render `build/core` build took 0.64 s on that worker. The same worker reused it afterwards.
+
+**Open** — Measure transfer savings and log latency between two physical Macs on Wi-Fi. Add pruning for coordinator blobs and worker caches.
+
 ### W0.4 · Recover queued and running work
 
 Persist priorities, assignments, cancellation and bounded retries. Drain a laptop when it switches to battery. Resume a production range only with exclusive access to a matching cache and renderer identity. Restart a preview in a fresh output directory.
 
 **Proof** — Restart the coordinator, interrupt a worker at a join and return a late result after reassignment. Demonstrate one accepted result, no publication after cancellation and selective recovery of damaged EXRs on the original worker. Confirm that a different renderer starts a fresh attempt with its own cache.
+
+**Status — implemented, single-Mac rehearsal passed.** [Queue, retries and recovery](../../../farm/README.md#queue-retries-and-recovery). The same rehearsal used *The Last Drop* at 1 spp across the Motion–World join, frames [428, 436), with eight incoming EXRs and four witnesses per run. The handover used [428, 434).
+
+- **Coordinator restart.** The coordinator was stopped after three EXRs and restarted 20 seconds later. The worker kept rendering and renewed its lease, and the job published from its first and only attempt.
+- **Crash at the join.** The worker and its render processes were killed after five EXRs. One sealed EXR was overwritten in place. On restart the worker's claim abandoned the old attempt and started a new one in a fresh workspace. The new attempt resumed the same renderer-keyed cache. It reused four rows and rendered eight, including the damaged frame and the seven never rendered. A result posted afterwards with the crashed attempt ID received HTTP 409. The job's attempts read *abandoned, published*.
+- **Cancellation.** A 240-frame preview was cancelled while rendering, and a queued production job was cancelled before assignment. The worker stopped the render's process group. Neither job has a result.
+- **Fresh preview retry.** A preview worker was killed mid-render. The retry published from a new `aether-attempt-<id>` workspace beside the abandoned one.
+- **Priority.** Of two queued previews, priority 5 started before priority −1, which was submitted earlier.
+- **Different worker.** A production job's first worker was killed and revoked. Its attempt expired, and the second packaged worker took the job with a fresh cache in its own scratch volume. Both workers were on the same M2 with the same renderer identity. A changed identity on one Mac is covered by unit tests, which also cover battery drain without spending a retry.
+- A stale Library lock failed with `--retries 0` and left nothing to fetch.
+
+**Open** — Unplug a laptop worker during a render to confirm the drain physically. Repeat the join crash and handover on two physical Macs with different renderer identities. Stray `examples.integration.recovery` processes from a killed worker hold the range lock and must be stopped by hand before a retry can use the cache.
 
 ### W0.5 · Operate the farm
 

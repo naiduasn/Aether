@@ -2,23 +2,33 @@
 
 import json
 import subprocess
-import zipfile
 from fractions import Fraction
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .render import load
-from .transfer import LIMIT, check, relative, sha
+from .transfer import check, relative, sha
+
+REVIEW = {
+    "movie.mp4",
+    "receipt.json",
+    "timing.json",
+    "frames.json",
+    "render.json",
+    "ready.jsonl",
+    "farm.json",
+    "attempt.json",
+}
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class Job(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    version: Literal[1]
-    worker: str = Field(pattern=r"^[A-Za-z0-9_-]{1,63}$")
+    version: Literal[1, 2]
+    worker: str | None = Field(pattern=r"^[A-Za-z0-9_-]{1,63}$")
     engine: str = Field(pattern=r"^[0-9a-f]{40}$")
     operation: Literal["preview", "sequence", "production"]
     project: str | None
@@ -26,8 +36,31 @@ class Job(BaseModel):
     width: int = Field(ge=160, le=16384, multiple_of=2)
     samples: int = Field(ge=1, le=128)
     files: dict[str, str]
+    # Heavy artifacts stay on the worker unless the submission names them.
+    outputs: list[Literal["exr", "stems"]] = []
+
+    @model_validator(mode="after")
+    def requested(self):
+        check(self.version == 2 or self.worker, "version 1 jobs name a worker")
+        check(len(set(self.outputs)) == len(self.outputs), "repeated output")
+        check(
+            "exr" not in self.outputs or self.operation == "production", "EXRs are production only"
+        )
+        check("stems" not in self.outputs or self.operation != "production", "production is silent")
+        return self
 
     def validate_inputs(self, folder):
+        for name in self.files:
+            path = relative(name)
+            check(
+                (path.parts[0] == "project" and path.suffix == ".json")
+                or (
+                    path.parts[0] == "instruments"
+                    and len(path.parts) == 2
+                    and path.suffix.lower() == ".wav"
+                ),
+                f"unexpected input {name}",
+            )
         actual = {
             p.relative_to(folder).as_posix(): sha(p)
             for p in folder.rglob("*")
@@ -59,7 +92,8 @@ class Job(BaseModel):
             check(project["library"]["digest"], "missing Library lock")
 
 
-def snapshot(args, archive):
+def snapshot(args):
+    """Hash the selected inputs. The coordinator later refuses any byte that differs."""
     op = args.operation
     files = {}
     frames = [int(n) for n in args.frames.split(":")] if args.frames is not None else None
@@ -101,7 +135,7 @@ def snapshot(args, archive):
         )
     check(frames is not None, "production requires --frames FIRST:STOP")
     spec = Job(
-        version=1,
+        version=2,
         operation=op,
         worker=args.worker,
         engine=subprocess.check_output(
@@ -120,16 +154,36 @@ def snapshot(args, archive):
         width=args.width if args.width is not None else (1920 if op == "production" else 960),
         samples=args.samples,
         files={k: sha(v) for k, v in files.items()},
+        outputs=args.outputs,
     )
-    with zipfile.ZipFile(archive, "x") as z:
-        z.writestr("job.json", spec.model_dump_json())
-        for name, path in files.items():
-            z.write(path, name)
-    check(archive.stat().st_size <= LIMIT, "bundle exceeds 1 GiB")
+    return spec, files
 
 
-def verify(folder, spec):
+def result_kind(name, spec):
+    """Classify a published file. Raises for anything a job cannot return."""
+    path = relative(name)
+    if name in REVIEW:
+        return "review"
+    outputs = spec.get("outputs", [])
+    if "exr" in outputs and path.parts[0] == "exr" and len(path.parts) == 3:
+        check(path.name == "linear.exr", "unexpected EXR")
+        return "exr"
+    if "stems" in outputs and path.parts[0] == "stems" and path.suffix == ".wav":
+        return "stems"
+    raise ValueError(f"unexpected result {name}")
+
+
+def verify(folder, spec, files=None):
+    """Check the review files in folder. files maps every returned name to its SHA-256."""
     check(load(folder / "farm.json") == spec, "wrong job manifest")
+    files = files or {}
+    if spec.get("version", 1) >= 2:
+        check((folder / "attempt.json").is_file(), "missing attempt record")
+    for kind in ("exr", "stems"):
+        check(
+            kind in spec.get("outputs", []) or not any(result_kind(n, spec) == kind for n in files),
+            f"{kind} not requested",
+        )
     receipt = load(folder / "receipt.json")
     check(load(folder / "timing.json")["total"] >= 0, "invalid timing")
     video = sha(folder / "movie.mp4")
@@ -164,6 +218,13 @@ def verify(folder, spec):
         for i, r in enumerate(rows):
             if r["witness"]:
                 check(all(r[f] == rows[i + 1][f] for f in ("pixels", "sha256")), "overlap mismatch")
+        if "exr" in spec.get("outputs", []):
+            # Every returned EXR is exactly the sealed file the ordered log names.
+            check(
+                {n: h for n, h in files.items() if n.startswith("exr/")}
+                == {f"exr/{r['key']}/linear.exr": r["sha256"] for r in rows},
+                "returned EXRs differ from ready.jsonl",
+            )
         return
     source = spec["files"]["project/" + spec["project"]]
     if op == "preview":
