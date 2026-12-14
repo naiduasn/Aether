@@ -1,19 +1,9 @@
 """Render the provisional Director cut. Raw tails are witnesses only."""
 
 import json
-import subprocess
-import time
 from pathlib import Path
 
-from director.sync import load, read
-from director.timeline import export, resolve
-from director.verify import checksum
-from examples.atmosphere.run import prepare
-from examples.lastdrop.run import build
-from examples.motion import trajectory
 from examples.motion.profile import Motion
-from examples.motion.run import source
-from examples.world.run import shader
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1] / "director/lastdrop.json"
@@ -28,7 +18,8 @@ def save(path, value):
 
 def ranges(cut):
     if (
-        cut["revision"] != PIN
+        cut["project"] != "lastdrop"
+        or cut["duration_seconds"] != [60, 1]
         or cut["fps"] != [24, 1]
         or cut["frames"] != 1440
         or cut["sample_rate_hz"] != 48000
@@ -51,53 +42,13 @@ def ranges(cut):
             raise ValueError("invalid range " + name)
         result[name] = (start, stop, end)
         cursor = stop
+    if any(
+        not stop < end <= result[next_part][1]
+        for (_, stop, end), next_part in zip(
+            list(result.values())[:-1], PARTS[1:], strict=True
+        )
+    ):
+        raise ValueError("missing or overlong handle")
     if cursor != cut["frames"]:
         raise ValueError("incomplete coverage")
     return result
-
-
-def render(root):
-    start = time.monotonic()
-    root.mkdir(parents=True)
-    export(resolve(read(SOURCE), source=SOURCE.name), root / "cut")
-    cut, _ = load(root / "cut", False, PIN)
-    plan = ranges(cut)
-    model = Motion()
-    trajectory.export(root, model)
-    trajectory.read(root, model)
-    exe = build(root, True)
-    records = {}
-    for name, (first, stop, end) in plan.items():
-        tick = time.monotonic()
-        extra = (
-            source(model) if name == "motion" else shader() if name == "world" else ""
-        )
-        prepare(root, "#define REFLECTION_STEPS 600\n" + extra)
-        path = root / (name + ".rgba")
-        with path.open("xb") as f:
-            subprocess.run(
-                [
-                    exe,
-                    str(first),
-                    str(end),
-                    "1",
-                    name + ".trace",
-                    "--tracked" if name == "motion" else "--atmosphere",
-                ],
-                cwd=root,
-                stdout=f,
-                check=True,
-            )
-        records[name] = {
-            "revision": PIN,
-            "frames": [first, stop],
-            "handle": [stop, end],
-            "render_seconds": time.monotonic() - tick,
-            "rgba_sha256": checksum(path),
-            "trace_sha256": checksum(root / (name + ".trace")),
-            "metal_sha256": checksum(root / "flight.metal"),
-        }
-        print(name, records[name], flush=True)
-    save(
-        root / "receipts.json", {"parts": records, "elapsed": time.monotonic() - start}
-    )
