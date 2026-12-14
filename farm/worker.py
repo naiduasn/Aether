@@ -1,0 +1,140 @@
+"""Portable outbound-only worker. Requires only Python 3.9+ and macOS tools."""
+
+import argparse
+import http.client
+import json
+import os
+import secrets
+import ssl
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
+from functools import partial
+from pathlib import Path
+
+from .probe import capabilities, report
+from .render import execute
+from .transfer import request
+
+
+def device_key(folder):
+    path = folder / "device.key"
+    if not path.exists():
+        with path.open("x") as stream:
+            stream.write(secrets.token_urlsafe(32))
+    return path.read_text().strip()
+
+
+def send(config, context, key, payload):
+    connection = http.client.HTTPSConnection(
+        config["host"], config["port"], context=context, timeout=10
+    )
+    try:
+        headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+        if config.get("invitation"):
+            headers["Invitation"] = config["invitation"]
+        connection.request("POST", "/v1/heartbeat", json.dumps(payload), headers)
+        response = connection.getresponse()
+        if response.status in (401, 403):
+            raise SystemExit(
+                "Worker denied. Check revocation or request a new package for this Mac."
+            )
+        if response.status != 200:
+            raise RuntimeError(f"heartbeat returned HTTP {response.status}")
+        return json.load(response)
+    finally:
+        connection.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--engine", type=Path, help="opt into rendering from this trusted Aether checkout"
+    )
+    parser.add_argument("--library", type=Path, help="installed trusted Aether Library")
+    parser.add_argument("--once", action="store_true")
+    parser.add_argument("--allow-battery", action="store_true")
+    parser.add_argument("--scratch", type=Path, default=Path.home())
+    parser.add_argument("--preview-python", default="resonance/.venv/bin/python")
+    parser.add_argument("--production-python", default="build/linear/bin/python")
+    args = parser.parse_args()
+    if not args.scratch.is_dir():
+        parser.error("--scratch must be an existing directory")
+    if args.engine:
+        args.engine = args.engine.resolve(strict=True)
+        args.scratch = args.scratch.resolve()
+        if args.library:
+            args.library = args.library.resolve(strict=True)
+        args.preview_python = str(args.engine / args.preview_python)
+        args.production_python = str(args.engine / args.production_python)
+    os.umask(0o077)
+    root = Path(__file__).resolve().parent.parent
+    if not (root / "worker.json").is_file():
+        raise SystemExit(
+            f"Missing worker.json in {root}. Run Install-Worker-Update.command "
+            "and select the original worker folder containing device.key, "
+            "or extract a new enrollment package for a new worker."
+        )
+    config = json.loads((root / "worker.json").read_text())
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.load_verify_locations(cafile=str(root / "coordinator.pem"))
+    key = device_key(root)
+    print(f"Checking Metal and tools for {config['host']} …", flush=True)
+    if not args.once:
+        print("Keep this window open to stay connected. Press Control-C to stop.", flush=True)
+    static = capabilities(args.preview_python, args.production_python)
+    call = partial(request, config, context, key)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        poll(args, config, context, key, static, call, pool)
+
+
+def poll(args, config, context, key, static, call, pool):
+    pending = None
+    previous = None
+    while True:
+        try:
+            payload = report(static, args.scratch, not args.allow_battery)
+            status = send(config, context, key, payload)
+            config.pop("invitation", None)
+            message = [f"{status['name']} • {status['state']} • {static['gpu'] or 'no GPU'}"]
+            for profile, reasons in status["blocked"].items():
+                message.append(f"{profile}: {', '.join(reasons) or 'ready'}")
+            summary = "\n".join(message)
+            if args.engine and pending is None:
+                claim = call("POST", "/v1/claim", headers={"Library": "1" if args.library else "0"})
+                if claim:
+                    pending = pool.submit(execute, args, claim, call)
+            elif pending is not None and not pending.done():
+                call("POST", "/v1/work/" + claim["id"] + "/renew")
+        except ssl.SSLCertVerificationError:
+            raise SystemExit(
+                "Coordinator certificate mismatch. Check the host and package."
+            ) from None
+        except (OSError, http.client.HTTPException, RuntimeError) as exc:
+            if args.once:
+                raise SystemExit(str(exc)) from None
+            summary = f"Disconnected: {exc}. Retrying in 10 seconds."
+        if summary != previous:
+            print(summary, flush=True)
+            previous = summary
+        if pending is not None:
+            if not wait([pending], timeout=10).done:
+                continue
+            try:
+                success = pending.result()
+            except (RuntimeError, OSError, http.client.HTTPException) as error:
+                print(error, flush=True)
+                success = False
+            pending = None
+            if args.once:
+                raise SystemExit(0 if success else 1)
+        elif args.once:
+            return
+        else:
+            time.sleep(10)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass
