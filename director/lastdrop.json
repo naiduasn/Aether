@@ -1,0 +1,39 @@
+{
+  "schema_version": 2,
+  "project": "lastdrop",
+  "duration_seconds": "60",
+  "fps": [24, 1],
+  "sample_rate_hz": 48000,
+  "events": [
+    {"id": "touch", "time_seconds": "10.958333334"},
+    {"id": "discharge", "time_seconds": "40"}
+  ],
+  "bindings": [
+    {"id": "motion", "owner": "aether", "kind": "span", "times_seconds": ["0", "18"]},
+    {"id": "world", "owner": "aether", "kind": "span", "times_seconds": ["18", "42.333333333"]},
+    {"id": "atmosphere", "owner": "aether", "kind": "span", "times_seconds": ["42.333333334", "60"]},
+    {"id": "motion.handle", "owner": "aether", "kind": "span", "times_seconds": ["18", "19"]},
+    {"id": "world.handle", "owner": "aether", "kind": "span", "times_seconds": ["42.333333334", "43"]},
+    {"id": "leaf.release", "owner": "aether", "kind": "point", "times_seconds": ["8"]},
+    {"id": "drop.contact", "owner": "aether", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
+    {"id": "ripple.first", "owner": "aether", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
+    {"id": "drop.impact", "owner": "aether", "kind": "point", "times_seconds": ["11"]},
+    {"id": "slide", "owner": "resonance", "kind": "span", "times_seconds": ["0", "8"]},
+    {"id": "fall", "owner": "resonance", "kind": "span", "times_seconds": ["8", "10.958333334"]},
+    {"id": "piano", "owner": "resonance", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
+    {"id": "splash", "owner": "resonance", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
+    {"id": "storm", "owner": "resonance", "kind": "point", "event": "discharge", "offsets_seconds": ["0"]},
+    {"id": "cloud", "owner": "resonance", "kind": "point", "times_seconds": ["40.666666667"]},
+    {"id": "thunder", "owner": "resonance", "kind": "point", "event": "discharge", "offsets_seconds": ["1.5"]},
+    {"id": "breakthrough", "owner": "resonance", "kind": "point", "times_seconds": ["42.854166667"]},
+    {"id": "space", "owner": "resonance", "kind": "point", "times_seconds": ["49.166666667"]},
+    {"id": "orbital.silence", "owner": "resonance", "kind": "span", "times_seconds": ["54.166666667", "55.166666667"]},
+    {"id": "reveal", "owner": "resonance", "kind": "point", "times_seconds": ["55.166666667"]}
+  ],
+  "checks": {
+    "before": [["storm", "thunder"], ["thunder", "breakthrough"]],
+    "joins": [["piano", "splash"]],
+    "phrases": [["orbital.silence", "reveal"]],
+    "grids": []
+  }
+}

@@ -71,6 +71,7 @@ def coverage(work):
     below = (rays < 0).sum(axis=0)
     print(len(rays), "mirror rays, below before/after", below)
     require(below[0] > 0 and rays[:, 1].min() > 0, "submerged mirror ray")
+    require(np.all(errors[frames.index(576)] < [0.008, 0.005]), "inspect bank coverage")
     require(errors[frames.index(744), 1] < 0.01, "inspect valley coverage")
 
 

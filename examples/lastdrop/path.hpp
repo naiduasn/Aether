@@ -37,4 +37,19 @@ inline Pose evaluate(double t) {
     Vec target = source + Vec{follow * 2.6 * sin(z * .12) + .025 * z * sin(z * .006), 0, z};
     return {{target - forward * focus, forward, focus, curve(t, light)}, source};
 }
+// Integration only. Pitch in projected pixels at the 960-wide gate.
+// Lead the turn around the leaf, then leave room below for the landing.
+inline void track(Camera& c, double t) {
+    static constexpr Key pitch[] = {{145, 0}, {162, 22}, {174, 72}, {188, 114},
+                                    {202, 94}, {215, 74}, {222, 49}, {232, -34},
+                                    {241, -103}, {249, -127}, {255, -113},
+                                    {264, -53}, {274, -14}, {294, 0}};
+    double angle = curve(t * fps, pitch) / (960 * focal);
+    if (angle == 0.)
+        return;
+    Vec f = c.forward;
+    double h = hypot(f.x, f.z);
+    Vec up{-f.x * f.y / h, h, -f.z * f.y / h};
+    c.forward = f * cos(angle) - up * sin(angle);
+}
 } // namespace drop

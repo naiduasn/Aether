@@ -1,0 +1,296 @@
+{
+  "format": "lastdrop.picture.1",
+  "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+  "frames": 1440,
+  "fps": [
+    24,
+    1
+  ],
+  "consumed": {
+    "motion": {
+      "kind": "span",
+      "points": [
+        {
+          "seconds": [
+            0,
+            1
+          ],
+          "frame": 0
+        },
+        {
+          "seconds": [
+            18,
+            1
+          ],
+          "frame": 432
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        0,
+        432
+      ]
+    },
+    "world": {
+      "kind": "span",
+      "points": [
+        {
+          "seconds": [
+            18,
+            1
+          ],
+          "frame": 432
+        },
+        {
+          "seconds": [
+            42333333333,
+            1000000000
+          ],
+          "frame": 1015
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        432,
+        1016
+      ]
+    },
+    "atmosphere": {
+      "kind": "span",
+      "points": [
+        {
+          "seconds": [
+            21166666667,
+            500000000
+          ],
+          "frame": 1016
+        },
+        {
+          "seconds": [
+            60,
+            1
+          ],
+          "frame_end_exclusive": 1440
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        1016,
+        1440
+      ]
+    },
+    "motion.handle": {
+      "kind": "span",
+      "points": [
+        {
+          "seconds": [
+            18,
+            1
+          ],
+          "frame": 432
+        },
+        {
+          "seconds": [
+            19,
+            1
+          ],
+          "frame": 456
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        432,
+        456
+      ]
+    },
+    "world.handle": {
+      "kind": "span",
+      "points": [
+        {
+          "seconds": [
+            21166666667,
+            500000000
+          ],
+          "frame": 1016
+        },
+        {
+          "seconds": [
+            43,
+            1
+          ],
+          "frame": 1032
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        1016,
+        1032
+      ]
+    },
+    "leaf.release": {
+      "kind": "point",
+      "points": [
+        {
+          "seconds": [
+            8,
+            1
+          ],
+          "frame": 192
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        192,
+        193
+      ]
+    },
+    "drop.contact": {
+      "kind": "point",
+      "points": [
+        {
+          "seconds": [
+            5479166667,
+            500000000
+          ],
+          "frame": 263
+        }
+      ],
+      "owner": "aether",
+      "event": "touch",
+      "offsets_seconds": [
+        [
+          0,
+          1
+        ]
+      ],
+      "frame_range": [
+        263,
+        264
+      ]
+    },
+    "ripple.first": {
+      "kind": "point",
+      "points": [
+        {
+          "seconds": [
+            5479166667,
+            500000000
+          ],
+          "frame": 263
+        }
+      ],
+      "owner": "aether",
+      "event": "touch",
+      "offsets_seconds": [
+        [
+          0,
+          1
+        ]
+      ],
+      "frame_range": [
+        263,
+        264
+      ]
+    },
+    "drop.impact": {
+      "kind": "point",
+      "points": [
+        {
+          "seconds": [
+            11,
+            1
+          ],
+          "frame": 264
+        }
+      ],
+      "owner": "aether",
+      "frame_range": [
+        264,
+        265
+      ]
+    }
+  },
+  "parts": {
+    "motion": {
+      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "frames": [
+        0,
+        432
+      ],
+      "handle": [
+        432,
+        456
+      ],
+      "render_seconds": 136.49118137499318,
+      "rgba_sha256": "5deffef4438293b8ccb7f703983a8d0db6c9d680579ec326015458207d18df80",
+      "trace_sha256": "e30bb1e748c993de4afce1a9d40120f0f7bfc4004c8098b602cb5ce75985a5f1",
+      "metal_sha256": "c8fec2216dc02472c565a562c022e1fea3fae71532f4ffb185f1b6d0d484757b",
+      "handle_sha256": "62c54e2c792405d2e6fae3274e2957a722e209a395014d0e6cd6d1f092b413fe"
+    },
+    "world": {
+      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "frames": [
+        432,
+        1016
+      ],
+      "handle": [
+        1016,
+        1032
+      ],
+      "render_seconds": 218.9737575838808,
+      "rgba_sha256": "56d59f887ad25703b2394107301001e18e6e804e0b05a0d09c0c0af0f2f2ddd9",
+      "trace_sha256": "90d342414ce6ba74c82f06aaad8a33d3b002852b972f5189e3ada81924b5f333",
+      "metal_sha256": "8b6d2744ba417d6b465bd66908d212ec8c48de52143bc0224a03c5f35e7e9764",
+      "handle_sha256": "57db17a8914be7b8baf07b5dcf12c61b844ce59c10f9bef9625191a94bd4cba2"
+    },
+    "atmosphere": {
+      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "frames": [
+        1016,
+        1440
+      ],
+      "handle": [
+        1440,
+        1440
+      ],
+      "render_seconds": 28.787546332925558,
+      "rgba_sha256": "21b01174bada82457b844f7b8c07cc51471cb3027e7bf37af1c0ca87416b924f",
+      "trace_sha256": "b2da40334125a6b6e689ecef004c15e621ea0a3b5cfb80458bd84590630f33e9",
+      "metal_sha256": "dd2e068766b1f7ef9820cb922aa68c4909d3c2ec6e27f8fed531922abcfaa20a",
+      "handle_sha256": null
+    }
+  },
+  "cold_render_seconds": 386.072349708993,
+  "assembly_seconds": 16.37159145786427,
+  "flight_sha256": "ad02870547aad51e9bc96588d2fff1183ad4722ba2f84359b3518d650ed0e3fc",
+  "decoded": {
+    "count": 1440,
+    "pts": "i/24",
+    "duration": "1/24",
+    "peak_sampled_mae": 1.759933590888977,
+    "min_delta": 0.03408478441127695,
+    "max_delta": 19.579503524046434,
+    "peak_frame": 416,
+    "joins": {
+      "432": [
+        18.65166355721393,
+        18.487461131840796,
+        18.264650704809288,
+        18.148237976782752,
+        17.99141531923715
+      ],
+      "1016": [
+        1.3429182213930348,
+        1.3668040008291873,
+        1.363668635986733,
+        1.3957400497512438,
+        1.4267438847429519
+      ]
+    },
+    "hush_mean_y_range": [
+      108.13275808457712,
+      121.43813743781095
+    ]
+  },
+  "frames_sha256": "e022f10b9775d8a5a82374e55a6531b10fb6e28da89a0082a3ad04b299ea5201"
+}

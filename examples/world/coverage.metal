@@ -1,18 +1,18 @@
 // Diagnostic kernel. Use a quarter step along the same ray, retaining the
 // production footprint. Check for gross first-hit errors before and after trees.
 #undef picture
-float referenceDepth(float3 eye, float3 ray, float limit) {
+float referenceDepth(float3 eye, float3 ray, float limit, float cone) {
     Valley v;
     float lo = 0., t = .001;
     for (int i = 0; i < 12000; ++i) {
         float3 p = eye + t * ray;
-        float width = max(.0005, t / 1008.);
+        float width = max(.0005, t * cone);
         float gap = p.y - v(p.xz, width);
         if (gap <= 0.) {
             for (int j = 0; j < 10; ++j) {
                 float m = .5 * (lo + t);
                 float3 q = eye + m * ray;
-                if (q.y > v(q.xz, max(.0005, m / 1008.)))
+                if (q.y > v(q.xz, max(.0005, m * cone)))
                     lo = m;
                 else
                     t = m;
@@ -38,7 +38,7 @@ kernel void picture(device float4* out [[buffer(0)]], constant Params& p [[buffe
     float water = d.y < 0. ? -eye.y / d.y : faraway;
     float limit = min(9000., water);
     float a = traceHeight(Valley{}, eye, d, limit, 1. / 1008., 680);
-    float b = referenceDepth(eye, d, limit);
+    float b = referenceDepth(eye, d, limit, 1. / 1008.);
     float groundError = b < 0. ? -1. : abs(a - b) / b;
     forest(eye, d, a, eye);
     forest(eye, d, b, eye);
@@ -47,7 +47,18 @@ kernel void picture(device float4* out [[buffer(0)]], constant Params& p [[buffe
         float2 q = (eye + d * water).xz;
         float time = p.source.w;
         float3 n = waveNormal(q + float2(0, .23 * time), q, time, water / 1008.);
+#ifdef REFLECTION_PROBE
+        float3 r = mirrorRay(d, n), o = float3(q.x, .003, q.y);
+        out[pixel.x + 240 * pixel.y] = float4(referenceDepth(o, r, 120., .006),
+            traceHeight(Valley{}, o, r, 120., .006, 120),
+            traceHeight(Valley{}, o, r, 120., .006, 600), 1.);
+        return;
+#endif
         elevations = float2(reflect(d, n).y, mirrorRay(d, n).y);
     }
+#ifdef REFLECTION_PROBE
+    out[pixel.x + 240 * pixel.y] = 0.;
+#else
     out[pixel.x + 240 * pixel.y] = float4(groundError, abs(a - b) / b, elevations);
+#endif
 }

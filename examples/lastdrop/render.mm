@@ -78,7 +78,8 @@ int main(int argc, char** argv) {
         bool control = argc == 6 && !strcmp(argv[5], "--world-float");
         bool airPairs = argc == 6 && !strcmp(argv[5], "--atmosphere-pairs");
         bool pairs = airPairs || (argc == 6 && !strcmp(argv[5], "--boundary-pairs"));
-        bool atmosphere = airPairs || (argc == 6 && !strcmp(argv[5], "--atmosphere"));
+        bool tracked = argc == 6 && !strcmp(argv[5], "--tracked");
+        bool atmosphere = tracked || airPairs || (argc == 6 && !strcmp(argv[5], "--atmosphere"));
         if (argc != 5 && !control && !pairs && !atmosphere)
             return 1;
         int first = atoi(argv[1]), end = atoi(argv[2]), stride = atoi(argv[3]);
@@ -150,6 +151,8 @@ int main(int argc, char** argv) {
                 int frame = pass / copies;
                 double t = (frame + .5) / fps;
                 auto [c, source] = evaluate(control ? double(float(t)) : t);
+                if (tracked)
+                    track(c, t);
                 Space local(c);
                 if (pairs) {
                     // Same shutter and scene twice. Only the snapped grid changes.

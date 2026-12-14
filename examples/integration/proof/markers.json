@@ -1,0 +1,64 @@
+{
+  "format": "aether.motion.1",
+  "fps": [
+    24,
+    1
+  ],
+  "sample_rate_hz": 48000,
+  "origin": "Cinema pole, +X right +Y up +Z forward",
+  "clock": "frame start",
+  "markers": {
+    "leaf.release": {
+      "frame": 192,
+      "sample": 384000,
+      "seconds": [
+        8,
+        1
+      ],
+      "position_mm": [
+        0.0,
+        55.0,
+        0.0
+      ]
+    },
+    "drop.contact": {
+      "frame": 263,
+      "sample": 526000,
+      "seconds": [
+        263,
+        24
+      ],
+      "position_mm": [
+        2.0,
+        0.0,
+        0.0
+      ]
+    },
+    "ripple.first": {
+      "frame": 263,
+      "sample": 526000,
+      "seconds": [
+        263,
+        24
+      ],
+      "position_mm": [
+        2.0,
+        0.0,
+        0.0
+      ]
+    },
+    "drop.impact": {
+      "frame": 264,
+      "sample": 528000,
+      "seconds": [
+        11,
+        1
+      ],
+      "position_mm": [
+        2.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

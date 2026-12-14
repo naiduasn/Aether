@@ -112,9 +112,11 @@ Before final assembly, add a depth comparison for reflected rays around frames 5
 
 ### 0.8 · Integration
 
-Assemble the continuous journey using Director's frame ranges. Report the frame IDs, timeline revision and consumed cues for sound review. Keep standalone silent rendering available.
+[Play The Last Drop](../../../examples/integration/proof/flight.mp4) · [Clay above Integration](../../../examples/integration/proof/compare.mp4) · [Rebuild and inspect the evidence](../../../examples/integration/)
 
-**Proof** — Time the full preview against the 20-second target. Check the water impact, storm and orbital silence. Estimate production cost from the measured time and frame count of each segment.
+**Picture proof.** Director’s [provisional timeline](../../../director/lastdrop.json) selects Motion [0,432), World [432,1016) and Atmosphere [1016,1440). Both raw overlaps match. The silent preview decodes to 1,440 consecutive 24 fps frames. The [sound handoff](../../../examples/integration/proof/sound.json) places first touch, piano and splash at 526000, one frame before centroid crossing. Storm, delayed thunder and orbital silence still need review against the mix.
+
+**Cost.** Fresh rendering and assembly totalled 402.44 s on M2. Reusing all raw frames took 10.02 s through silent encode. The 20-second iteration target with changed audio remains open. [Production estimates and limits](../../../examples/integration/#joins-and-cost) are planning models only.
 
 ### 1.0 · Production
 

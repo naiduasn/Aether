@@ -24,8 +24,11 @@ def build(directory, render=False):
     return exe
 
 
-def export(directory):
-    rows = subprocess.check_output([build(directory)], text=True).splitlines()
+def export(directory, *, tracked=False):
+    args = [build(directory)]
+    if tracked:
+        args.append("--tracked")
+    rows = subprocess.check_output(args, text=True).splitlines()
     focal, impact = rows[0].split()
     impact = int(impact)
     knots = [list(map(float, row.split())) for row in rows[1:]]
