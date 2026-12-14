@@ -17,7 +17,7 @@ from examples.world.run import shader
 
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE.parents[1] / "director/lastdrop.json"
-PIN = "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f"
+PIN = "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
 SIZE = 960 * 402 * 4
 PARTS = ("motion", "world", "atmosphere")
 

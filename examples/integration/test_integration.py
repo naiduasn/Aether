@@ -86,6 +86,10 @@ class Film(unittest.TestCase):
             ranges(self.cut)
 
     def test_sound(self):
+        spans = self.cut["cues"]
+        self.assertEqual(spans["fall"]["frame_range"], [192, 263])
+        self.assertEqual(spans["orbital.silence"]["frame_range"], [1300, 1324])
+        self.assertEqual(spans["reveal"]["points"][0]["frame"], 1324)
         handoff = sound(self.cut)
         cues = handoff["cues"]
         self.assertEqual(cues["slide"], [0, 384000])

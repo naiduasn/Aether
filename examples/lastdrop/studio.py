@@ -6,7 +6,7 @@ Both versions use the same four pre-master stem files and clay picture. B raises
 
 Cues come from the Cinema export through Director's Clock (`python3 -S run.py export DIR`): leaf release at
 384,000, first underside contact at 518,000 and the drop.impact marker at 528,000, the music's landing. They are
-the clay animatic's, provisional until Director exports The Last Drop. They are not the Motion phase's contact.
+the clay animatic's cues. Integration puts Motion contact and the music landing at sample 526,000.
 """
 
 import argparse

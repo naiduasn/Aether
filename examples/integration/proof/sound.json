@@ -1,6 +1,6 @@
 {
   "format": "lastdrop.sound.1",
-  "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+  "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
   "provisional": true,
   "fps": [
     24,
@@ -69,8 +69,8 @@
     ]
   },
   "sha256": {
-    "flight.mp4": "ad02870547aad51e9bc96588d2fff1183ad4722ba2f84359b3518d650ed0e3fc",
-    "camera.json.gz": "78f135a9dda2161d9530569148cd86be09756942ef1f936615e7817d22cf1e2c",
+    "flight.mp4": "e00ac93bf6d05f096628fcff1d65624c3391b8a315204ad3e033c9a84745e7c6",
+    "camera.json.gz": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
     "trajectory.json": "2fc70e538ed401b40522395fd3b38759d1f0baaba7cb0dae9faea98f522a5297",
     "markers.json": "a885ba939209ffbed8a0224688636817c06863c8c20b38a49c8bd3af8a48e526"
   }

@@ -1,6 +1,6 @@
 {
   "format": "lastdrop.picture.1",
-  "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+  "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
   "frames": 1440,
   "fps": [
     24,
@@ -212,7 +212,7 @@
   },
   "parts": {
     "motion": {
-      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
       "frames": [
         0,
         432
@@ -225,10 +225,11 @@
       "rgba_sha256": "5deffef4438293b8ccb7f703983a8d0db6c9d680579ec326015458207d18df80",
       "trace_sha256": "e30bb1e748c993de4afce1a9d40120f0f7bfc4004c8098b602cb5ce75985a5f1",
       "metal_sha256": "c8fec2216dc02472c565a562c022e1fea3fae71532f4ffb185f1b6d0d484757b",
+      "rendered_revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
       "handle_sha256": "62c54e2c792405d2e6fae3274e2957a722e209a395014d0e6cd6d1f092b413fe"
     },
     "world": {
-      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
       "frames": [
         432,
         1016
@@ -241,10 +242,11 @@
       "rgba_sha256": "56d59f887ad25703b2394107301001e18e6e804e0b05a0d09c0c0af0f2f2ddd9",
       "trace_sha256": "90d342414ce6ba74c82f06aaad8a33d3b002852b972f5189e3ada81924b5f333",
       "metal_sha256": "8b6d2744ba417d6b465bd66908d212ec8c48de52143bc0224a03c5f35e7e9764",
+      "rendered_revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
       "handle_sha256": "57db17a8914be7b8baf07b5dcf12c61b844ce59c10f9bef9625191a94bd4cba2"
     },
     "atmosphere": {
-      "revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
+      "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
       "frames": [
         1016,
         1440
@@ -257,12 +259,13 @@
       "rgba_sha256": "21b01174bada82457b844f7b8c07cc51471cb3027e7bf37af1c0ca87416b924f",
       "trace_sha256": "b2da40334125a6b6e689ecef004c15e621ea0a3b5cfb80458bd84590630f33e9",
       "metal_sha256": "dd2e068766b1f7ef9820cb922aa68c4909d3c2ec6e27f8fed531922abcfaa20a",
+      "rendered_revision": "ca29576d3964f1194a224bb335755046fee999e616ea5625166eea8414c9d89f",
       "handle_sha256": null
     }
   },
   "cold_render_seconds": 386.072349708993,
-  "assembly_seconds": 16.37159145786427,
-  "flight_sha256": "ad02870547aad51e9bc96588d2fff1183ad4722ba2f84359b3518d650ed0e3fc",
+  "assembly_seconds": 49.38740979204886,
+  "flight_sha256": "e00ac93bf6d05f096628fcff1d65624c3391b8a315204ad3e033c9a84745e7c6",
   "decoded": {
     "count": 1440,
     "pts": "i/24",

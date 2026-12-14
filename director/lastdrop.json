@@ -19,7 +19,7 @@
     {"id": "ripple.first", "owner": "aether", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
     {"id": "drop.impact", "owner": "aether", "kind": "point", "times_seconds": ["11"]},
     {"id": "slide", "owner": "resonance", "kind": "span", "times_seconds": ["0", "8"]},
-    {"id": "fall", "owner": "resonance", "kind": "span", "times_seconds": ["8", "10.958333334"]},
+    {"id": "fall", "owner": "resonance", "kind": "span", "times_seconds": ["8", "10.958333333"]},
     {"id": "piano", "owner": "resonance", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
     {"id": "splash", "owner": "resonance", "kind": "point", "event": "touch", "offsets_seconds": ["0"]},
     {"id": "storm", "owner": "resonance", "kind": "point", "event": "discharge", "offsets_seconds": ["0"]},
@@ -27,7 +27,7 @@
     {"id": "thunder", "owner": "resonance", "kind": "point", "event": "discharge", "offsets_seconds": ["1.5"]},
     {"id": "breakthrough", "owner": "resonance", "kind": "point", "times_seconds": ["42.854166667"]},
     {"id": "space", "owner": "resonance", "kind": "point", "times_seconds": ["49.166666667"]},
-    {"id": "orbital.silence", "owner": "resonance", "kind": "span", "times_seconds": ["54.166666667", "55.166666667"]},
+    {"id": "orbital.silence", "owner": "resonance", "kind": "span", "times_seconds": ["54.166666667", "55.166666666"]},
     {"id": "reveal", "owner": "resonance", "kind": "point", "times_seconds": ["55.166666667"]}
   ],
   "checks": {
