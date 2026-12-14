@@ -1,0 +1,446 @@
+{
+  "plain": [
+    {
+      "frame": 431,
+      "key": "ec8695fc233834ab709328a7feb4cbcfc8f1112165c9a86783be8420889fd13d",
+      "reused": false,
+      "pixels": "18bc1ae5ccd4707463acbd6ce5ccb5f7e821af4c1478502e7399599a8b06c410",
+      "sha256": "532af0caaf988feecf50ed24d953e26b64fbf6dc8124f05818284b19d0f4bd15",
+      "provenance": {
+        "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+        "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+        "batch": 1,
+        "part": "motion",
+        "frames": [
+          0,
+          432
+        ],
+        "handle": [
+          432,
+          456
+        ]
+      },
+      "seconds": 1.2720836250009597,
+      "witness": false
+    },
+    {
+      "frame": 432,
+      "key": "05a7478c7b9cb33206febc359e6f2571b3c70ee0d44b2caf0831abc3b58c5a67",
+      "reused": false,
+      "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+      "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+      "provenance": {
+        "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+        "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+        "batch": 1,
+        "part": "motion",
+        "frames": [
+          0,
+          432
+        ],
+        "handle": [
+          432,
+          456
+        ]
+      },
+      "seconds": 1.2025522500007355,
+      "witness": true
+    },
+    {
+      "frame": 432,
+      "key": "b095fda9eefe17d3508cba14ed5343f2b69daa437a222ffcea37af45dab75840",
+      "reused": false,
+      "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+      "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+      "provenance": {
+        "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+        "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+        "batch": 1,
+        "part": "world",
+        "frames": [
+          432,
+          1016
+        ],
+        "handle": [
+          1016,
+          1032
+        ]
+      },
+      "seconds": 1.0970544159972633,
+      "witness": false
+    }
+  ],
+  "cold": {
+    "elapsed_s": 4.772585209000681,
+    "encoding_s": null,
+    "gpu_overlap_s": null,
+    "gpu_utilization": null,
+    "incoming_fps": 0.41906009267852856,
+    "rows": [
+      {
+        "cache_s": 1.708300260361284e-05,
+        "exr_s": 0.09905029099900275,
+        "frame": 431,
+        "gpu_s": 1.081519,
+        "key": "ec8695fc233834ab709328a7feb4cbcfc8f1112165c9a86783be8420889fd13d",
+        "native_s": 1.1634358339979372,
+        "part": "motion",
+        "pixels": "18bc1ae5ccd4707463acbd6ce5ccb5f7e821af4c1478502e7399599a8b06c410",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            0,
+            432
+          ],
+          "handle": [
+            432,
+            456
+          ],
+          "part": "motion",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.0011469580022094306,
+        "reused": false,
+        "seconds": 1.2839242499976535,
+        "sha256": "532af0caaf988feecf50ed24d953e26b64fbf6dc8124f05818284b19d0f4bd15",
+        "witness": false
+      },
+      {
+        "cache_s": 2.1500000002561137e-05,
+        "exr_s": 0.10057025000060094,
+        "frame": 432,
+        "gpu_s": 1.083115,
+        "key": "05a7478c7b9cb33206febc359e6f2571b3c70ee0d44b2caf0831abc3b58c5a67",
+        "native_s": 1.1822138749994338,
+        "part": "motion",
+        "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            0,
+            432
+          ],
+          "handle": [
+            432,
+            456
+          ],
+          "part": "motion",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.0008395830009249039,
+        "reused": false,
+        "seconds": 1.2919068330011214,
+        "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+        "witness": true
+      },
+      {
+        "cache_s": 1.2499996955739334e-05,
+        "exr_s": 0.11227987500024028,
+        "frame": 432,
+        "gpu_s": 0.935797,
+        "key": "b095fda9eefe17d3508cba14ed5343f2b69daa437a222ffcea37af45dab75840",
+        "native_s": 1.0201319999978296,
+        "part": "world",
+        "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            432,
+            1016
+          ],
+          "handle": [
+            1016,
+            1032
+          ],
+          "part": "world",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.0008740839948586654,
+        "reused": false,
+        "seconds": 1.1414956670014362,
+        "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+        "witness": false
+      }
+    ],
+    "scenes": {
+      "motion": {
+        "exr_s": {
+          "median": 0.09981027049980185,
+          "n": 2,
+          "p95": 0.10057025000060094
+        },
+        "gpu_s": {
+          "median": 1.082317,
+          "n": 2,
+          "p95": 1.083115
+        },
+        "native_s": {
+          "median": 1.1728248544986855,
+          "n": 2,
+          "p95": 1.1822138749994338
+        },
+        "seconds": {
+          "median": 1.2879155414993875,
+          "n": 2,
+          "p95": 1.2919068330011214
+        }
+      },
+      "world": {
+        "exr_s": {
+          "median": 0.11227987500024028,
+          "n": 1,
+          "p95": 0.11227987500024028
+        },
+        "gpu_s": {
+          "median": 0.935797,
+          "n": 1,
+          "p95": 0.935797
+        },
+        "native_s": {
+          "median": 1.0201319999978296,
+          "n": 1,
+          "p95": 1.0201319999978296
+        },
+        "seconds": {
+          "median": 1.1414956670014362,
+          "n": 1,
+          "p95": 1.1414956670014362
+        }
+      }
+    },
+    "spec": {
+      "batch": 1,
+      "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+      "fps": [
+        24,
+        1
+      ],
+      "incoming": 2,
+      "parts": {
+        "atmosphere": [
+          1016,
+          1440,
+          1440
+        ],
+        "motion": [
+          0,
+          432,
+          456
+        ],
+        "world": [
+          432,
+          1016,
+          1032
+        ]
+      },
+      "picture": "a3e27d4b36805d01a122122cec111058386c0d6f575d94f25ca0ecdb2874bb2d",
+      "range": [
+        431,
+        433
+      ],
+      "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+      "shaders": {
+        "motion": "3f54ad5e7adb6cc90deb26b34b5a1a7838ee3c719fb8e83fd39d4ebc8b07f9a1",
+        "world": "d7484d6ba5c6b017ebc36027602901099d911b472ef3468c8fa0d06f5e1eaf41"
+      },
+      "shared": {
+        "adapter": "bcffddf92384c0cb41f3f7fc4ba8d4f5f99cda862309627fc32049ea1fb55b81",
+        "channels": [
+          "B",
+          "G",
+          "R"
+        ],
+        "driver": "d6bb85792b6c89a5e3531a9b8570e5d5d5a6d70774269e26c90b8c6187ff78cf",
+        "format": "5d90746d8e2b837a5b6b3d3a9eb851e65ab50d315efd75ca51ae2ab542590414",
+        "fps": [
+          24,
+          1
+        ],
+        "height": 804,
+        "host": "421e12d96dc786f89b63a5e6447c523c3833cc006759f5a89c7d0f9d0ded0ba9",
+        "os": "26B131",
+        "picture": "a3e27d4b36805d01a122122cec111058386c0d6f575d94f25ca0ecdb2874bb2d",
+        "renderer": "Apple M2 MSL=196610 math=0 clang=21.0.0 (clang-2100.4.1.1) flags=-O3 -std=c++17 -Iengine -Wall -Wextra -fobjc-arc",
+        "sampler": "philox4x32-10-v1",
+        "seed": 15,
+        "shutter": "0",
+        "spp": 2,
+        "volume": "578e3728d230ed0ffa7ba1f371d315d03d68cf1aaa6ab4483692c6d31ea5aef3",
+        "width": 1920
+      },
+      "witnesses": 1
+    },
+    "stages": {
+      "manifests_s": 0.5486884999991162,
+      "render_s": 3.8808014999995066,
+      "verify_s": 0.2517663749968051
+    }
+  },
+  "warm": {
+    "elapsed_s": 1.1510394580000138,
+    "encoding_s": null,
+    "gpu_overlap_s": null,
+    "gpu_utilization": null,
+    "incoming_fps": 1.7375598951882116,
+    "rows": [
+      {
+        "cache_s": 0.08195483300005435,
+        "exr_s": null,
+        "frame": 431,
+        "gpu_s": null,
+        "key": "ec8695fc233834ab709328a7feb4cbcfc8f1112165c9a86783be8420889fd13d",
+        "native_s": null,
+        "part": "motion",
+        "pixels": "18bc1ae5ccd4707463acbd6ce5ccb5f7e821af4c1478502e7399599a8b06c410",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            0,
+            432
+          ],
+          "handle": [
+            432,
+            456
+          ],
+          "part": "motion",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.0008204999976442195,
+        "reused": true,
+        "seconds": 0.09503612499975134,
+        "sha256": "532af0caaf988feecf50ed24d953e26b64fbf6dc8124f05818284b19d0f4bd15",
+        "witness": false
+      },
+      {
+        "cache_s": 0.0835809580021305,
+        "exr_s": null,
+        "frame": 432,
+        "gpu_s": null,
+        "key": "05a7478c7b9cb33206febc359e6f2571b3c70ee0d44b2caf0831abc3b58c5a67",
+        "native_s": null,
+        "part": "motion",
+        "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            0,
+            432
+          ],
+          "handle": [
+            432,
+            456
+          ],
+          "part": "motion",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.0008525829980499111,
+        "reused": true,
+        "seconds": 0.0846502500025963,
+        "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+        "witness": true
+      },
+      {
+        "cache_s": 0.08038320800187648,
+        "exr_s": null,
+        "frame": 432,
+        "gpu_s": null,
+        "key": "b095fda9eefe17d3508cba14ed5343f2b69daa437a222ffcea37af45dab75840",
+        "native_s": null,
+        "part": "world",
+        "pixels": "0895099a3f5d4beeae49ae54048404a59a817d795c35a26a5f6f6688f11cee60",
+        "provenance": {
+          "batch": 1,
+          "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+          "frames": [
+            432,
+            1016
+          ],
+          "handle": [
+            1016,
+            1032
+          ],
+          "part": "world",
+          "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356"
+        },
+        "records_s": 0.000764959000662202,
+        "reused": true,
+        "seconds": 0.08151441699737916,
+        "sha256": "eb668d40d1935b6c792eb5ac7ae84e7b958624f2d868912955fc99f189dc8a30",
+        "witness": false
+      }
+    ],
+    "scenes": {},
+    "spec": {
+      "batch": 1,
+      "camera": "838feb95c6a47356fe2536fe820b57529aadacfe0383fd4d84e760fd1406b271",
+      "fps": [
+        24,
+        1
+      ],
+      "incoming": 2,
+      "parts": {
+        "atmosphere": [
+          1016,
+          1440,
+          1440
+        ],
+        "motion": [
+          0,
+          432,
+          456
+        ],
+        "world": [
+          432,
+          1016,
+          1032
+        ]
+      },
+      "picture": "a3e27d4b36805d01a122122cec111058386c0d6f575d94f25ca0ecdb2874bb2d",
+      "range": [
+        431,
+        433
+      ],
+      "revision": "6bcaaee8faaef87dbf7d4a2e5ef33c1eca60aaa7ca0e1f1ae3c8e78cfbbbd356",
+      "shaders": {
+        "motion": "3f54ad5e7adb6cc90deb26b34b5a1a7838ee3c719fb8e83fd39d4ebc8b07f9a1",
+        "world": "d7484d6ba5c6b017ebc36027602901099d911b472ef3468c8fa0d06f5e1eaf41"
+      },
+      "shared": {
+        "adapter": "bcffddf92384c0cb41f3f7fc4ba8d4f5f99cda862309627fc32049ea1fb55b81",
+        "channels": [
+          "B",
+          "G",
+          "R"
+        ],
+        "driver": "d6bb85792b6c89a5e3531a9b8570e5d5d5a6d70774269e26c90b8c6187ff78cf",
+        "format": "5d90746d8e2b837a5b6b3d3a9eb851e65ab50d315efd75ca51ae2ab542590414",
+        "fps": [
+          24,
+          1
+        ],
+        "height": 804,
+        "host": "421e12d96dc786f89b63a5e6447c523c3833cc006759f5a89c7d0f9d0ded0ba9",
+        "os": "26B131",
+        "picture": "a3e27d4b36805d01a122122cec111058386c0d6f575d94f25ca0ecdb2874bb2d",
+        "renderer": "Apple M2 MSL=196610 math=0 clang=21.0.0 (clang-2100.4.1.1) flags=-O3 -std=c++17 -Iengine -Wall -Wextra -fobjc-arc",
+        "sampler": "philox4x32-10-v1",
+        "seed": 15,
+        "shutter": "0",
+        "spp": 2,
+        "volume": "578e3728d230ed0ffa7ba1f371d315d03d68cf1aaa6ab4483692c6d31ea5aef3",
+        "width": 1920
+      },
+      "witnesses": 1
+    },
+    "stages": {
+      "manifests_s": 0.3282446670018544,
+      "render_s": 0.47006183299890836,
+      "verify_s": 0.2543499999992491
+    }
+  }
+}
