@@ -1,0 +1,17 @@
+type,id,title,binding,scheduled_sample,delay_samples,first_sample,end_sample,frame,seconds,stem,notes
+music,M1,Leaf,piano,526000,0,45080,744864,22,0.939167,"music, reverb","piano, harp-piano, violas, cello; 72 bpm; final D on the splash; melody final D at 526000; 80 notes"
+music,M2,River,world (span start),1104000,0,682713,1281600,341,14.223187,"music, reverb",violins over spiccato celli and piano drops; 96 bpm; motif enters on the join; melody final D at 1104000; 102 notes
+music,M3,Valley,storm,1920000,0,1246713,2160000,623,25.973188,"music, reverb","cellos over piano, high violins, low cello; 60 bpm; F sharp to B minor; melody final D at 1920000; 85 notes"
+music,M4,Ascent,reveal,2648000,0,1921688,2867986,960,40.035167,"music, reverb","R0.6 Ascent, seed 1: storm pulse, trombones, horn, hush, final D on the limb; melody final D at 2648000; 101 notes"
+effect,leaf.slide,leaf.slide,slide,0,0,1,384000,0,0.000021,effects,Motion trajectory speed
+effect,leaf.release,leaf.release,leaf.release,384000,0,384001,422400,192,8.000021,effects,
+effect,bead.fall,bead.fall,fall,384000,0,384001,526000,192,8.000021,effects,Motion trajectory speed
+effect,bead.contact,bead.contact,splash,526000,0,526000,540400,263,10.958333,effects,
+effect,storm.thunder,storm.thunder,thunder,1920000,72000,1992001,2328000,996,41.500021,effects,"off-screen discharge, fixed editorial delay applied once, no visible flash"
+ambience,water.near,water.near,camera height,0,0,0,1103621,0,0.000000,ambience,peak gain 0.0700 at 0.00 s
+ambience,water.river,water.river,camera height,0,0,757913,2056942,378,15.789854,ambience,peak gain 0.0850 at 18.00 s
+ambience,air.breeze,air.breeze,camera height,0,0,0,1823196,0,0.000000,ambience,peak gain 0.0500 at 0.00 s
+ambience,air.high,air.high,camera height,0,0,1402478,2292341,701,29.218292,ambience,peak gain 0.1100 at 40.66 s
+marker,drop.impact,centre crossing,drop.impact,528000,0,528000,,264,11.000000,,separate from the splash; nothing scheduled here
+silence,orbital.silence,hush,orbital.silence,2600000,0,2600000,2648000,1300,54.166667,all,exact zero in every stem; music fades over the 12000 samples before
+marker,reveal,limb reveal,reveal,2648000,0,2648000,,1324,55.166667,"music, reverb",horn and trombones take the final D

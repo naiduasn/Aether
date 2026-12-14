@@ -336,6 +336,50 @@ class Studio(unittest.TestCase):
         self.assertIsNone(studio.lag(x, late))
         self.assertEqual(studio.lag(x, late, 5000), 5000)
 
+    def test_match_reports_strength_and_refuses_unrelated_clips(self):
+        rng = np.random.default_rng(5)
+        x = rng.standard_normal((24000, 2))
+        r = studio.match(x, np.roll(x, 37, axis=0))
+        self.assertEqual((r["offset"], r["accepted"]), (37, True))
+        self.assertGreater(r["strength"], 0.99)
+        noisy = studio.match(x, x + 2 * rng.standard_normal(x.shape))  # same clip under 2x noise: weak
+        self.assertLess(noisy["strength"], 0.5)
+        self.assertEqual((noisy["offset"], noisy["accepted"]), (None, False))
+        self.assertGreater(studio.match(x, x + 2 * rng.standard_normal(x.shape), minimum=0.3)["strength"], 0.4)
+        unrelated = studio.match(x, rng.standard_normal((24000, 2)))
+        self.assertFalse(unrelated["accepted"])
+        self.assertIsNone(unrelated["offset"])
+        self.assertEqual(studio.match(x, -x), {"offset": None, "strength": None, "accepted": False})
+        with self.assertRaises(ValueError):
+            studio.match(x, x, minimum=0)
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "file checks use FFmpeg")
+    def test_check_file_names_valid_bits_and_refuses_anything_but_full_width_pcm(self):
+        tone = 0.5 * np.sin(2 * np.pi * 1000 * np.arange(4800) / 48000)[:, None].repeat(2, axis=1)
+        with tempfile.TemporaryDirectory() as d:
+            full, short = Path(d) / "full.wav", Path(d) / "short.wav"
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=1000:d=0.1", "-ac", "2",
+                            "-c:a", "pcm_s24le", str(full)], check=True)  # WAVE_FORMAT_EXTENSIBLE
+            data = bytearray(full.read_bytes())
+            self.assertEqual(studio.wav_format(full)["valid_bits"], 24)
+            data[38:40] = (20).to_bytes(2, "little")  # wValidBitsPerSample: 20 bits in 24-bit storage
+            short.write_bytes(bytes(data))
+            self.assertEqual(studio.wav_format(short) | {"valid_bits": 24}, studio.wav_format(full))
+            self.assertEqual(studio.check_file(full, pcm_bits=24)["format"],
+                             {"codec": "pcm_s24le", "storage_bits": 24, "valid_bits": 24, "endpoints": "counted"})
+            self.assertEqual(studio.check_file(short)["format"]["endpoints"], "unsupported: 20 valid bits in 24-bit storage")
+            files = {"short": short}
+            for subtype in ("FLOAT", "PCM_16", "PCM_32"):
+                files[subtype] = Path(d) / f"{subtype}.wav"
+                sf.write(files[subtype], tone, 48000, subtype=subtype)
+            files["aac"] = Path(d) / "x.m4a"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(full), "-c:a", "aac", str(files["aac"])], check=True)
+            self.assertIsNone(studio.wav_format(files["aac"]))
+            self.assertTrue(studio.check_file(files["aac"])["format"]["endpoints"].startswith("unsupported codec aac"))
+            for name, path in files.items():
+                with self.subTest(file=name), self.assertRaisesRegex(ValueError, "full-width 24-bit"):
+                    studio.check_file(path, pcm_bits=24)
+
     def test_tail_distinguishes_a_cut_from_a_short_fade(self):
         cut = np.full((4800, 2), 0.25)
         fade = cut.copy()

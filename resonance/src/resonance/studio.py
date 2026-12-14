@@ -8,10 +8,13 @@ the bus. remix() rebuilds a mix from stem files with per-stem gains, with no acc
 
 check() measures levels, clipping, channel balance, mono compatibility and the tail. loudness() and decode() run
 FFmpeg on a file, so encoded copies can be checked the same way. lag() finds the timing offset between a source
-and its decode.
+and its decode. match() also reports the normalized correlation strength and refuses a weak, unrelated match.
+wav_format() reads a WAV header's storage and valid bits, and check_file(path, pcm_bits=24) refuses anything but
+full-width linear PCM of that precision.
 """
 
 import json
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
@@ -155,8 +158,38 @@ def check(x, rate=RATE, floor_db=-60, *, pcm_bits=None):
     }
 
 
-def check_file(path):
-    """Inspect the first audio stream in its own sample rate and channel layout."""
+def wav_format(path):
+    """A RIFF WAVE header's sample format, channels, rate, storage bits and valid bits, or None for another
+    container. Extensible headers name their valid bits; plain PCM and float headers store every bit."""
+    with open(path, "rb") as f:
+        head = f.read(12)
+        if len(head) < 12 or head[:4] != b"RIFF" or head[8:] != b"WAVE":
+            return None
+        while len(chunk := f.read(8)) == 8:
+            tag, size = chunk[:4], struct.unpack("<I", chunk[4:])[0]
+            if tag != b"fmt ":
+                f.seek(size + (size & 1), 1)
+                continue
+            fmt = f.read(size)
+            if len(fmt) < 16:
+                raise ValueError("truncated WAV fmt chunk")
+            code, channels, rate, _, _, bits = struct.unpack("<HHIIHH", fmt[:16])
+            valid, extensible = bits, code == 0xFFFE
+            if extensible:
+                if len(fmt) < 40:
+                    raise ValueError("truncated WAVE_FORMAT_EXTENSIBLE header")
+                valid = struct.unpack("<H", fmt[18:20])[0] or bits
+                code = struct.unpack("<H", fmt[24:26])[0]  # the first two bytes of the SubFormat GUID
+            kind = {1: "pcm", 3: "float"}.get(code, f"format 0x{code:04x}")
+            return {"format": kind, "extensible": extensible, "channels": channels, "sample_rate_hz": rate,
+                    "storage_bits": bits, "valid_bits": valid}
+    raise ValueError("WAV file has no fmt chunk")
+
+
+def check_file(path, pcm_bits=None):
+    """Inspect the first audio stream in its own sample rate and channel layout.
+    "format" names the codec, storage and valid bits, and whether both endpoint codes can be counted. With pcm_bits,
+    refuse anything but a full-width linear PCM WAV of that precision before measuring."""
     probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
                             "stream=codec_name,channels,sample_rate,bits_per_sample,bits_per_raw_sample",
                             "-of", "json", str(path)], capture_output=True, text=True, check=True)
@@ -164,17 +197,33 @@ def check_file(path):
     if not streams:
         raise ValueError("file has no audio")
     stream = streams[0]
-    rate, channels = int(stream["sample_rate"]), stream["channels"]
-    bits = None
-    if stream["codec_name"].startswith(("pcm_s", "pcm_u")):
-        bits = stream["bits_per_sample"]
-    elif stream["codec_name"] in ("flac", "alac"):
-        bits = int(stream.get("bits_per_raw_sample") or 0) or None
+    rate, channels, codec = int(stream["sample_rate"]), stream["channels"], stream["codec_name"]
+    header = wav_format(path)
+    storage = valid = bits = None
+    if codec.startswith(("pcm_s", "pcm_u")):
+        storage = valid = stream["bits_per_sample"]
+        if header:  # FFprobe reports the container width; the WAV header also names the valid bits
+            storage, valid = header["storage_bits"], header["valid_bits"]
+    elif codec in ("flac", "alac"):
+        valid = int(stream.get("bits_per_raw_sample") or 0) or None
+    if codec.startswith(("pcm_s", "pcm_u")) and valid == storage or codec in ("flac", "alac") and valid:
+        bits, endpoints = valid, "counted"
+    elif codec.startswith(("pcm_s", "pcm_u")):
+        endpoints = f"unsupported: {valid} valid bits in {storage}-bit storage"
+    elif codec.startswith("pcm_f"):
+        endpoints = "float: ±1 is full scale"
+    else:
+        endpoints = f"unsupported codec {codec}: ±1 is assumed"
+    fmt = {"codec": codec, "storage_bits": storage, "valid_bits": valid, "endpoints": endpoints}
+    if pcm_bits is not None and (header is None or header["format"] != "pcm" or codec != f"pcm_s{pcm_bits}le"
+                                 or (storage, valid) != (pcm_bits, pcm_bits)):
+        raise ValueError(f"expected full-width {pcm_bits}-bit linear PCM WAV, got {codec} with "
+                         f"{valid} valid bits in {storage}-bit storage")
     # Keep all 32 integer bits. Float32 would round both +INT_MAX and its neighbour to 1.
     raw = subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-map", "0:a:0",
                           "-f", "f64le", "-"], capture_output=True, check=True).stdout
     x = np.frombuffer(raw, "<f8").reshape(-1, channels)
-    return {**loudness(path), **check(x, rate, pcm_bits=bits)}
+    return {**loudness(path), **check(x, rate, pcm_bits=bits), "format": fmt}
 
 
 def loudness(path):
@@ -212,3 +261,22 @@ def lag(source, copy, limit=4096):
     i = int(np.argmax(np.abs(c)))
     offset = i if i < len(b) else i - n
     return offset if abs(offset) <= limit and c[i] > 0 else None
+
+
+def match(source, copy, limit=4096, minimum=0.5):
+    """lag() with its evidence: the offset, the normalized correlation strength at that offset (1 for an exact
+    copy, near 0 for unrelated audio, from the mono folds) and whether to accept it. A match is refused when the
+    strength is below minimum, the polarity is inverted, a fold is silent or the peak lies outside ±limit."""
+    if not 0 < minimum <= 1:
+        raise ValueError("minimum must be in (0, 1]")
+    offset = lag(source, copy, limit)
+    a, b = (np.asarray(v, dtype=np.float64) for v in (source, copy))
+    a, b = (v.mean(axis=1) if v.ndim == 2 else v for v in (a, b))
+    if offset is None:
+        return {"offset": None, "strength": None, "accepted": False}
+    # The dot product at that offset over the overlap, scaled by both whole signals' energy (Cauchy-Schwarz <= 1).
+    x, y = (a[:len(b) - offset], b[offset:]) if offset >= 0 else (a[-offset:], b[:len(a) + offset])
+    n = min(len(x), len(y))
+    strength = float(np.dot(x[:n], y[:n]) / np.sqrt(np.dot(a, a) * np.dot(b, b)))
+    accepted = strength >= minimum
+    return {"offset": offset if accepted else None, "strength": round(strength, 6), "accepted": accepted}

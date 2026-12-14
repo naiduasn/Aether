@@ -19,9 +19,13 @@
 [conductor.py](../../../resonance/src/resonance/conductor.py) turns authored picture beats into arrangement, orchestration, dynamics and silence. [Ascent and Release](../../../examples/lastdrop/conductor.md) score Atmosphere's storm-to-orbit flight with the same locked motif over the same picture stream. Both land the final D at sample 2,648,000, when the planet's edge enters the frame. Each holds one second of silence before it, exact zero in PCM. Full-band stereo review remains open. R0.6 merged in #18.
 
 
-**Current baseline — R0.7 Studio**
+**R0.7 Studio**
 
-[studio.py](../../../resonance/src/resonance/studio.py) exports post-gain, pre-master music, effects, ambience and reverb stems as float32 WAVs beside a float64 bus, checks that they sum to it, rebuilds a mix from the files and measures loudness, true peak, balance, mono fold, clipping, tail and timing after encoding. [The Last Drop opening](../../../examples/lastdrop/foley.md#stems-for-the-editor) now has four independently adjustable stems. Raising effects by 6 dB leaves the other three files untouched. The stems sum within 3.24 × 10⁻⁸ of full scale. The mono model audition favours the original effects level. The next priority is R1.0 Production. Keep audio rendering independent of Metal.
+[studio.py](../../../resonance/src/resonance/studio.py) exports post-gain, pre-master music, effects, ambience and reverb stems as float32 WAVs beside a float64 bus, checks that they sum to it, rebuilds a mix from the files and measures loudness, true peak, balance, mono fold, clipping, tail and timing after encoding. [The Last Drop opening](../../../examples/lastdrop/foley.md#stems-for-the-editor) now has four independently adjustable stems. Raising effects by 6 dB leaves the other three files untouched. The stems sum within 3.24 × 10⁻⁸ of full scale. The mono model audition favours the original effects level. R0.7 merged in #20.
+
+**R1.0 · Full-length preview**
+
+[The Last Drop soundtrack](../../../examples/lastdrop/production.md) scores Aether 0.8's whole continuous minute from Integration's first-mix pack: four statements of the drop motif, Motion-driven Foley, camera-height ambience, thunder after the off-screen discharge, the exact hush and the horn on the limb. It delivers four stems, a 24-bit master, a cue sheet, credits and a dubbed film with Aether's picture stream unchanged. `--remix` rebuilds the master and film directly from the stems. Nobody has listened to it yet. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -194,6 +198,17 @@ Deliver a reproducible *The Last Drop* soundtrack, stems, cue sheet, asset credi
 For synchronization, report normalized correlation strength alongside offset and reject unrelated clips. Check the production WAV at its declared precision and flag unsupported codecs or mismatched storage and valid bit depths before relying on endpoint counts.
 
 **Proof** — Rebuild from a clean checkout using documented sample sources. Check duration and cue alignment against the approved timeline, then listen to the full encoded film on headphones and speakers.
+
+**Preview result.** Until now the repository could score the leaf opening for 16 s on clay cues and the climb for 20 s, and nothing covered 16–40 s. [production.py](../../../examples/lastdrop/production.py) renders the whole minute on the CPU in about 8 s, and the full proof takes about 35 s. See [The Last Drop soundtrack](../../../examples/lastdrop/production.md).
+
+- **Timeline.** Every position comes from Aether 0.8's [first-mix pack](../../../examples/integration/proof/sound.json), checked against the pinned timeline and file hashes. Local builds also run Integration’s handoff reader. The pack is pinned by `sound.json` hash and Director revision `6bcaaee8…`. Each bound cue is checked against Director's export, and a stale or edited pack is refused. Leaf seed 1's final D and the splash share sample 526,000; the centroid at 528,000 stays separate. River's violins enter on the World join at 864,000. Valley's cellos land on B minor at the storm, 1,920,000. Thunder is scheduled at the discharge, and the 72,000-sample delay is applied once. Its quiet precursor starts at 1,992,000 and the main rumble rises about 400 ms later. Ascent, which matches R0.6 within 2.2 × 10⁻¹⁶, puts the horn's final D on the reveal at 2,648,000. Foley follows Motion's checked trajectory at R0.4's original effects gain. Ambience follows the camera's height.
+- **Delivery.** The four float32 stems sum to the float64 bus within 3.47 × 10⁻⁸. One linear master gain gives −18.0 LUFS and −2.8 dBTP in full-width 24-bit PCM, checked with `check_file(pcm_bits=24)`. The hush is exact zero in every stem and in the decoded master. The AAC decodes keep 2,880,000 frames. Windows at 0.5, 25 and 58 s each match at offset 0 with normalized strength of at least 0.998862. No drift was measured at those points. An unrelated window was refused. Both joins passed the sample-step comparison. The dubbed film's picture `framemd5` equals the source's.
+- **Studio carry-forwards.** `studio.match` reports the normalized correlation strength and refuses weak, inverted or out-of-window matches. `wav_format` reads storage and valid bits from the WAV header. `check_file` names the codec and whether endpoints can be counted, and with `pcm_bits` it refuses anything but full-width linear PCM at that precision. `lag` is unchanged.
+- **Matched demonstration.** On one picture excerpt from 9 to 21 s, with identical gain staging, the earlier material lands the splash 8,000 samples early and the D 2,000 samples late against frame 263. It then falls to digital silence through the World join. The production lands both on the contact and carries the river and violins through the join.
+
+**Remix checks.** Compare each stem’s decoded samples and the master PCM with the committed reference before accepting edits. An equal and opposite change in two stems can preserve their sum and still change the next remix. Reject PCM remixes above −1.5 dBTP before replacing an audition.
+
+**Limits.** Nobody has auditioned the complete soundtrack. The pack and timeline remain provisional. Listen on headphones and speakers against the approved cut before closing R1.0. Check the perceived thunder delay, opening Foley and stereo balance. The master has no limiter. Ambience panning is fixed and its level follows height only. Float stem file hashes carry a PEAK timestamp, so compare rebuilds by the audio hashes in the report.
 
 ## Scope
 

@@ -39,7 +39,7 @@ The three tracks can start in parallel and ship independently. Each roadmap sepa
 | Track | Owns | First milestone |
 | --- | --- | --- |
 | [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | [0.15 · Droplet benchmark](examples/droplet/) and [0.2 · Recoverable renders](examples/firstlight/) |
-| [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.7 · Studio: music, effects, ambience and reverb stems that sum to the mix, with loudness, peak, balance, mono and tail checks after encoding |
+| [Resonance · Sound](docs/roadmaps/resonance/) | Python composition, signal processing and mastering | R0.7 · Studio: music, effects, ambience and reverb stems that sum to the mix, with loudness, peak, balance, mono and tail checks after encoding. [R1.0 · The Last Drop soundtrack preview](examples/lastdrop/production.md) |
 | [Director · Timeline](docs/roadmaps/director/) | The project clock, named events and revisioned JSON exports | D0.1 · Map the sunrise cue and identify which actions follow it |
 
 The first shared test moves the *Windward* sunrise from 21.40 to 21.90 seconds. The light and orchestra should move together while the flight path and earlier tower passes stay fixed. Each track documents the evidence needed to pass. Rust remains optional for future workloads with a measured need.
