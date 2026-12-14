@@ -1,6 +1,8 @@
 """Cross-read the 0.8 cost probe and time a separate silent viewing pass."""
 
+import csv
 import json
+import statistics
 import subprocess
 import sys
 import time
@@ -64,7 +66,69 @@ def view(a, exposure):
     return np.rint(65535 * np.clip(c, 0, 1) ** (1 / 2.2)).astype("<u2")
 
 
-def inspect(cache, log, output):
+def ledger(path, rows, stats, timing):
+    # CORE_TIMING emits one line per fresh host invocation in render order.
+    gpu = [
+        float(line.split()[1])
+        for line in timing.read_text().splitlines()
+        if line.startswith("GPU ")
+    ]
+    equal("fresh run", False, any(r["reused"] for r in rows))
+    equal("GPU timings", len(rows), len(gpu))
+    if not all(np.isfinite(t) and t >= 0 for t in gpu):
+        raise ValueError("invalid GPU timing")
+    delivered = {}
+    with path.open("x", newline="") as stream:
+        out = csv.writer(stream, lineterminator="\n")
+        out.writerow(
+            [
+                "frame",
+                "part",
+                "witness",
+                "wall_s",
+                "gpu_s",
+                "min",
+                "max",
+                "over_one",
+                "off_half_fraction",
+                "key",
+                "pixels_sha256",
+                "exr_sha256",
+            ]
+        )
+        for r, seconds, values in zip(rows, gpu, stats, strict=True):
+            part = r["provenance"]["part"]
+            out.writerow(
+                [
+                    r["frame"],
+                    part,
+                    r["witness"],
+                    round(r["seconds"], 6),
+                    seconds,
+                    *values,
+                    r["key"],
+                    r["pixels"],
+                    r["sha256"],
+                ]
+            )
+            if not r["witness"]:
+                delivered.setdefault(part, []).append((seconds, r["seconds"]))
+    for part, times in delivered.items():
+        device, wall = zip(*times)
+        print(
+            part,
+            len(wall),
+            "mean GPU",
+            statistics.mean(device),
+            "mean wall",
+            statistics.mean(wall),
+            "range",
+            min(wall),
+            max(wall),
+        )
+
+
+def inspect(cache, log, output, timing=None):
     output.mkdir()
     rows = [json.loads(line) for line in log.read_text().splitlines()]
     cut = resolve(read(SOURCE), source=SOURCE.name)
@@ -86,6 +150,7 @@ def inspect(cache, log, output):
     shared = None
     shaders = {}
     paths = {}
+    stats = []
     sheet = Image.new("RGB", (1440, 402))
     for row in rows:
         f = row["frame"]
@@ -117,16 +182,9 @@ def inspect(cache, log, output):
         off_half = np.mean(a != a.astype(np.float16).astype(np.float32))
         if off_half < 0.9 or (f in (0, 589, 1040) and a.max() <= 1):
             raise ValueError(f"lost precision or highlight range at {f}")
-        print(
-            f,
-            key["part"],
-            round(row["seconds"], 3),
-            a.min(),
-            a.max(),
-            int((a > 1).sum()),
-            round(float(off_half), 6),
-            row["pixels"],
-        )
+        values = a.min(), a.max(), int((a > 1).sum()), round(float(off_half), 6)
+        stats.append(values)
+        print(f, key["part"], round(row["seconds"], 3), *values, row["pixels"])
         if f in (0, 589, 1439):
             for i, ev in enumerate((0, 1)):
                 rgb = view(a, poses[2 * f + 1]["exposure"] * 2**ev)
@@ -135,6 +193,8 @@ def inspect(cache, log, output):
                     image.resize((480, 201), Image.Resampling.LANCZOS),
                     ((0, 589, 1439).index(f) * 480, i * 201),
                 )
+    if timing is not None:
+        ledger(output / "linear.csv", rows, stats, timing)
     sheet.save(output / "exposure.png")
     # Include a second EXR read, grade, pipe and encoder flush. No audit or sheet time.
     start = time.monotonic()

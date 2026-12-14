@@ -20,7 +20,7 @@ uv pip install --python "$py" numpy==2.5.5 OpenEXR==3.5.5 pillow==13.0.0
 frames=(0 189 263 264 431 432 455 589 790 945 996 1015 1016 1031 1040 1324 1439)
 CORE_TIMING=1 /usr/bin/time -l "$py" -m examples.integration.production "$work/cache" "${frames[@]}" > "$work/run.jsonl" 2> "$work/gpu.log"
 /usr/bin/time -l "$py" -m examples.integration.production "$work/cache" "${frames[@]}" --batch 2 > "$work/warm.jsonl"
-"$py" -m examples.integration.inspect_linear "$work/cache" "$work/run.jsonl" "$work/view"
+"$py" -m examples.integration.inspect_linear "$work/cache" "$work/run.jsonl" "$work/view" "$work/gpu.log"
 ffprobe -v error -count_frames -show_entries stream=width,height,pix_fmt,nb_read_frames,r_frame_rate "$work/view/probe.mp4"
 "$py" -m examples.integration.production "$work/cache" 589
 "$py" -m examples.integration.production "$work/cache" 263 589 1015 1040 1439 --spp 16
@@ -30,6 +30,8 @@ make test
 ```
 
 The [adapter](production.py) accepts absolute IDs, scale 1 or 2, 1–64 spatial samples per pixel and 1–2 samples per command buffer (defaults 2, 4 and 1). The [inspector](inspect_linear.py) expects the exact four-sample probe above. Its movie puts 17 widely separated poses back to back at 24 fps solely to time export. Do not use it for timing the story.
+
+The last argument pairs GPU timings with fresh frames in render order. Use the JSONL and GPU log from the same invocation. The inspector writes `$work/view/linear.csv` and prints per-part means and wall-time ranges excluding the four outgoing frames. Repeated measurements will have different times. Omit the GPU log to inspect cached results without generating a timing table.
 
 ## What is linear here?
 
@@ -58,7 +60,17 @@ macOS build 26B131, Apple clang 21, Metal 3.2 safe math, seed 15, 1920 × 804, o
 
 **Measured.** Including four extra witnesses, 21 fresh outputs took 67.02 s process wall with 52.88 s summed GPU pass time. Wall includes host launch per frame, volume upload and mips, compile, render, EXR write, readback and receipts. Per-row wall excludes shared startup. A second run with two samples per batch verified and reused all 21 in 1.96 s. A prior run with overlapping checks took 76.51 s and produced identical pixels. Each EXR is 18,537,403 bytes. Budget 26.69 GB for 1,440 plus 0.74 GB for 40 witnesses, before retries, variants and viewing media.
 
-A separate 16 spp probe measured 8.29 s at 263, 12.26 at 589, **29.54 at 1015**, 11.86 at 1040 and 4.97 at 1439 (67.19 s total including startup). All five passed reference readback. This probe preceded consolidation of the Python request packing, with the same host, kernel and scene. The 4 spp repeat above checked the packing change. The cloud frame exceeded the 25 s/frame planning average on its own.
+The first 16 spp probe overlapped other work and took 67.19 s including startup. All five frames passed reference readback. It used the same host, kernel and scene before the Python request packing was consolidated. The independent review repeated the probe on a quiet M2 and bracketed it with two 4 spp runs.
+
+| Frame | First run (s) | Quiet rerun (s) | Projected from quiet 4 spp (s) |
+|---|---:|---:|---:|
+| 263 | 8.29 | 8.28 | 8.29 |
+| 589 | 12.26 | 10.92 | 10.96 |
+| 1015 | 29.54 | 20.09 | 20.08 |
+| 1040 | 11.86 | 11.84 | 11.88 |
+| 1439 | 4.97 | 2.22 | 2.25 |
+
+The quiet rerun supports linear GPU scaling to 16 spp on these five poses. Cloud frame 1015 fell below 25 s in that run. The planning target applies to the film average. Three of the five Atmosphere poses in the 4 spp ledger fall within frames 1016–1040, so this sample gives little evidence about the time spent in open space.
 
 A warm EXR reread, NumPy viewing transform, RGB48 pipe and FFmpeg 9.0.2 libx264 fast CRF 17 encode through flush took **1.82 s for 17 frames**. ffprobe decoded 17 frames of 1920 × 804 yuv420p10le at 24 fps. The separate audit and contact sheet are excluded. Ten-bit output alone does not establish a mastered colour transform. The nonconsecutive poses also have different compression behaviour from a continuous move.
 
