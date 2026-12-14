@@ -8,6 +8,7 @@ import math
 from random import Random
 import re
 
+from . import dynamics
 from .revision import digest
 from .timeline import Clock, fields, pair, positive
 
@@ -157,7 +158,7 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
         raise ValueError("expected positive render width")
     data = deepcopy(project)
     spec = data["connected"]
-    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans"}:
+    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans", "dynamics"}:
         raise ValueError("expected connected events, tracks and optional locks")
     choices = data.get("choices", {})
     raw = {}
@@ -174,7 +175,7 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
                 action["target"] = select(action["target"], choices)
     schedule = Schedule(data, spec)
     schedule.bind(data, pkg)
-    world = resolve_world(spec, raw, schedule, width)
+    world = build_world(data, raw, schedule, width, library, pkg)
     instances = library.resolve(data, pkg, world=world)
     omissions = {}
     for iid, row in raw.items():
@@ -236,6 +237,15 @@ def vector(v):
     if not isinstance(v, list) or len(v) != 3:
         raise ValueError("expected three coordinates")
     return [float(number(n)) for n in v]
+
+
+def build_world(data, raw, schedule, width, library, pkg):
+    """Build from bound project data, including selected curves on every reopen."""
+    spec = data["connected"]
+    world = resolve_world(spec, raw, schedule, width)
+    if "dynamics" in spec:
+        dynamics.apply(data, library, pkg, world)
+    return world
 
 
 def resolve_world(spec, instances, schedule, width):
@@ -366,6 +376,9 @@ def seek_report(project, library, pkg, world):
                     continue
                 if action["kind"] == "ride":
                     expected = library.sample_pose(project, pkg, world, **action["target"], t=t)
+                elif "curve" in action:
+                    axes = sequential[a] if action["kind"] in ("release", "sink", "skip") else actual
+                    expected = dict(axes, pos=dynamics.position(action, t))
                 elif action["kind"] in ("release", "sink"):
                     entry = sequential[a]
                     pos = [p + (t - a) * v for p, v in zip(entry["pos"], action["velocity_mps"])]
