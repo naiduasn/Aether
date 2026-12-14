@@ -94,6 +94,10 @@ Track the full revision for provenance and a separate digest of the resolved inp
 
 ### D1.0 · Production handoff
 
+[Encoded preview evidence](../../../director/encoded.md) covers the first minute
+and a local 20 ms slip across thunder. Creative approval, production EXR
+receipts and fresh versus resumed delivery remain open.
+
 Deliver the approved timeline, cue sheet and synchronization report for *The Last Drop*. Read project settings from the timeline when checking a finished export.
 
 **Proof** — Verify that every frame and audio interval is accounted for, including after a resumed render. Review impact, delayed thunder and orbital silence in the encoded film. A timing discrepancy should identify the affected cue and its expected and observed time.

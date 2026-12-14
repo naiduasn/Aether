@@ -1,7 +1,9 @@
 # Director · Offline timeline and handoff
 
 [D1.0 work in progress · Verify a lossless master](handoff.md) includes a reproducible
-encoded example and a one-sample failure. Final-film acceptance remains open.
+encoded example and a one-sample failure. [Check The Last Drop preview](encoded.md)
+against the original Integration picture and Resonance PCM24 master. Final-film
+acceptance remains open.
 
 ## D0.4 · Synchronize Windward schedules offline
 
