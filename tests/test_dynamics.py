@@ -8,9 +8,9 @@ from director import connected, dynamics
 from director.dynamics.exposure import span
 
 if __package__:
-    from .test_connected import Library, Package
+    from .test_connected import CameraLibrary, Library, Package
 else:
-    from test_connected import Library, Package
+    from test_connected import CameraLibrary, Library, Package
 
 
 class Curves(Library):
@@ -178,6 +178,42 @@ class Motion(unittest.TestCase):
         world["tracks"]["actor"][0]["curve"]["p1"][1] += .01
         with self.assertRaisesRegex(ValueError, "curve endpoint"):
             connected.validate_poses(p, Curves, Package(), world)
+
+    def test_directed_cut_reopens_curved_subject_and_refuses_stale_world(self):
+        from director.sequence_continuity import validate
+
+        class Directed(Curves, CameraLibrary):
+            @classmethod
+            def sample_pose(cls, project, pkg, world, instance, **kwargs):
+                return super().sample_pose(project, pkg, world,
+                                           "actor" if instance == "lantern" else instance, **kwargs)
+
+        p = shot()
+        p["instances"].extend([dict(id="camera", component="camera"),
+                               dict(id="lantern", component="shape", attach=dict(motion="actor"))])
+        p["connected"]["camera"] = dict(
+            aim=dict(instance="lantern"), focus=dict(instance="lantern"),
+            keys=[dict(time_s=0, offset_m=[0, 0, -2])],
+            subjects=[dict(instance="lantern", radius_m=.04)])
+        side = dict(project=p, result=prepare(p, Directed), pkg=Package(), lib=Directed)
+        policy = dict(camera="match", subjects={})
+
+        def cut(frame):
+            return validate(side, side, policy, frame, frame, 24)["camera"]["left"]
+
+        approach = cut(36)
+        self.assertAlmostEqual(approach["origin"][1], 1.)
+        self.assertAlmostEqual(approach["focus_m"], 2.)
+        self.assertNotEqual(approach, cut(54))
+        self.assertEqual(approach, cut(36))
+        side["result"]["world"]["tracks"]["actor"][0]["curve"]["lift_m"] += .01
+        with self.assertRaisesRegex(ValueError, "prepared world"):
+            cut(36)
+
+    def test_capability_is_versioned(self):
+        for bad in (True, 1., "1", 2):
+            with self.subTest(version=bad), self.assertRaisesRegex(ValueError, "DIRECTOR_CURVES"):
+                prepare(shot(), type("Wrong", (Curves,), {"DIRECTOR_CURVES": bad}))
 
     def test_fail_closed(self):
         with self.assertRaisesRegex(ValueError, "DIRECTOR_CURVES"):

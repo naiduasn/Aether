@@ -43,7 +43,9 @@ world for a trim. A changed coefficient must invalidate the old world.
   The next turn inherits the solved velocity. The final turn coasts.
   Use an intermediate waypoint for opposite headings, vertical turns
   or a projected control polygon that runs backwards.
-* **Skip.** Use a single surface with zero Y offset. Launch and impact
+* **Skip.** Start the track with a skip or immediately follow another
+  skip. A turn or release cannot launch a dynamic skip. Use a single
+  surface with zero Y offset. Launch and impact
   are impulses. The first arc uses the positive authored height above its
   chord. Rebounds carry horizontal velocity through the join. Omit
   restitution for authored heights. With restitution in (0, 1], subsequent
@@ -51,6 +53,38 @@ world for a trim. A changed coefficient must invalidate the old world.
   times flight duration divided by four. Vertical speeds are relative to
   the linear change in water height between contacts. The required positive
   height field remains available when switching back to authored heights.
+
+**Comparison note for Stones A.** Restitution 0.8 changes the second and
+third rebound lifts above the chord from 0.22 and 0.10 m to about 0.357
+and 0.234 m. The same events still land at 2.20, 2.75 and 3.20 s. This is
+a physical change. To isolate the curve change, also run a legacy control
+with those same solved lifts. With the original heights the dynamic
+preflight detects overlap with the first ripple shortly after takeoff.
+
+## Numerical limits
+
+The turn tangent is a quadratic Bézier. Subdivision bounds speed and the
+horizontal fraction over each interval, including the exit. Both must
+clear twice the renderer's 1e-6 fallback threshold after allowing for
+float arithmetic. The check runs on both authored and float32-rounded
+coefficients and durations. The error allowance uses 32 float32 unit
+roundoffs times the position and tangent scale to cover the Hermite
+multiply-adds, including cancellation far from the origin. This engineering
+margin can reject usable moves. Unresolved bounds after ten splits fail.
+For a launch from exact rest, factor out fractional time and require a
+safe limiting direction with full clearance by 0.1% of the action. Until
+then the evaluator can hold the entry frame while its blend weight is
+below 0.000003. A second stop or a stop at turn exit is unsafe.
+
+Half-turn blends can also cancel an axis. Nine orientation probes span
+49–51% of the action, where the smooth blend approaches equal weights.
+They reject degenerate bases and rotations within about 2.3 degrees of
+opposition. Outside that region the weight difference alone bounds the
+smallest singular value above 0.029 for orthonormal frames. Very fast
+orientation changes between probes can escape this check. Use waypoints
+to break up a large turn. Values must be zero or normal float32 magnitudes
+no greater than 2^56 to leave room for intermediate products. The rounded
+duration must agree within 0.01%.
 
 The point trajectory has a continuous polynomial clearance and progress
 test against that reference plane. It rejects penetration, grazing and
@@ -66,7 +100,7 @@ at renderer precision. Invalid revisions fail before rendering.
 ## Offline checks
 
 ```sh
-python -m unittest tests.test_dynamics tests.test_dynamics_contact tests.test_dynamics_exposure tests.test_connected tests.test_preview
+python -m unittest tests.test_dynamics tests.test_dynamics_contact tests.test_dynamics_exposure tests.test_dynamics_tangent tests.test_dynamics_joins tests.test_connected tests.test_preview
 python -m director.preview "$LIBRARY" "$PROJECT" "$OUT" --check --seeks --samples 8 --shutter .48
 ```
 

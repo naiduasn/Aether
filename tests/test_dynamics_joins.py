@@ -75,17 +75,21 @@ class Joins(unittest.TestCase):
         skip = dict(kind="skip", start="go", end="hit", height_m=.5,
                     target=target("deck", 1, 0, 0, anchor="surface"))
         release = dict(kind="release", velocity_mps=[0, 1, 0])
-        sink = dict(kind="sink", end="off", velocity_mps=[0, -1, 0])
+        sink = dict(kind="sink", velocity_mps=[0, -1, 0])
         for rows, error in (
                 ([turn, dict(kind="ride")], "ride must follow settle"),
                 ([turn, release], "incompatible release"),
+                ([turn, dict(skip, start="hit", end="off"), sink], "first or immediately follow"),
+                ([settle, dict(kind="ride", end="off"), dict(release, end="stop"),
+                  dict(skip, start="stop", end="last"), sink], "first or immediately follow"),
                 ([settle, release], "incompatible release"),
                 ([skip, release], "incompatible release"),
-                ([skip, sink, release], "incompatible release"),
+                ([skip, dict(sink, end="off"), release], "incompatible release"),
                 ([dict(turn, max_distance_m=.1)], "exceeds max_distance_m")):
             with self.subTest(error=error, kinds=[r["kind"] for r in rows]):
                 p = shot()
                 p["instances"].pop()
+                p["cues"]["last"] = 5.5
                 p["connected"]["tracks"]["actor"] = rows
                 with self.assertRaisesRegex(ValueError, error):
                     prepare(p)

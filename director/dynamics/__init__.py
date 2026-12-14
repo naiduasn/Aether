@@ -71,7 +71,8 @@ def apply(project, library, pkg, world):
     tracks = world["tracks"]
     if not isinstance(selected, dict) or not selected or selected.keys() - tracks.keys():
         raise ValueError("dynamics must select existing tracks")
-    if getattr(library, "DIRECTOR_CURVES", None) != 1:
+    version = getattr(library, "DIRECTOR_CURVES", None)
+    if type(version) is not int or version != 1:
         raise ValueError("dynamics requires a Library supporting DIRECTOR_CURVES=1")
 
     for iid in world["order"]:
@@ -93,7 +94,9 @@ def apply(project, library, pkg, world):
         def initial(t):
             return library.sample_pose(project, pkg, base, iid, t=t)["pos"]
 
-        for row in rows:
+        for index, row in enumerate(rows):
+            if row["kind"] == "skip" and index and rows[index-1]["kind"] != "skip":
+                raise ValueError(f"{iid}: a dynamic skip must be first or immediately follow a skip")
             a, b = row["start_s"], row["end_s"]
             check_values([a, b, b-a, row.get("speed_mps", 0), row.get("height_m", 0),
                           *row.get("velocity_mps", []), *row.get("target", {}).get("offset", [])])
@@ -149,7 +152,7 @@ def apply(project, library, pkg, world):
                 incoming = w.copy()  # impact in the water chord frame
                 v[1] += slope
                 w[1] += slope
-                if w[1] >= 0 or k and rows[k-1]["kind"] == "skip" and v[1] <= 0:
+                if w[1] >= 0 or k and v[1] <= 0:
                     raise ValueError("invalid vertical skip response")
             else:  # Release inherits the anchor velocity. Sink dissipates impact speed.
                 goal = row["velocity_mps"]
