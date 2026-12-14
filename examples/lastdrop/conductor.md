@@ -126,7 +126,7 @@ cd ../.. && RESONANCE_REQUIRE_INSTRUMENTS=1 uv run --frozen --project resonance 
 
 ## Limits and open judgments
 
-- **No one has listened yet.** There has been no human or model audition. The spectrograms and levels show the intended structure, but they cannot show whether the arcs feel right. Several judgments remain open: whether one second of silence reads as deliberate rather than as a dropout, whether the reveal should fall on the limb's first corner pixel at 55.167 s or on a later, fuller view of the disk, whether the trombones overpower the horn on the reveal, and whether Release's breakthrough cut is too abrupt.
+- **Studio listening note.** A 16 kHz mono model audition with sampled picture frames favoured Ascent for the first assembly. Its pause gives the horn a clear entrance as the limb appears. Release thins out quickly at cloud breakthrough and its piano recalls the opening. Review the ensemble balance and the choice of first limb versus fuller disk against the continuous film in full-band stereo.
 - Silence is exact only in PCM. In the AAC previews, 1,088 frames at the edges of the window are nonzero, peaking at −108.4 dBFS in Ascent and −81.3 dBFS in Release.
 - Dynamics are set per note. A held chord does not follow a ramp, and a ramp is audible only through re-articulated notes.
 - Cues are the first knot at or above each threshold, so they can be up to 1,000 samples (one half-frame) late. The flight's camera path and cloud shell are illustrative, and *The Last Drop* still has no Director timeline. The cues come from the Cinema export through Director's `Clock` rounding.

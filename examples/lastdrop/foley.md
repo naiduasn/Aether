@@ -91,11 +91,11 @@ The isolated slide and fall still sound airy. The rain and thunder stay in the s
 
 ## Stems for the editor
 
-R0.4 already exported effects and ambience. R0.7 separates dry music from its hall return and checks the sum of all four stems. The music, effects, ambience and reverb are exported as separate float32 stems. These stems are post-gain and pre-master, and their sum is the mix bus. [studio.py](studio.py) reuses existing material only: R0.3's *Leaf* seed 1, this opening's Foley and R0.3's clay picture. The export renders the existing music and Foley once. Remixing uses only the resulting files.
+R0.4 already exported effects and ambience. R0.7 separates dry music from its hall return and checks the sum of all four stems. [studio.py](studio.py) renders *Leaf* seed 1 and Foley once, then copies the clay picture from R0.3. All subsequent changes use just the exported WAV files.
 
 [A: the stems at unity](proof/studio-a.mp4) · [B: effects stem +6 dB](proof/studio-b.mp4) · [A then B, 9.5–12 s](proof/studio-ab.m4a) · stems: [music](proof/studio-music.m4a), [effects](proof/studio-effects.m4a), [ambience](proof/studio-ambience.m4a), [reverb](proof/studio-reverb.m4a) · [report](proof/studio-report.json) · before: [R0.4's baked track](proof/foley-leaf-seed1.mp4)
 
-**Before and after.** In R0.4, *Leaf* was mastered first and the Foley was added afterward. That produced a single stereo file. An editor who wanted the splash louder could only raise the whole track, including the piano, or use an EQ band where the strings and piano also have energy. With stems, the editor can change one department and leave the others exactly as they were. A and B are rebuilt from the four float32 stem files with `resonance.studio.remix`, and the renderer is not called. B differs from A in one setting: the effects stem gain, raised by 6 dB (×1.995).
+**Before and after.** In R0.4 the mastered music track combined the piano and its room sound. Studio lets an editor remove the hall return without rendering the score again. On this take, subtracting that dry version from A recovers the isolated reverb to within 9 × 10⁻¹⁹ of full scale. For a second example, B raises effects by 6 dB (×1.995) while keeping the other three files unchanged.
 
 | Check | Result |
 | --- | --- |
@@ -141,6 +141,18 @@ work=$(mktemp -d "$PWD/../../build/studio.XXXXXX")
 python3 -S run.py export "$work"
 uv run --frozen --project ../../resonance python studio.py "$work/motion.json" --out "$work/out" --clips > "$work/studio-report.json"
 uv run --frozen --project ../../resonance resonance check "$work/out/studio-b.m4a"
+uv run --frozen --project ../../resonance python - "$work/out" <<'PYTHON'
+from pathlib import Path
+import sys
+import numpy as np
+from resonance import studio
+
+files = {name: Path(sys.argv[1]) / f"stem-{name}.wav" for name in studio.STEMS}
+mix = studio.remix(files)
+dry = studio.remix(files, {"reverb": 0.0})
+room = studio.remix({"reverb": files["reverb"]})
+print(np.max(np.abs(mix - dry - room)))
+PYTHON
 ```
 
 `--out` keeps `stem-{music,effects,ambience,reverb}.wav` (float32, 5.9 MiB each) and `stem-bus-float64.wav` (11.7 MiB). Any tool that reads float WAVs can repeat the sum. `--clips` adds the 24-bit and AAC clips and the two movies. In total, the folder uses about 70 MiB.
