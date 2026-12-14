@@ -1,0 +1,64 @@
+"""Opt-in checks with the delivery dependencies and 10-bit x265."""
+
+import tempfile
+import unittest
+from fractions import Fraction
+from pathlib import Path
+
+import numpy as np
+
+from . import delivery as d
+from . import grade_review as g
+
+
+class Review(unittest.TestCase):
+    def test_preview_curve(self):
+        # Include both sides of the rounded 709 knee, black, grey and white.
+        v = np.linspace(0, 1, d.W, dtype="f")
+        c = np.broadcast_to((v**2.2)[None, :, None], (d.H, d.W, 3))
+        words = d.yuv(g.trim(c))
+        y = words[: g.N].reshape(d.H, d.W)
+        np.testing.assert_allclose(y[0], 64 + 876 * v, atol=0.75)
+        self.assertTrue(np.all(np.diff(y[0].astype(int)) >= 0))
+        self.assertEqual((64, 940), (y.min(), y.max()))
+        self.assertTrue((words[g.N :] == 512).all())
+        grey = np.full_like(c, 0.18)
+        self.assertEqual((422, 466), (d.yuv(grey)[0], d.yuv(g.trim(grey))[0]))
+
+    def test_knee(self):
+        v = np.linspace(0.0805, 0.0815, 1001)
+        self.assertTrue((np.diff(g.trim(v**2.2)) >= 0).all())
+
+    def test_display(self):
+        rgb = np.array([[[0, 0.5, 1], [-1, 1, 2]]], dtype="f")
+        self.assertEqual((0, 120, 255), g.display(rgb).getpixel((0, 0)))
+        self.assertEqual((0, 255, 255), g.display(rgb).getpixel((1, 0)))
+
+    def test_encoded_patches(self):
+        patches = np.repeat(
+            np.array([[0, 0, 0], [1, 1, 1], [1, 0, 0], [0.18] * 3], dtype="f"),
+            d.W // 4,
+            axis=0,
+        )
+        c = np.broadcast_to(patches, (d.H, d.W, 3))
+        with tempfile.TemporaryDirectory() as tmp:
+            raw, movie = Path(tmp) / "raw.yuv", Path(tmp) / "test.mp4"
+            source = d.yuv(g.trim(c))
+            source.tofile(raw)
+            d.encode(raw, movie, Fraction(24))
+            g.probe(movie, 1)
+            (decoded,) = d.pixels(movie)
+            self.assertFalse(g.measure(source, decoded)["exceeds_delivery_mae"])
+            np.testing.assert_allclose(
+                g.signal(decoded)[400, 240::480],
+                patches[240::480] ** (1 / 2.2),
+                atol=0.005,
+            )
+            self.assertTrue(g.measure(d.yuv(c), decoded)["exceeds_delivery_mae"])
+
+    def test_missing_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "grid71.jsonl").write_text("")
+            with self.assertRaisesRegex(ValueError, "historical run"):
+                next(g.sources(root, "orbit"))

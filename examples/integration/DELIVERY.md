@@ -6,7 +6,7 @@
 
 The [preview](../atmosphere/preview.metal) and [linear probe](inspect_linear.py) raise each channel to the power 1/2.2 after the film curve. This delivery uses the BT.709 transfer at that step. For the same neutral value of 0.18 after the film curve, those choices produce limited-range 10-bit luma codes of 466 and 422 respectively.
 
-Across all twelve EXRs, changing only that step lowered mean luma from 259.74 to 198.81 codes before compression. Both measurements use the same tracked exposure, BT.709 matrix and 64–940 luma range. The delivery will read darker in the midtones when displayed with the same playback transform. Choose the final look on the target displays before full-film delivery. We can re-encode from these EXRs without rendering the scene again.
+Across all twelve EXRs, changing only that step lowered mean luma from 259.74 to 198.81 codes before compression. Both measurements use the same tracked exposure, BT.709 matrix and 64–940 luma range. The delivery will read darker in the midtones when displayed with the same playback transform. [Compare the decoded grades](GRADE.md) across contact, river, storm and orbit before choosing on target displays. The river also exposes a delivery tolerance failure in both versions.
 
 ## Rebuild
 
