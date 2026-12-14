@@ -35,6 +35,8 @@ seconds, +Y up and the boat's local right, up and forward axes.
 
 Bind the wind and rustle seconds controls to `{"cue":"gust"}`, the rustle end
 to `{"cue":"lift","offset_s":0.2}` and the phrase start to `{"contact":"land"}`.
+A contact start also accepts an optional numeric `offset_s`. A missing contact
+omits the sound and records its instance, component and reason in `omitted`.
 Change just the gust from 3 to 4. Landing moves from frame 168, sample 336000
 to frame 192, sample 384000. The deck is queried at the new time. The ride
 lasts four seconds in the revision. A plant wind control may point to the

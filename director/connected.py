@@ -75,9 +75,9 @@ class Schedule:
                 path = f"{iid}.{key}"
                 if set(ref) == {"wind"}:
                     continue
-                if set(ref) == {"contact"} and key == "start_s":
+                if "contact" in ref and key == "start_s" and not set(ref) - {"contact", "offset_s"}:
                     event = name(ref["contact"])
-                    self.exact[iid, key] = self.time(event)
+                    self.exact[iid, key] = self.time(event) + number(ref.get("offset_s", 0))
                     continue
                 if set(ref) - {"cue", "offset_s"} or "cue" not in ref:
                     raise ValueError(f"{path}: expected cue and optional offset_s")
@@ -173,6 +173,7 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
     schedule.bind(data, pkg)
     world = resolve_world(spec, raw, schedule, width)
     instances = library.resolve(data, pkg, world=world)
+    omissions = {}
     for iid, row in raw.items():
         start = row.get("controls", {}).get("start_s")
         if isinstance(start, dict) and "contact" in start:
@@ -180,6 +181,11 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
                 raise ValueError(f"{iid}: contact binding requires sound")
             if (iid in instances) != (start["contact"] in world["contacts"]):
                 raise ValueError(f"{iid}: incorrect contact omission")
+            if iid not in instances:
+                omissions[iid] = row["component"]["id"]
+            else:
+                point = schedule.clock.position(schedule.exact[iid, "start_s"])
+                schedule.bindings[f"{iid}.start_s"] = dict(point, contact=start["contact"])
         elif iid not in instances:
             raise ValueError(f"{iid}: unexpected omission")
     for iid, locked in spec.get("locks", {}).items():
@@ -191,6 +197,14 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
                 raise ValueError(f"{iid}.{key}: lock conflict")
     validate_poses(data, library, pkg, world)
     result = library.compose(data, pkg, pinned=pinned, world=world)
+    reported = {}
+    for item in result["omitted"]:
+        fields(item, {"instance", "component", "reason"})
+        if not isinstance(item["reason"], str) or not item["reason"].strip():
+            raise ValueError("missing contact omission reason")
+        reported[item["instance"]] = item["component"]
+    if reported != omissions or len(reported) != len(result["omitted"]):
+        raise ValueError("Library omissions disagree with Director")
     for iid, value in spec.get("pans", {}).items():
         pan = number(select(value, choices))
         if iid not in raw or raw[iid]["component"]["kind"] != "sound" or abs(pan) > 1:

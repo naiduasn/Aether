@@ -9,7 +9,7 @@ from director.connected import prepare
 
 class Package:
     def find(self, component):
-        return {"kind": component, "controls": [
+        return {"id": component, "kind": component, "controls": [
             {"name": key, "unit": "s"} for key in ("start_s", "end_s", "flash_s")
         ]}
 
@@ -27,7 +27,7 @@ class Library:
                 if event not in world["contacts"]:
                     del rows[iid]
                 else:
-                    row["controls"] = dict(c, start_s=world["contacts"][event]["time_s"])
+                    row["controls"] = dict(c, start_s=world["contacts"][event]["time_s"] + c["start_s"].get("offset_s", 0))
         return rows
 
     @staticmethod
@@ -64,7 +64,8 @@ class Library:
                                   end_sample=round(c["end_s"] * rate)))
         events = [dict(id=k, **v, position_m=cls.sample_pose(project, pkg, world,
                       **v["target"], t=v["time_s"])["pos"]) for k, v in world["contacts"].items()]
-        omitted = [x["id"] for x in project["instances"] if x["id"] not in rows]
+        omitted = [dict(instance=x["id"], component=x["component"], reason="contact absent")
+                   for x in project["instances"] if x["id"] not in rows]
         return dict(metal="fixture", sound=sound, world=world, events=events,
                     omitted=omitted, lock={}, controls={k: v["controls"] for k, v in rows.items()})
 
@@ -218,6 +219,21 @@ class Actions(unittest.TestCase):
                 build(project)
             self.assertEqual(project, saved)
 
+    def test_delayed_contact_and_omission_contract(self):
+        project = ferry()
+        project["instances"][2]["controls"]["start_s"] = dict(contact="land", offset_s=.6)
+        take = build(project)
+        self.assertEqual(take["sound"][1]["notes"][0]["start_sample"], 364800)
+        self.assertEqual(take["schedule"]["bindings"]["chime.start_s"]["cue_sample"], 364800)
+
+        class Broken(Library):
+            @classmethod
+            def compose(cls, *args, **kwargs):
+                return dict(super().compose(*args, **kwargs), omitted=["chime"])
+
+        with self.assertRaisesRegex(ValueError, "expected object"):
+            build(project, Broken)
+
     def test_surface_recut(self):
         project = dict(duration_s=12, fps=24, sample_rate=48000, cues={"throw": 1},
                        instances=[dict(id="stone", component="motion"), dict(id="water", component="surface")])
@@ -238,7 +254,8 @@ class Actions(unittest.TestCase):
         cut = build(project)
         self.assertEqual(original["sound"][:2], cut["sound"])
         self.assertEqual(original["events"][:2], cut["events"])
-        self.assertEqual(cut["schedule"]["omitted"], ["tap3"])
+        self.assertEqual(cut["schedule"]["omitted"], [
+            dict(instance="tap3", component="sound", reason="contact absent")])
         self.assertNotIn("touch3", cut["world"]["contacts"])
         self.assertEqual(cut["world"]["tracks"]["stone"][-1]["start_s"], 4)
 
