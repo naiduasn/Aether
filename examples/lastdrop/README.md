@@ -6,6 +6,8 @@
 
 [Hear the first splash](foley.md) · [Foley only](proof/foley-opening.mp4) · [Foley with Leaf](proof/foley-leaf-seed1.mp4)
 
+[Remix the opening from four stems](foley.md#stems-for-the-editor) · [A: stems at unity](proof/studio-a.mp4) · [B: effects +6 dB](proof/studio-b.mp4)
+
 [Score the climb to orbit two ways](conductor.md) · [Ascent](proof/conductor-ascent.mp4) · [Release](proof/conductor-release.mp4)
 
 ![A bead slides off a leaf, rings spread, stones and trees give way to a winding valley, clouds clear and a blue planet fills the bead’s place.](proof/sequence.png)
