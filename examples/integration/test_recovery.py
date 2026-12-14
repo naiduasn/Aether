@@ -5,6 +5,7 @@ import errno
 import fcntl
 import io
 import json
+import os
 import signal
 import struct
 import subprocess
@@ -64,6 +65,11 @@ class Plan(unittest.TestCase):
             self.assertEqual((job["incoming"], job["witnesses"]), (incoming, witnesses))
             self.assertEqual(list(job["parts"]), ["motion", "world", "atmosphere"])
 
+    def test_timeout_bounds(self):
+        for value in ("0", "-1", "nan", "inf", "1e999", "3601", "bad"):
+            code, _, _ = cli("--plan", "--renderer-timeout-seconds", value)
+            self.assertEqual(code, 2, value)
+
     def test_bounds(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "out"
@@ -89,8 +95,8 @@ class Recovery(unittest.TestCase):
         self.out = Path(tmp.name) / "cache"
         self.real = core.recover
         self.calls = []
-        check_output = subprocess.check_output
-        identity = check_output([core.HOST, "--identity"])
+        self.native = check_output = subprocess.check_output
+        self.identity = identity = check_output([core.HOST, "--identity"])
 
         def dispatch(command, *args, **kwargs):
             if command[0] != core.HOST or command[-1] == "--identity":
@@ -132,6 +138,95 @@ class Recovery(unittest.TestCase):
                 return subprocess.CalledProcessError(1, "core")
 
         return fail
+
+    def stall(self, calls, *args, bounds=SPAN, retries=1):
+        """Replace only numbered native calls with a child ignoring stdin."""
+        dispatch = subprocess.check_output
+        seen, children = [], []
+        popen = subprocess.Popen
+
+        def start(*args, **kwargs):
+            child = popen(*args, **kwargs)
+            children.append(child)
+            return child
+
+        def inject(command, **kwargs):
+            if command[0] == core.HOST:
+                seen.append(command[-1])
+                if len(seen) in calls:
+                    self.assertEqual(kwargs.get("timeout"), 0.25)
+                    # A finite sleep also bounds a regression in the driver.
+                    with patch.object(subprocess, "Popen", start):
+                        return self.native(
+                            [sys.executable, "-c", "import time; time.sleep(5)", *command],
+                            **kwargs,
+                        )
+                if command[-1] == "--identity":
+                    return self.identity.decode() if kwargs.get("text") else self.identity
+            return dispatch(command, **kwargs)
+
+        with patch.object(subprocess, "check_output", inject):
+            result = self.go(
+                "--renderer-timeout-seconds", "0.25", "--retries", str(retries),
+                *args, bounds=bounds,
+            )
+        self.assertEqual(len(children), len(calls))
+        for child in children:
+            self.assertEqual(child.returncode, -signal.SIGKILL)
+            with self.assertRaises(ChildProcessError):
+                os.waitpid(child.pid, os.WNOHANG)
+        return result
+
+    def test_timeout_at_join(self):
+        # Setup, stream identity, 431, Motion 432, World 432. A retry
+        # re-probes identity, then reuses both committed EXRs.
+        code, rows, err = self.stall({5, 7})
+        self.assertEqual(code, 2, err)
+        self.assertIn("frame 432 render world", err)
+        self.assertIn("repeat the same command", err)
+        self.assertEqual([r["frame"] for r in rows], [431])
+        self.assertFalse((self.out / "ready.jsonl").exists())
+        self.assertEqual(len(list(self.out.glob("*/frame.json"))), 2)
+        code, rows, err = self.go()
+        self.assertEqual(code, 0, err)
+        self.assertEqual([r["reused"] for r in rows], [True, True, False, False, False])
+        self.assertEqual(self.go("--verify")[0], 0)
+
+    def test_timeout_budget_survives_success(self):
+        # Stall 431, succeed on retry, then stall Motion 432.
+        code, rows, err = self.stall({3, 6})
+        self.assertEqual(code, 2, err)
+        self.assertEqual([r["frame"] for r in rows], [431])
+        self.assertIn("frame 432 render motion", err)
+        self.assertFalse((self.out / "ready.jsonl").exists())
+
+    def test_transient_timeout(self):
+        code, rows, err = self.stall({5})
+        self.assertEqual(code, 0, err)
+        self.assertTrue(rows[1]["reused"])
+        self.assertEqual(rows, self.ready())
+        self.assert_ready(rows)
+
+    def test_identity_timeouts(self):
+        bounds = ("431", "432")
+        for call, stage in ((1, "setup"), (2, "render"), (3, "final verification")):
+            self.assertEqual(self.go(bounds=bounds)[0], 0)
+            code, _, err = self.stall({call}, bounds=bounds, retries=0)
+            self.assertEqual(code, 2, err)
+            self.assertIn(stage + " identity", err)
+            self.assertFalse((self.out / "ready.jsonl").exists())
+        self.assertEqual(self.go(bounds=bounds)[0], 0)
+        before = self.files()
+        # A different range must not invalidate the original job on timeout.
+        self.assertEqual(self.stall({1}, retries=0)[0], 2)
+        self.assertEqual(self.files(), before)
+        self.assertEqual(self.stall({1}, "--verify", bounds=bounds)[0], 0)
+        self.assertEqual(self.files(), before)
+        for calls in ({1, 2}, {2, 3}, {1, 3}):
+            code, _, err = self.stall(calls, "--verify", bounds=bounds)
+            self.assertEqual(code, 2, err)
+            self.assertIn("identity", err)
+            self.assertEqual(self.files(), before)
 
     def test_clean_reuse_and_verify(self):
         code, printed, err = self.go()

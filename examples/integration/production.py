@@ -65,7 +65,7 @@ def pose(data, frame):
     )
 
 
-def render(output, frames, *, spp=4, batch=1, seed=15, scale=2):
+def render(output, frames, *, spp=4, batch=1, seed=15, scale=2, renderer_timeout=None):
     core.integer(spp, 1, 64)
     core.integer(batch, 1, 2)
     core.integer(seed)
@@ -79,7 +79,9 @@ def render(output, frames, *, spp=4, batch=1, seed=15, scale=2):
     data = camera()
     model = Motion()
     volume = noise().tobytes()
-    identity = subprocess.check_output([core.HOST, "--identity"])
+    identity = subprocess.check_output(
+        [core.HOST, "--identity"], timeout=renderer_timeout
+    )
     kernel = core.KERNEL.read_bytes()
     w, h = 960 * scale, 402 * scale
     shared = {
@@ -135,6 +137,7 @@ def render(output, frames, *, spp=4, batch=1, seed=15, scale=2):
                 (128, 128, len(params) // 4, len(source)),
                 (source, volume, params),
                 volume=True,
+                renderer_timeout=renderer_timeout,
             )
             if frame >= stop:
                 witness = row["pixels"]
