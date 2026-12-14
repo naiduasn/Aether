@@ -45,10 +45,20 @@ def events(side, clip, step):
     project = side["project"]
     if "events" not in schedule and project.get("cues"):
         schedule = dict(events=Schedule(dict(project, sample_rate=project.get("sample_rate", 48000)), {}).events)
-    offset = clip["start"] - clip["first"]
-    return {name: dict(frame=e["frame"] + offset, sample=e["cue_sample"] + offset * step)
-            for name, e in schedule.get("events", {}).items() if "frame" in e and
-            clip["first"] <= e["frame"] < clip["end"]}
+    first, end = clip["first"], clip["end"]
+    offset = clip["start"] - first
+    mapped = {}
+    for name, event in schedule.get("events", {}).items():
+        if "frame" not in event:
+            continue
+        # The containing frame and nearest sample can fall on opposite sides of a trim.
+        frame, sample = event["frame"], event["cue_sample"]
+        in_picture = first <= frame < end
+        in_audio = first * step <= sample < end * step
+        if in_picture or in_audio:
+            mapped[name] = dict(frame=frame + offset if in_picture else None,
+                                sample=sample + offset * step if in_audio else None)
+    return mapped
 
 
 def prepare(root, path, settings, frames=None):

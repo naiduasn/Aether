@@ -54,6 +54,20 @@ class Sequence(unittest.TestCase):
         for i in [10, 0, 6, 5, 8, 7, 6]:
             self.assertEqual(seek(edit, i), forward[i])
 
+    def test_frame_and_nearest_sample_straddle_a_cut(self):
+        self.project.write_text(json.dumps(dict(fps=24, sample_rate=48000, duration_s=2,
+                                                cues=dict(edge=.999999, earlier=.99998, exact=1))))
+        a, b = self.data["clips"]
+        a.update(first=0, end=24)
+        b.update(first=24, end=48, transition=dict(kind="cut", frames=0, audio="incoming"))
+        self.path.write_text(json.dumps(self.data))
+        self.assertEqual(self.run_cli("out", "--check"), 0)
+        clips = preview.load_project(self.root / "out/sequence.json")["edit"]["clips"]
+        self.assertEqual(clips[0]["events"], dict(edge=dict(frame=23, sample=None),
+                                                 earlier=dict(frame=23, sample=47999)))
+        self.assertEqual(clips[1]["events"], dict(edge=dict(frame=None, sample=48000),
+                                                 exact=dict(frame=24, sample=48000)))
+
     def test_invalid_inputs_never_publish(self):
         for ref in ["missing.json", "../scene.json", str(self.project), "broken.json"]:
             (self.root / "broken.json").write_text('{"fps":24,"fps":24}')
