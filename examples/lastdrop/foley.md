@@ -91,7 +91,7 @@ The isolated slide and fall still sound airy. The rain and thunder stay in the s
 
 ## Stems for the editor
 
-R0.7 adds stems for this opening. *Leaf* seed 1 and the Foley are no longer delivered as one baked track. The music, effects, ambience and reverb are exported as separate float32 stems. These stems are post-gain and pre-master, and their sum is the mix bus. [studio.py](studio.py) reuses existing material only: R0.3's *Leaf* seed 1, this opening's Foley and R0.3's clay picture. Nothing is composed, synthesized or rendered again.
+R0.4 already exported effects and ambience. R0.7 separates dry music from its hall return and checks the sum of all four stems. The music, effects, ambience and reverb are exported as separate float32 stems. These stems are post-gain and pre-master, and their sum is the mix bus. [studio.py](studio.py) reuses existing material only: R0.3's *Leaf* seed 1, this opening's Foley and R0.3's clay picture. The export renders the existing music and Foley once. Remixing uses only the resulting files.
 
 [A: the stems at unity](proof/studio-a.mp4) · [B: effects stem +6 dB](proof/studio-b.mp4) · [A then B, 9.5–12 s](proof/studio-ab.m4a) · stems: [music](proof/studio-music.m4a), [effects](proof/studio-effects.m4a), [ambience](proof/studio-ambience.m4a), [reverb](proof/studio-reverb.m4a) · [report](proof/studio-report.json) · before: [R0.4's baked track](proof/foley-leaf-seed1.mp4)
 
@@ -101,7 +101,7 @@ R0.7 adds stems for this opening. *Leaf* seed 1 and the Foley are no longer deli
 | --- | --- |
 | Four float32 stems summed in float64, compared with the original float64 bus | max abs difference 3.24 × 10⁻⁸ of full scale (frame 429,908, left). Target ≤ 1 × 10⁻⁶ |
 | The same four stems in float64 | 3.3 × 10⁻¹⁶: the bus and stems are added in different orders. The float32 difference is the stems' rounding, at most 2.98 × 10⁻⁸ (music) |
-| B − A against 0.995 × the effects stem file | max abs 8.3 × 10⁻¹⁷ |
+| B − A against (10^(6/20) − 1) × the effects stem file | max abs 8.3 × 10⁻¹⁷ |
 | Frames changed by the edit | 1 to 532,399, exactly the effects stem's span. Music, ambience and reverb are the same arrays in A and B |
 | Effects peak at contact, 300 ms | −15.63 → −9.63 dBFS |
 | 2–16 kHz, 50 ms after contact, whole mix | −32.68 → −26.74 dBFS (the band filter described above) |
@@ -129,13 +129,14 @@ Stems are encoded at film level, so they play as they sit in the mix. Correlatio
 
 - The music falls below that floor at 15.34 s and ends at exact zero. The reverb lasts 0.36 s longer and falls below it at 15.70 s. Its final 100 ms peaks at −91.9 dBFS. The file end does not cut the hall. Both tails come from *Leaf*'s 1.5 s closing fade, not from the hall's own decay time.
 - The effects stem ends at frame 532,399, 300 ms after contact.
-- **The ambience runs to the last frame.** Its final 100 ms peaks at −35.2 dBFS, and the mix ends on it. An editor cutting at 16 s gets a hard stop. A cut there needs a handle or a fade. This is a finding, so R0.4's stem was not changed to fix it.
+- **Ambience** peaks at −35.2 dBFS over the last 100 ms. It falls below the relative floor at frame 767,956 and reaches zero on both channels at the end of the 20 ms fade. Carry the stream across this edit for the continuous film.
 
-**Listening.** No one listened to these clips while building them. The figures above are measurements. They do not judge how the clips sound. Several choices are still open. One is whether +6 dB on the effects is an improvement. R0.4's audition kept the quieter impact intensity. That was a timbre choice, while this is only a level change, so it is a different decision. Others are whether the ambience's hard stop is audible, and whether the −0.05 dB music fit keeps the balance R0.4 heard. The A/B exists to answer these questions on headphones and speakers.
+**Listening.** A 16 kHz mono model audition compared the encoded A/B and the original R0.4 mix. The piano stands out over the water in both A and the original. At +6 dB the splash sounds like a sharp click before the note. Keep A as the starting balance. The ambience stops quickly at the clip boundary. Check the transition in the continuous film and listen for splash brightness above 8 kHz and stereo balance on headphones and speakers.
 
 **Reproduce.** Run from this directory with the instruments in place. The proof takes about 16 s, including encoding.
 
 ```sh
+mkdir -p ../../build
 work=$(mktemp -d "$PWD/../../build/studio.XXXXXX")
 python3 -S run.py export "$work"
 uv run --frozen --project ../../resonance python studio.py "$work/motion.json" --out "$work/out" --clips > "$work/studio-report.json"

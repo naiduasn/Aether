@@ -31,6 +31,8 @@ def _stereo(x, name="signal"):
     x = np.asarray(x, dtype=np.float64)
     if x.ndim != 2 or x.shape[1] != 2:
         raise ValueError(f"{name} must have shape (n, 2), not {x.shape}")
+    if not len(x):
+        raise ValueError(f"{name} must contain at least one frame")
     if not np.all(np.isfinite(x)):
         raise ValueError(f"{name} has non-finite samples")
     return x
@@ -38,14 +40,25 @@ def _stereo(x, name="signal"):
 
 def remix(files, gains=None):
     """The float64 sum of stem WAV files, each read as float64 and scaled by gains.get(name, 1)."""
+    if not files:
+        raise ValueError("no stems to remix")
     gains = gains or {}
     if unknown := set(gains) - set(files):
         raise ValueError(f"gains name unknown stems {sorted(unknown)}")
     out = None
     for name, path in files.items():
-        x = _stereo(sf.read(path, dtype="float64", always_2d=True)[0], name)
-        out = x * gains.get(name, 1) if out is None else out + x * gains.get(name, 1)
-    return out
+        samples, rate = sf.read(path, dtype="float64", always_2d=True)
+        x = _stereo(samples, name)
+        if out is None:
+            expected_rate = rate
+            out = np.zeros_like(x)
+        if rate != expected_rate or x.shape != out.shape:
+            raise ValueError(f"{name} must match the other stems' sample rate and frame count")
+        gain = gains.get(name, 1)
+        if np.asarray(gain).dtype.kind not in "iuf" or np.ndim(gain) or not np.isfinite(gain):
+            raise ValueError(f"{name} gain must be a finite scalar")
+        out += x * gain
+    return _stereo(out, "remix")
 
 
 def export(folder, stems, bus, rate=RATE, prefix="stem", tolerance=1e-6):
@@ -54,11 +67,24 @@ def export(folder, stems, bus, rate=RATE, prefix="stem", tolerance=1e-6):
     Returns the files and the largest absolute differences, in full-scale units, of the float32 files, of the
     in-memory float64 stems and of each stem's float32 rounding. Over tolerance, also writes float64 stems."""
     folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
+    if not np.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("tolerance must be finite and nonnegative")
+    if not isinstance(rate, int) or rate <= 0:
+        raise ValueError("rate must be a positive integer")
+    for name in (prefix, *stems):
+        if not isinstance(name, str) or not name or Path(name).name != name or name in (".", ".."):
+            raise ValueError("use plain file names for prefix and stem names")
+    # Reserve comparison and reference paths, even if this run passes.
+    names = [n.casefold() for n in stems]
+    paths = [*names, *(n + "-float64" for n in names), "bus-float64"]
+    if len(set(paths)) != len(paths):
+        raise ValueError("stem file names collide with another stem or the reference bus")
     bus = _stereo(bus, "bus")
     stems = {name: _stereo(x, name) for name, x in stems.items()}
     if not stems or any(x.shape != bus.shape for x in stems.values()):
         raise ValueError(f"every stem must match the bus shape {bus.shape}")
+
+    folder.mkdir(parents=True, exist_ok=True)
 
     def write(subtype, suffix=""):
         files = {}
@@ -92,6 +118,8 @@ def check(x, rate=RATE, floor_db=-60):
     """Peak, RMS, samples at or above full scale, left minus right RMS, inter-channel correlation, the RMS change
     when folded to mono as (L + R) / 2 and the tail: the last frame within floor_db of the peak, the time from
     there to the end, and the peak of the final 100 ms. Undefined ratios, such as a silent channel, are None."""
+    if not np.isfinite(rate) or rate <= 0:
+        raise ValueError("rate must be positive")
     x = _stereo(x)
     a = np.abs(x)
     peak = float(a.max()) if len(x) else 0.0
@@ -116,26 +144,34 @@ def check(x, rate=RATE, floor_db=-60):
 
 def loudness(path):
     """Integrated loudness (LUFS), loudness range (LU) and true peak (dBTP) from FFmpeg's ebur128 filter."""
-    log = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128=peak=true", "-f", "null", "-"],
+    log = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"],
                          capture_output=True, text=True, check=True).stderr
     summary = log[log.rindex("Summary:"):]
-    value = lambda key: float(summary.split(key)[1].split()[0])
+    def value(key):
+        v = float(summary.split(key)[1].split()[0])
+        return v if np.isfinite(v) else None
     return {"lufs": value("I:"), "lra_lu": value("LRA:"), "true_peak_dbtp": value("Peak:")}
 
 
 def decode(path, rate=RATE):
     """Any FFmpeg-readable file as float64 stereo at rate, through an f32le decode."""
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "2", "-ar", str(rate), "-"],
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-f", "f32le", "-ac", "2", "-ar", str(rate), "-"],
                          capture_output=True, check=True).stdout
     return np.frombuffer(raw, "<f4").reshape(-1, 2).astype(np.float64)
 
 
 def lag(source, copy, limit=4096):
     """Samples by which copy trails source (negative: leads), from the peak of the mono cross-correlation within
-    ±limit."""
+    ±limit. Return None when either mono fold is silent, as there is no timing evidence."""
+    if type(limit) is not int or limit < 0:
+        raise ValueError("limit must be a nonnegative integer")
     a, b = (np.asarray(v, dtype=np.float64) for v in (source, copy))
     a, b = (v.mean(axis=1) if v.ndim == 2 else v for v in (a, b))
+    if any(v.ndim != 1 or not len(v) or not np.all(np.isfinite(v)) for v in (a, b)):
+        raise ValueError("lag needs two nonempty finite signals")
+    if not a.any() or not b.any():
+        return None
     n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
     c = np.fft.irfft(np.fft.rfft(b, n) * np.conj(np.fft.rfft(a, n)), n)
-    lags = np.r_[0:limit + 1, -limit:0]
+    lags = np.arange(-min(limit, len(a) - 1), min(limit, len(b) - 1) + 1)
     return int(lags[np.argmax(c[lags])])

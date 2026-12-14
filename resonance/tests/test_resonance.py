@@ -281,6 +281,28 @@ class Studio(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "non-finite"), tempfile.TemporaryDirectory() as d:
             studio.export(d, {"music": np.full((4, 2), np.nan)}, np.zeros((4, 2)))
 
+    def test_remix_requires_matching_time_bases_and_finite_scalar_gains(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = {k: Path(d) / f"{k}.wav" for k in ("a", "b")}
+            sf.write(files["a"], np.ones((32, 2)), 48000)
+            for frames, rate in ((1, 48000), (32, 44100)):
+                sf.write(files["b"], np.ones((frames, 2)), rate)
+                with self.assertRaisesRegex(ValueError, "sample rate and frame count"):
+                    studio.remix(files)
+            for gain in (np.nan, np.inf, [1, 2]):
+                with self.assertRaisesRegex(ValueError, "finite scalar"):
+                    studio.remix(files, {"a": gain})
+            with self.assertRaises(ValueError):
+                studio.remix({})
+
+    def test_export_keeps_reference_and_stem_files_distinct(self):
+        with tempfile.TemporaryDirectory() as d:
+            bus = np.ones((32, 2))
+            for keys in (("bus",), ("music", "music-float64"), ("stem", "STEM"), ("sub/music",)):
+                with self.assertRaises(ValueError):
+                    studio.export(d, dict.fromkeys(keys, bus), bus)
+            self.assertFalse(list(Path(d).iterdir()))
+
     def test_check_reports_balance_mono_fold_clipping_and_tail(self):
         x = np.zeros((1000, 2))
         x[:500, 0], x[:500, 1] = 0.5, 0.25
@@ -296,6 +318,16 @@ class Studio(unittest.TestCase):
         self.assertEqual(studio.check(anti)["correlation"], -1.0)
         self.assertIsNone(studio.check(anti)["mono_fold_db"])  # cancels completely
         self.assertIsNone(studio.check(np.stack([np.ones(10), np.zeros(10)], axis=1))["left_minus_right_db"])
+
+    def test_lag_on_short_and_silent_clips(self):
+        click = np.array([0., 1., 0., 0.])
+        late = np.pad(click, (2, 0))
+        self.assertEqual(studio.lag(click, late), 2)
+        self.assertEqual(studio.lag(late, click), -2)
+        self.assertIsNone(studio.lag(click, np.zeros(4)))
+        self.assertIsNone(studio.lag(click, np.column_stack([click, -click])))
+        with self.assertRaises(ValueError):
+            studio.lag(click, [])
 
     def test_lag_finds_a_delay_or_advance(self):
         x = np.random.default_rng(1).standard_normal((8000, 2))
@@ -1326,6 +1358,8 @@ class Examples(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             subprocess.run([sys.executable, "-S", "run.py", "export", d], cwd=ROOT / "examples" / "lastdrop", check=True,
                            stdout=subprocess.DEVNULL)
+            with self.assertRaisesRegex(ValueError, "clay picture"):
+                example.cues(Path(d) / "trajectory.json")
             r = example.prove(Path(d) / "motion.json", Path(d) / "out", clips=True)
         self.assertEqual({k: v["sample"] for k, v in r["cues"].items()}, {"release": 384000, "contact": 518000, "centre": 528000})
         self.assertEqual({k: v["frame"] for k, v in r["cues"].items()}, {"release": 192, "contact": 259, "centre": 264})

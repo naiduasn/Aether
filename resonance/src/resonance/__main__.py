@@ -1,5 +1,6 @@
 import argparse
 import json
+import subprocess
 
 import soundfile as sf
 
@@ -18,8 +19,11 @@ def main():
     if args.cmd == "check":
         out = {}
         for path in args.audio:
-            out[path] = {**studio.loudness(path), **studio.check(studio.decode(path))}
-        print(json.dumps(out, indent=1))
+            try:
+                out[path] = {**studio.loudness(path), **studio.check(studio.decode(path))}
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                ap.error(f"cannot measure {path}: {error}")
+        print(json.dumps(out, indent=1, allow_nan=False))
         return
     for path in args.wav:
         digest, frames = pcm_sha256(path)

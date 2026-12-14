@@ -1,9 +1,8 @@
 """The Last Drop opening as four stems: music, effects, ambience and reverb, beside the mix they add up to.
 
-Material: R0.3's Leaf seed 1 and R0.4's opening Foley, on R0.3's 384-frame clay picture (proof/leaf.mp4). Nothing
-new is composed or synthesized. R0.4 baked these into one stereo track, proof/foley-leaf-seed1.mp4: an editor could
-only change the gain or EQ of everything at once. Here the same bus is exported as post-gain, pre-master float32
-stems. The A/B rebuilds the mix from the stem files alone and changes one stem, effects +6 dB.
+The initial export renders R0.3's Leaf and R0.4's Foley once. R0.4 already supplied isolated effects and
+ambience, with one stereo music track. Here dry music and the hall return are independently editable too.
+Both versions use the same four pre-master stem files and clay picture. B raises only effects by 6 dB.
 
 Cues come from the Cinema export through Director's Clock (`python3 -S run.py export DIR`): leaf release at
 384,000, first underside contact at 518,000 and the drop.impact marker at 528,000, the music's landing. They are
@@ -35,6 +34,8 @@ KNOT = 1000  # samples per exported knot, 48 knots per second
 
 def cues(motion):
     """foley.cues, with each position also taken through Director's Clock for The Last Drop."""
+    if Path(motion).name != "motion.json":
+        raise ValueError("the clay picture requires Cinema motion.json")
     c = foley.cues(motion)
     times = {"release": Fraction(c["release"] // KNOT, 48), "contact": Fraction(c["contact"] // KNOT, 48),
              "centre": Fraction(11)}  # drop.impact marker, [11, 1] seconds
