@@ -14,7 +14,12 @@
 #define MSL_FN __host__ __device__ inline
 #define MSL_CX __host__ __device__ constexpr
 #define MSL_GLOBAL __device__
+// __trap is device-only; MSL_TRAP also sits in __host__ __device__ builtins.
+#ifdef __CUDA_ARCH__
 #define MSL_TRAP() __trap()
+#else
+#define MSL_TRAP() abort()
+#endif
 #else
 #define MSL_SCENE inline
 #define MSL_FN inline
