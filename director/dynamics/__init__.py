@@ -4,6 +4,8 @@ import math
 
 from .contact import skip
 from .exposure import f32
+from .frames import check_blend
+from .tangent import check_turn, check_values
 
 
 def position(action, t):
@@ -25,15 +27,13 @@ def _velocity(sample, t, h):
             for a, b, c in zip(sample(t), sample(t+h), sample(t+2*h))]
 
 
-def _turn(p, q, v, speed, duration, forward):
+def _turn(p, q, v, speed, duration):
     delta = [b-a for a, b in zip(p, q)]
     length = math.hypot(*delta)
     horizontal = math.hypot(delta[0], delta[2])
     if horizontal < 1e-6 or speed < 1e-6:
         raise ValueError("turn needs a horizontal heading and positive exit speed")
     heading = [x/length for x in delta]
-    if math.dist(heading, [-x for x in forward]) < 1e-4:
-        raise ValueError("opposed turn needs an intermediate waypoint")
     # Monotone projected Bezier control polygon on the horizontal chord.
     entry = (v[0]*delta[0] + v[2]*delta[2]) / horizontal
     if entry < -1e-8 or (entry + speed*horizontal/length)*duration > 3*horizontal:
@@ -84,6 +84,8 @@ def apply(project, library, pkg, world):
         if "restitution" in opts and (type(retain) not in (int, float) or not 0 < retain <= 1 or
                                       sum(r["kind"] == "skip" for r in rows) < 2):
             raise ValueError(f"{iid}: restitution requires rebounds and a value in (0,1]")
+        if retain is not None:
+            check_values([retain])
         # Read the untracked subject without differencing across launch.
         base = dict(world, tracks={k: v for k, v in tracks.items() if k != iid},
                     contacts={k: v for k, v in world["contacts"].items() if v["subject"] != iid})
@@ -93,10 +95,14 @@ def apply(project, library, pkg, world):
 
         for row in rows:
             a, b = row["start_s"], row["end_s"]
-            if not f32(a) < f32((a+b)/2) < f32(b):
+            check_values([a, b, b-a, row.get("speed_mps", 0), row.get("height_m", 0),
+                          *row.get("velocity_mps", []), *row.get("target", {}).get("offset", [])])
+            if (not f32(a) < f32((a+b)/2) < f32(b) or
+                    not math.isclose(f32(f32(b)-f32(a)), b-a, rel_tol=1e-4)):
                 raise ValueError(f"{iid}: interval collapses at renderer precision")
         start = rows[0]["start_s"]
         p = initial(start)
+        check_values(p)
         v = _velocity(initial, start, -min(.0001, start/2) if start else min(.0001, rows[0]["end_s"]/4))
         incoming = None
         for k, row in enumerate(rows):
@@ -104,11 +110,16 @@ def apply(project, library, pkg, world):
             d = b-a
             h = min(.0001, d/4)
 
-            def target(t, offset=None):
+            def anchor(t, offset=None):
                 ref = row["target"]
                 if offset is not None:
                     ref = dict(ref, offset=offset)
-                return library.sample_pose(project, pkg, world, **ref, t=t)["pos"]
+                return library.sample_pose(project, pkg, world, **ref, t=t)
+
+            def target(t, offset=None):
+                pos = anchor(t, offset)["pos"]
+                check_values(pos)
+                return pos
 
             lift = 0.
             if kind in ("settle", "ride", "turn", "skip"):
@@ -120,13 +131,15 @@ def apply(project, library, pkg, world):
                 lift = row["height_m"]
                 w = _velocity(target, b, min(h, (rows[k+1]["end_s"]-b)/4))
             elif kind == "turn":
-                forward = library.sample_pose(project, pkg, world, iid, t=a)["fwd"]
                 speed = row.get("speed_mps", min(math.hypot(*v), math.dist(p, q)/d))
-                w = _turn(p, q, v, speed, d, forward)
+                w = _turn(p, q, v, speed, d)
+                check_turn(p, q, v, w, d)
+                # Recheck with the actual time subtraction and rounded literals.
+                check_turn(*([f32(x) for x in vec] for vec in (p, q, v, w)), f32(f32(b)-f32(a)))
             elif kind == "skip":
                 ref = row["target"]
-                if ref["anchor"] != "surface" or ref["offset"][1] != 0 or (k and
-                        (rows[k-1]["kind"] != "skip" or rows[k-1]["target"]["instance"] != ref["instance"])):
+                if ref["anchor"] != "surface" or ref["offset"][1] != 0 or (
+                        incoming is not None and rows[k-1]["target"]["instance"] != ref["instance"]):
                     raise ValueError("skips require one surface at zero vertical offset")
                 # Solve relative to the chord between the two water heights.
                 floor = target(a, [p[0], 0., p[2]])[1]
@@ -136,7 +149,7 @@ def apply(project, library, pkg, world):
                 incoming = w.copy()  # impact in the water chord frame
                 v[1] += slope
                 w[1] += slope
-                if w[1] >= 0 or k and v[1] <= 0:
+                if w[1] >= 0 or k and rows[k-1]["kind"] == "skip" and v[1] <= 0:
                     raise ValueError("invalid vertical skip response")
             else:  # Release inherits the anchor velocity. Sink dissipates impact speed.
                 goal = row["velocity_mps"]
@@ -145,9 +158,11 @@ def apply(project, library, pkg, world):
                 w = goal if b == project["duration_s"] else [0., 0., 0.]
                 # Integral of the quadratic Bezier velocity (entry, goal, exit).
                 q = [x + d*(u + g + z)/3 for x, u, g, z in zip(p, v, goal, w)]
-            if not all(math.isfinite(f32(x)) for x in p + q + v + w + [lift]):
-                raise ValueError("non-finite motion curve")
+            check_values([*p, *q, *v, *w, lift])
             row["curve"] = dict(p0=p, p1=q, v0=v, v1=w, lift_m=lift)
+            if kind in ("turn", "settle"):
+                entry = library.sample_pose(project, pkg, world, iid, t=a)
+                check_blend(entry, row, anchor)
             if kind == "skip":
                 _sweep(row, target)
             p, v = q, w

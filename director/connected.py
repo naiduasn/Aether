@@ -335,6 +335,10 @@ def validate_poses(project, library, pkg, world):
             target = action["target"]
             t = action["end_s"]
             dest = library.sample_pose(project, pkg, world, **target, t=t)
+            # The successor owns this instant. Also check the outgoing
+            # polynomial itself so a ride cannot conceal a landing jump.
+            if "curve" in action and math.dist(action["curve"]["p1"], vector(dest["pos"])) > 1e-8:
+                raise ValueError(f"{iid}: curve endpoint disagrees with target at {t}s")
             source = project["connected"]["tracks"][iid][index]
             if "max_distance_m" in source:
                 limit = number(source["max_distance_m"])

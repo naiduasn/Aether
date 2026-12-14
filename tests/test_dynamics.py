@@ -141,6 +141,44 @@ class Motion(unittest.TestCase):
         spec["tracks"]["actor"][0]["height_m"] += .01
         self.assertNotEqual(connected.build_world(p, raw, schedule, 960, Curves, Package()), expected)
 
+    def test_unsafe_turn_and_non_normal_controls(self):
+        p = shot()
+        p["instances"].pop()
+        p["instances"][1]["id"] = "point"
+        target = dict(instance="point", anchor="origin", offset=[.01, 20000, 0])
+        row = dict(kind="turn", start="go", end="hit", speed_mps=10000, target=target)
+        p["connected"]["tracks"]["actor"] = [row]
+        with self.assertRaisesRegex(ValueError, "unsafe turn"):
+            prepare(p)
+        target["offset"] = [.01, 1, -1]
+        row["speed_mps"] = 1
+        with self.assertRaisesRegex(ValueError, "opposed"):
+            prepare(p)
+        for speed in (1e-40, 1e30, 1e300):
+            row["speed_mps"] = speed
+            with self.assertRaisesRegex(ValueError, "renderer limits"):
+                prepare(p)
+
+    def test_mid_blend_roll_and_degenerate_axes(self):
+        class Rolled(Curves):
+            @classmethod
+            def sample_pose(cls, *args, **kwargs):
+                pose = super().sample_pose(*args, **kwargs)
+                if kwargs.get("instance") == "deck" and kwargs["t"] == 1.5:
+                    pose.update(right=[-1, 0, 0], up=up)
+                return pose
+
+        for up, reason in (([0, -1, 0], "opposed"), ([0, 0, 1], "degenerate")):
+            with self.assertRaisesRegex(ValueError, reason):
+                prepare(shot(), Rolled)
+
+    def test_landing_not_masked_by_ride(self):
+        p = shot()
+        world = prepare(p)["world"]
+        world["tracks"]["actor"][0]["curve"]["p1"][1] += .01
+        with self.assertRaisesRegex(ValueError, "curve endpoint"):
+            connected.validate_poses(p, Curves, Package(), world)
+
     def test_fail_closed(self):
         with self.assertRaisesRegex(ValueError, "DIRECTOR_CURVES"):
             prepare(shot(), Library)
