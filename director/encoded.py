@@ -212,7 +212,7 @@ def compare(master, decoded, cues):
     silence = dict(expected=[start, stop], decoded_peak=peak, interior_peak=interior,
                    first_violation=leak, ok=leak is None)
     windows = {}
-    for name, anchor in (("impact", cues["splash"]), ("storm", cues["storm"]),
+    for name, anchor in (("contact", cues["splash"]), ("storm", cues["storm"]),
                          ("thunder", cues["thunder"]), ("fade", start), ("reveal", stop)):
         left = anchor - 12000 if name == "fade" else anchor
         right = left + 12000

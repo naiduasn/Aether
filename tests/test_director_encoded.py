@@ -124,6 +124,9 @@ class Film(unittest.TestCase):
                 report = json.loads(result.stdout)
                 self.assertGreater(report["global_correlation"], .995)
                 self.assertTrue(report["silence"]["ok"])
+                self.assertEqual(set(report["mix_windows"]),
+                                 {"contact", "storm", "thunder", "fade", "reveal"})
+                self.assertEqual(report["mix_windows"]["contact"]["expected"], 526000)
                 for name, window in report["mix_windows"].items():
                     lag = 960 if status and name == "thunder" else 0
                     self.assertEqual(window["ok"], lag == 0)

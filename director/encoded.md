@@ -56,7 +56,7 @@ The regression test requires exit 1 and checks both channels and all anchors.
 | Reveal | 2648000 | 2648000 / 2648000 | 0.999998 |
 
 The altered passage scored 0.0126 / 0.1417 at zero lag and 0.9985 /
-0.9995 at +960. Only thunder failed. One clean run took 3.75 s with
+0.9995 at +960. Only the mix window at the thunder cue failed. One clean run took 3.75 s with
 171 MiB peak Python RSS. Keeping decoded float stereo and probe records
 in memory makes random access simple. This is a fixed one-minute check.
 
@@ -90,6 +90,21 @@ in memory makes random access simple. This is a fixed one-minute check.
   0.00000633 at the edges and zero inside. Allow 0.0001 in the first
   and last 1,024 samples and 0.000001 inside. Report the first violation.
   No lag can be inferred from zeros.
+
+## What the checker missed
+
+The five windows sample 1.25 seconds of the minute. Music dominates the
+contact and thunder windows. In the reviewed mix, thunder accounted for
+about 0.3% of left-channel energy and 0.04% of right-channel energy in its
+window. Splash accounted for about 0.5% in its window.
+
+In independent controls, deleting thunder or delaying only thunder by
+20, 40 or 300 ms still passed. Removing the splash or delaying only the
+splash by 20 ms also passed. In each case the other stems stayed on time.
+A whole-mix splice starting 250 ms after the thunder cue escaped detection,
+as did muting one second at 30 s. The aggregate score cannot guarantee
+uninterrupted sound between windows. Verifying individual effects against
+their source stems remains open.
 
 The observations locate matching **mix passages**. The cue sheet identifies
 contact at frame 263 and the separate centre crossing at 528000 (frame 264).
