@@ -87,6 +87,8 @@ Use Ascent for the first orbital audition. Thunder is an editorial delay of 72,0
 
 ## Joins and cost
 
+See the [recoverable production probes](LINEAR.md) for measured 1920 × 804 EXR, grade and encode costs. The original preview model below uses different sampling assumptions.
+
 All 24 Motion and 16 World tail frames matched their incoming counterparts byte for byte. The 1,440 decoded presentation timestamps were exactly i/24 s with duration 1/24 s. No consecutive decoded luma images were identical. Peak sampled mean absolute luma error against source was 1.76 levels. Frame-to-frame mean absolute changes around 432 were 18.49, **18.26**, 18.15 levels, and around 1016 were 1.37, **1.36**, 1.40. The largest change was 19.58 into frame 416 as the gravel races past. Shadow edges on snow remain sharp. The right ridge loses detail in cloud well before the second handoff. Hush frames still move, with mean luma from 108.13 to 121.44.
 
 **Original #21 timings.** A fresh directory took 386.07 s for build, generation and raw receipts plus 16.37 s for verified assembly through MP4, **402.44 s combined**. These were separately timed stages, excluding the intervening pause, review media and decoder checks. Metal system caches may be warm from the probes. A second silent `--reuse` invocation took **10.02 s wall** including startup (9.90 s internally) and reproduced the MP4 byte for byte. This rechecked and encoded existing pixels. The [new measurements](REVIEW.md) include changed sound and muxing.

@@ -37,6 +37,11 @@ def noise():
 def prepare(root, extra=""):
     root.mkdir(parents=True, exist_ok=True)
     noise().tofile(root / "noise.bin")
+    (root / "flight.metal").write_text(flight(extra) + (HERE / "preview.metal").read_text())
+
+
+def flight(extra):
+    """Shared source through air integration. Append a sample return and entry point."""
     source = f"""#include <metal_stdlib>
 using namespace metal;
 #define ATMOSPHERE
@@ -51,7 +56,7 @@ float3 illuminate(float3 paint, float3 n, float3 up) {{
     return paint*(sky*(.6+.4*dot(n,up))+beam(0.,mu)*max(0.,dot(n,sun))/M_PI_F);
 }}
 """
-    (root / "flight.metal").write_text(
+    return (
         source
         + (HERE / "../lastdrop/world.metal").read_text()
         + extra

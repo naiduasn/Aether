@@ -42,6 +42,9 @@ int main(int argc, char** argv) {
                __clang_version__, CORE_FLAGS);
         if (argc == 2 && !strcmp(argv[1], "--identity"))
             return 0;
+        bool volume = argc == 2 && !strcmp(argv[1], "--volume");
+        if (argc != 1 && !volume)
+            fail(@"Unknown texture mode");
         Request r;
         readBytes(&r, sizeof r);
         auto valid = [](unsigned x, unsigned limit) { return x && x <= limit; };
@@ -51,8 +54,12 @@ int main(int argc, char** argv) {
             !valid(r.th, 4096) || !valid(r.floats, 65536) || !valid(r.sourceBytes, 1 << 20) ||
             !(r.shutter >= 0 && r.shutter <= 1 && r.rampStart < r.rampEnd))
             fail(@"Invalid render request");
+        // Optional cubic mip chain. Keep the original 2D wire layout.
+        if (volume && (r.channels != 3 || r.tw != r.th || r.tw > 256 ||
+                       (r.tw & (r.tw - 1)) || r.floats % 4))
+            fail(@"Invalid volume request");
         std::vector<char> source(r.sourceBytes);
-        std::vector<uint8_t> texels(r.tw * r.th);
+        std::vector<uint8_t> texels(r.tw * r.th * (volume ? r.tw : 1));
         readBytes(source.data(), source.size());
         readBytes(texels.data(), texels.size());
         auto data = [device newBufferWithLength:r.floats * sizeof(float)
@@ -66,14 +73,36 @@ int main(int argc, char** argv) {
                                                                        width:r.tw
                                                                       height:r.th
                                                                    mipmapped:NO];
+        if (volume) {
+            desc.textureType = MTLTextureType3D;
+            desc.depth = r.tw;
+            desc.mipmapLevelCount = 1 + int(std::log2(r.tw));
+        }
         desc.storageMode = MTLStorageModeShared;
         auto texture = [device newTextureWithDescriptor:desc];
         if (!texture)
             fail(@"Texture allocation failed");
-        [texture replaceRegion:MTLRegionMake2D(0, 0, r.tw, r.th)
-                   mipmapLevel:0
-                     withBytes:texels.data()
-                   bytesPerRow:r.tw];
+        auto queue = [device newCommandQueue];
+        if (volume) {
+            [texture replaceRegion:MTLRegionMake3D(0, 0, 0, r.tw, r.th, r.tw)
+                       mipmapLevel:0 slice:0 withBytes:texels.data()
+                       bytesPerRow:r.tw bytesPerImage:r.tw * r.th];
+            auto cmd = [queue commandBuffer];
+            auto blit = [cmd blitCommandEncoder];
+            if (!blit)
+                fail(@"Cannot encode mip chain");
+            [blit generateMipmapsForTexture:texture];
+            [blit endEncoding];
+            [cmd commit];
+            [cmd waitUntilCompleted];
+            if (cmd.status != MTLCommandBufferStatusCompleted)
+                fail(cmd.error.localizedDescription);
+        } else {
+            [texture replaceRegion:MTLRegionMake2D(0, 0, r.tw, r.th)
+                       mipmapLevel:0
+                         withBytes:texels.data()
+                       bytesPerRow:r.tw];
+        }
         NSError* error = nil;
         NSString* code = [[NSString alloc] initWithBytes:source.data()
                                                   length:source.size()
@@ -89,7 +118,6 @@ int main(int argc, char** argv) {
         auto pipeline = [device newComputePipelineStateWithFunction:kernel error:&error];
         if (!pipeline)
             fail(error.localizedDescription);
-        auto queue = [device newCommandQueue];
         auto rgb = [device newBufferWithLength:r.width * r.height * r.channels * sizeof(float)
                                        options:MTLResourceStorageModeShared];
         if (!queue || !rgb)
