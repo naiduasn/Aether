@@ -329,14 +329,15 @@ def seam(x, at, width=RATE // 20):
 
 
 def drift(master, decoded, windows):
-    """match() on several one-second windows: a constant offset means no drift."""
+    """Report observed offsets. A failed match leaves drift undetermined."""
     out = []
     for a in windows:
         w = slice(a, a + RATE)
         out.append({"start": a, **studio.match(master[w], decoded[w], limit=4096)})
-    offsets = [r["offset"] for r in out]
+    offsets = [r["offset"] for r in out if r["accepted"]]
+    complete = len(offsets) == len(out) and len(out) >= 2
     return {"windows": out, "offsets": sorted(set(offsets)),
-            "drift_samples": None if None in offsets else max(offsets) - min(offsets)}
+            "drift_samples": max(offsets) - min(offsets) if complete else None}
 
 
 def hush_report(x, a, b, trim=1024):
@@ -428,7 +429,9 @@ def demonstrate(p, folder, master, gain, workdir):
 
 
 def cue_sheet(p, r, path):
-    """One row per music cue, sound event, bed, hush and reveal, in absolute samples with frame and time."""
+    """Music rows schedule the final D. River binds its first melody note to the World join.
+    See sync_report for that anchor. The frame and time columns describe each row's first sample.
+    """
     c, fps = p["cues"], 24
     rows = []
 

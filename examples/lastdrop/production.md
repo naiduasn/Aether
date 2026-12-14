@@ -16,13 +16,15 @@ The locked drop motif from [cue.py](cue.py) appears four times. Each statement i
 | First contact | 526,000 | Leaf's final D | The splash, at R0.4's original effects gain, on the same sample. The centroid crossing at 528,000 stays separate, with nothing scheduled there |
 | Rings, refracted gravel, the leaf drifting past | 526,000–864,000 | Leaf's last chord, then River's spiccato and piano drops enter at 14.2 s | Close water as the camera skims the surface; the whitewater rises with the camera |
 | Motion hands over to World | 864,000 | **River**: violins take the motif on the join's first sample, 96 bpm | The river reaches full level on the join |
-| Rocks, trees, forest from above, snow ridges | 864,000–1,920,000 | River resolves at 23 s. **Valley**: cellos at 60 bpm from 30 s. F♯ major turns the final D into B minor on the storm | The river recedes and darkens with height; wind grows over the canopy and ridges |
+| Rocks, trees, forest from above, snow ridges | 864,000–1,920,000 | River resolves at 23 s. **Valley** carries the motif in cellos at 60 bpm from 32 s. F♯ major turns the final D into B minor on the storm | The river recedes and darkens with height; wind grows over the canopy and ridges |
 | Storm, cloud base, thunder | 1,920,000–2,057,000 | **Ascent**, R0.6 seed 1: B-minor pulse, trombones in the cloud | Thunder from the off-screen discharge arrives at 1,992,000 |
 | World hands over to Atmosphere | 2,032,000 | Continuous | High wind at its strongest inside the cloud; no change at the join |
 | Breakthrough, space | 2,057,000–2,600,000 | The horn carries the motif | The wind thins with the air and is gone before space |
 | Hush | [2,600,000, 2,648,000) | Exact zero | Exact zero in every stem |
 | Limb reveal | 2,648,000 | Horn and trombones on the final D | — |
 | The planet recedes | to 2,880,000 | Ascent's chord | All stems ease to zero over the last 3 s |
+
+**Reading River’s M2 row.** The accompaniment starts at sample 682,713. The first violin melody note lands at the World join, 864,000 (18 s). The music rows use `scheduled_sample` for the final D, which comes at 1,104,000 (23 s) for River. Use `sync.river_first_melody_note` and `sync.world_join` in the report to check the join. The sheet’s frame and seconds columns describe each row’s first sample.
 
 The four ambience beds take their levels from the camera's height above the ground in the pack's `camera.json.gz`: 6 cm on the leaf, 0.56 m at the World join, 990 m at the storm and 3.5 km at breakthrough. They are unlooped, fade in over 1.5 s from the first frame and follow smoothstep curves of log height. Nothing is keyed to a second count.
 
@@ -47,9 +49,9 @@ All figures come from [production-report.json](proof/production-report.json).
 - **Master.** 24-bit, 48 kHz stereo, 2,880,000 frames, PCM SHA-256 `3ccce360…`. `check_file(pcm_bits=24)` confirms full-width linear PCM: 24 valid bits in 24-bit storage. One linear gain of −0.9 dB takes the bus to −18.0 LUFS, with LRA 11.8 LU and a true peak of −2.8 dBTP. No sample reaches full scale. Mono fold −0.8 dB, correlation 0.67. The final 100 ms peaks at −90.3 dBFS and the last frame is zero.
 - **Stems.** Music, effects, ambience and reverb are post-gain, pre-master float32 WAVs beside a float64 bus. Read back and summed in float64, they differ from the bus by at most 3.47 × 10⁻⁸ against the 1 × 10⁻⁶ target. In memory the difference is 0. Repeat renders are identical.
 - **Hush.** The window is zero in every stem and in the decoded 24-bit master. The reveal's D is nonzero on 2,648,000 in the bus and 2,648,001 after 24-bit quantization. The AAC decode does not keep digital silence: 1,088 frames at its edges peak at −104.0 dBFS, and the interior, trimmed by 1,024 samples at each edge, decodes to zero.
-- **Sync, priming and drift.** The AAC decodes, from `.m4a` and from the film, give 2,880,000 frames, so the priming is trimmed. One-second windows at 0.5, 25 and 58 s each match the master at offset 0, with normalized strengths 0.999, 0.999 and 1.000, so there is no drift. An unrelated window is refused, with no offset. Both streams of the film last 60.000 s, and its picture `framemd5` equals the source movie's.
+- **Sync, priming and drift.** The AAC decodes, from `.m4a` and from the film, give 2,880,000 frames, so the priming is trimmed. One-second windows at 0.5, 25 and 58 s each match the master at offset 0, with normalized strengths 0.999050, 0.998862 and 0.999948. Those windows show no drift. A rejected match leaves drift undetermined. The [Director checks](../../director/encoded.md) document local changes that can still pass. An unrelated window is refused, with no offset. Both streams of the film last 60.000 s, and its picture `framemd5` equals the source movie's.
 - **AAC.** −18.1 LUFS, −2.9 dBTP, mono fold −0.8 dB, 1.2 MB.
-- **Joins.** At 864,000 the largest sample step within 10 ms is −34.95 dBFS, against −28.68 dBFS within 500 ms. RMS rises from −30.2 to −27.3 dBFS as the violins enter. At 2,032,000 the steps are −35.59 and −30.06 dBFS, and RMS is −22.6 then −22.3. Neither join has a click or a level step.
+- **Joins.** At 864,000 the largest sample step within 10 ms is −34.95 dBFS, against −28.68 dBFS within 500 ms. RMS rises from −30.2 to −27.3 dBFS as the violins enter. At 2,032,000 the steps are −35.59 and −30.06 dBFS, and RMS is −22.6 then −22.3. Neither join had an unusually large sample step by this measure. Listening review remains open.
 - **Prior proofs.** Ascent rendered alone matches climb.py's R0.6 pre-master, SHA `0820a432…`, within 2.2 × 10⁻¹⁶ before the closing ramp. The opening effects stem equals R0.4's Motion take bit for bit. Every earlier reference hash is unchanged.
 
 ## What was impossible before
@@ -103,7 +105,7 @@ Compare rebuilds by audio, not by file. The report's `pcm_sha256` and `stems.aud
 
 ## Limits
 
-- **Not approved.** Nobody has listened to this soundtrack, human or model. Every statement here comes from measurement and from picture frames, so balance, horn level, thunder level and taste are unreviewed. It is not a mastered film mix or an approved timeline, and it does not close Director D1.0 or this phase. The pack itself is marked provisional.
+- **Not approved.** Full-band stereo listening review is pending. Every statement here comes from measurement and from picture frames, so balance, horn level, thunder level and taste are unreviewed. It is not a mastered film mix or an approved timeline, and it does not close Director D1.0 or this phase. The pack itself is marked provisional.
 - **Master.** It is one linear gain with no limiter or compression. It is quieter in the water section (−24.7 dBFS RMS) than at the climb, on purpose.
 - **Ambience.** Level follows height only. The beds have fixed panning, no spatial placement and no per-bed reverb. The reverb stem holds the music's hall alone.
 - **Foley.** The opening keeps R0.4's fixed pans. River and valley have no point-source Foley. Thunder is an editorial delay, not a modeled distance.

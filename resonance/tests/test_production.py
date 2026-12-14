@@ -32,6 +32,20 @@ finally:
     sys.path.pop(0)
 
 
+class Drift(unittest.TestCase):
+    def test_missing_window_keeps_valid_offsets_but_cannot_establish_drift(self):
+        rate = production.RATE
+        ref = np.random.default_rng(1).normal(size=(2 * rate, 2))
+        copy = ref.copy()
+        copy[rate:] = 0
+        result = production.drift(ref, copy, [0, rate])
+        self.assertEqual(result["offsets"], [0])
+        self.assertIsNone(result["windows"][1]["offset"])
+        self.assertIsNone(result["drift_samples"])
+        copy[:] = 0
+        self.assertEqual(production.drift(ref, copy, [0, rate])["offsets"], [])
+
+
 def copy_pack(d):
     """A writable copy: small files copied, the movie linked."""
     root = Path(d)
