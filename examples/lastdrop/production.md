@@ -6,7 +6,7 @@ Earlier phases scored the leaf opening for 16 seconds and the storm-to-orbit cli
 
 ![Spectrum of the 24-bit master, 0–60 s, 20 Hz–16 kHz](proof/production-spectrum.jpg)
 
-## What plays
+## What the score schedules
 
 The locked drop motif from [cue.py](cue.py) appears four times. Each statement is pinned to a Director cue, and each instrument passes the line on to the next.
 
@@ -30,7 +30,7 @@ The four ambience beds take their levels from the camera's height above the grou
 
 ## Bound to the pack
 
-`pack()` reads Aether 0.8's [first-mix pack](../integration/proof/sound.json), merged in #21, through Integration's own [handoff reader](../integration/handoff.py). It then refuses the pack unless every one of these checks passes:
+`pack()` reads Aether 0.8's [first-mix pack](../integration/proof/sound.json), merged in #21, using Integration’s [handoff reader](../integration/handoff.py) in the local checkout. For an external checkout, `--pack DIR` validates the supplied timeline and files directly. Both paths require the following checks.
 
 - `sound.json` hashes to the pinned `2fbccb52…`. Director recomputes revision `6bcaaee8…` from [lastdrop.json](../../director/lastdrop.json), and every sibling hash in `sound.json` matches.
 - Every pack cue equals Director's resolved samples. Piano, splash, contact and first ripple share one sample, and the centroid is a different one.
@@ -41,6 +41,12 @@ The four ambience beds take their levels from the camera's height above the grou
 The tests edit a copy of the pack and confirm each refusal. A re-pinned `sound.json` with the splash moved to 528,000, or with the thunder delay halved, is still refused. The pre-merge #21 pack at `eb8b58c` is refused because its `sound.json` differs. **Recheck**: if Integration publishes a new handoff, `--check` fails until the proof is re-run against it and `PIN` is updated.
 
 The thunder is scheduled at the discharge and the 72,000-sample delay is added once, through `At`. It is mixed at 1,992,000 and first nonzero at 1,992,001 because the crack rises from zero. Applying the delay twice would put it at 2,064,000. No sound marks the discharge itself, and no visible flash is claimed.
+
+## What still needs a listen
+
+The score schedules the thunder at 41.5 s. Its precursor is about 26 dB below the music. The stronger rumble rises roughly 400 ms later and peaks about 2.65 s after the scheduled start. Over the cue it measures 11 dB below the rest of the mix overall and 4 dB above it in the 20–120 Hz band. Judge its timing on speakers that can reproduce that range.
+
+The release rustle and falling air measure about 36 and 32 dB below the rest of the mix respectively. The splash measures 23 dB below it overall but 15 dB above it over 8 kHz. Check whether those sounds read against the piano, and whether the storm and reveal lean too far right. These are measurement-based questions. Nobody has auditioned this complete mix.
 
 ## Measured after encoding
 
@@ -56,7 +62,7 @@ All figures come from [production-report.json](proof/production-report.json).
 
 ## What was impossible before
 
-[Before](proof/production-before.mp4) and [after](proof/production-after.mp4) play the same picture excerpt, 9–21 s, with identical `framemd5`. They share one gain staging: the same music and effects gains and the same master gain. *Before* is the best the repository could assemble: R0.7 Studio A on the clay cues, then nothing until R0.6 Ascent at 40 s.
+[Before](proof/production-before.mp4) and [after](proof/production-after.mp4) play the same picture excerpt, 9–21 s, with identical `framemd5`. Both use the same music, effects and master gains. *Before* uses R0.7 Studio A, timed to the earlier clay animation. Its offsets below are relative to the newer Motion picture. The earlier score left a gap from 16 s until Ascent at 40 s.
 
 | | Splash vs picture contact (frame 263) | Final D vs contact | 9–16 s RMS | 16–21 s |
 |---|---:|---:|---:|---|
@@ -65,19 +71,19 @@ All figures come from [production-report.json](proof/production-report.json).
 
 ## Fast remix
 
-`--remix DIR` rebuilds a proof folder's master, AAC and dubbed film from its four stem WAVs, with no synthesis and no instruments. It takes about 3–4 s on an Apple M2. Gains are given in dB per stem:
+`--remix DIR` rebuilds a proof folder's master, AAC and dubbed film from its four stem WAVs, with no synthesis and no instruments. Earlier Apple M2 runs took 3–9 s before the extra sample and peak checks. Specify each stem once in dB.
 
 ```sh
 uv run --frozen --project ../../resonance python production.py --remix DIR --gain effects=+3
 ```
 
-Nothing is written unless all of these hold:
+The remix checks the following before replacing the output WAV. Each successful run reuses the same output names, so save any takes you want to keep.
 
 - The folder's report names this pack, revision and commit.
-- Each stem file and the reference master match their recorded file hashes.
+- Each stem file and the reference master match their recorded file hashes. Decoded stem audio and master PCM must independently match the [committed report](proof/production-report.json). Moving a signal from effects to music can preserve the sum but would alter a later effects edit.
 - The stems at unity, quantized by the same 24-bit writer, reproduce the reference master within one code.
 - Every gain is a finite number for a known stem.
-- The result stays below full scale.
+- Samples stay below full scale and the edited 24-bit WAV measures at most −1.5 dBTP. A +3 dB music edit measured −0.2 dBTP in review. The new check rejects that edit. The gain stays fixed, so loudness can move away from −18 LUFS. The ceiling applies to PCM. Check the encoded AAC separately.
 
 The master is one linear gain, so frames where no edited stem sounds stay identical. For `effects=+3`, only frames 394–2,327,936, the span of the effects stem, change. The unity remix differs from the master by at most one code, in 69,584 samples, because the stems are float32 and the master was quantized from float64. A master edited by two codes in a single sample is refused, even when its hashes are recomputed.
 
@@ -92,9 +98,9 @@ uv run --frozen --project ../../resonance python production.py --out OUT
 cd ../.. && RESONANCE_REQUIRE_INSTRUMENTS=1 uv run --frozen --project resonance python -m unittest discover resonance/tests
 ```
 
-The render takes 8 s. The whole proof, with stems, master, encodes, film, comparison and report, takes about 35 s on an Apple M2. OUT holds the four float32 stems and the float64 bus in `stems/`, plus `lastdrop-master.wav`, `lastdrop.m4a`, `lastdrop.mp4`, the comparison movies, the cue sheet, the notes and the report, about 180 MB in all. The WAVs are not committed.
+The render takes 8 s. The whole proof, with stems, master, encodes, film, comparison and report, takes about 35 s on an Apple M2. OUT holds the four float32 stems and the float64 bus in `stems/`, plus `lastdrop-master.wav`, `lastdrop.m4a`, `lastdrop.mp4`, the comparison movies, the cue sheet, the notes and the report, about 180 MB in all. The WAVs are not committed. A successful `--out` run records measurements. Use the [Director preview check](../../director/encoded.md) for a separate pass or fail result on picture, timing, effects and silence.
 
-Compare rebuilds by audio, not by file. The report's `pcm_sha256` and `stems.audio_sha256` hash samples and reproduce exactly. libsndfile stamps each float WAV's PEAK chunk with the time it was written, so `stems.file_sha256` identifies one build's files and changes from run to run. The 24-bit master has no PEAK chunk, so its file hash reproduces too.
+Compare rebuilds using decoded audio hashes. The report's `pcm_sha256` and `stems.audio_sha256` hash samples and reproduce exactly. libsndfile stamps each float WAV's PEAK chunk with the time it was written, so `stems.file_sha256` identifies one build's files and changes from run to run. The 24-bit master has no PEAK chunk, so its file hash reproduces too.
 
 ## Credits
 
@@ -105,8 +111,8 @@ Compare rebuilds by audio, not by file. The report's `pcm_sha256` and `stems.aud
 
 ## Limits
 
-- **Not approved.** Full-band stereo listening review is pending. Every statement here comes from measurement and from picture frames, so balance, horn level, thunder level and taste are unreviewed. It is not a mastered film mix or an approved timeline, and it does not close Director D1.0 or this phase. The pack itself is marked provisional.
-- **Master.** It is one linear gain with no limiter or compression. It is quieter in the water section (−24.7 dBFS RMS) than at the climb, on purpose.
+- **Not approved.** No human or model listening review has been completed for this full soundtrack. Every statement here comes from measurement and from picture frames, so balance, horn level, thunder level and taste are unreviewed. It is not a mastered film mix or an approved timeline, and it does not close Director D1.0 or this phase. The pack itself is marked provisional.
+- **Master.** It is one linear gain with no limiter or compression. The water section measures −24.7 dBFS RMS. The quietest sustained passage before the orbital hush occurs around 26–31 s.
 - **Ambience.** Level follows height only. The beds have fixed panning, no spatial placement and no per-bed reverb. The reverb stem holds the music's hall alone.
 - **Foley.** The opening keeps R0.4's fixed pans. River and valley have no point-source Foley. Thunder is an editorial delay, not a modeled distance.
 - **Seed.** Leaf and Ascent use seed 1. River and Valley were written for this picture and use seed 1 only.
