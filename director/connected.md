@@ -7,6 +7,9 @@ The small [adapter tests](../tests/test_connected.py) run without packages,
 instruments or Metal. They exercise the contract with synthetic components,
 not the physical motion or appearance of a finished shot.
 
+See [subject dynamics](dynamics/README.md) for opt-in moving-anchor
+velocity, skip restitution, turn safety and shutter-time checks.
+
 ## First interaction
 
 Start with a motion instance named `seed` and a moving shape named `boat`

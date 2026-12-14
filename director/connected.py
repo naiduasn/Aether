@@ -8,6 +8,7 @@ import math
 from random import Random
 import re
 
+from . import dynamics
 from .revision import digest
 from .timeline import Clock, fields, pair, positive
 
@@ -146,7 +147,7 @@ def bind_project(project, pkg):
     """Bind controls and targets on a copy before any live pose query."""
     data = deepcopy(project)
     spec = data["connected"]
-    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans", "camera"}:
+    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans", "camera", "dynamics"}:
         raise ValueError("expected connected events, tracks and optional locks")
     choices = data.get("choices", {})
     raw = {}
@@ -169,7 +170,7 @@ def bind_project(project, pkg):
 def pose_sampler(project, library, pkg, world):
     """Reopen a prepared shot for lens.evaluate at source-local seconds."""
     data, raw, schedule = bind_project(project, pkg)
-    if resolve_world(data["connected"], raw, schedule, world["width"]) != world:
+    if build_world(data, raw, schedule, world["width"], library, pkg) != world:
         raise ValueError("pose sampler needs this project's prepared world")
 
     def sample(point, t):
@@ -195,7 +196,7 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False,
     data, raw, schedule = bind_project(project, pkg)
     spec = data["connected"]
     choices = data.get("choices", {})
-    world = resolve_world(spec, raw, schedule, width)
+    world = build_world(data, raw, schedule, width, library, pkg)
     instances = library.resolve(data, pkg, world=world)
     omissions = {}
     for iid, row in raw.items():
@@ -273,6 +274,15 @@ def vector(v):
     if not isinstance(v, list) or len(v) != 3:
         raise ValueError("expected three coordinates")
     return [float(number(n)) for n in v]
+
+
+def build_world(data, raw, schedule, width, library, pkg):
+    """Build from bound project data, including selected curves on every reopen."""
+    spec = data["connected"]
+    world = resolve_world(spec, raw, schedule, width)
+    if "dynamics" in spec:
+        dynamics.apply(data, library, pkg, world)
+    return world
 
 
 def resolve_world(spec, instances, schedule, width):
@@ -362,6 +372,10 @@ def validate_poses(project, library, pkg, world):
             target = action["target"]
             t = action["end_s"]
             dest = library.sample_pose(project, pkg, world, **target, t=t)
+            # The successor owns this instant. Also check the outgoing
+            # polynomial itself so a ride cannot conceal a landing jump.
+            if "curve" in action and math.dist(action["curve"]["p1"], vector(dest["pos"])) > 1e-8:
+                raise ValueError(f"{iid}: curve endpoint disagrees with target at {t}s")
             source = project["connected"]["tracks"][iid][index]
             if "max_distance_m" in source:
                 limit = number(source["max_distance_m"])
@@ -403,6 +417,9 @@ def seek_report(project, library, pkg, world):
                     continue
                 if action["kind"] == "ride":
                     expected = library.sample_pose(project, pkg, world, **action["target"], t=t)
+                elif "curve" in action:
+                    axes = sequential[a] if action["kind"] in ("release", "sink", "skip") else actual
+                    expected = dict(axes, pos=dynamics.position(action, t))
                 elif action["kind"] in ("release", "sink"):
                     entry = sequential[a]
                     pos = [p + (t - a) * v for p, v in zip(entry["pos"], action["velocity_mps"])]
