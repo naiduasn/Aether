@@ -107,6 +107,21 @@ class PictureCache(unittest.TestCase):
         self.renderer = complete
         self.assertEqual(self.run_range(0, 4), (0, [(0, 4)]))
 
+    def test_changed_scene_during_render_does_not_publish_frames(self):
+        render = self.renderer
+
+        def change_scene(*args):
+            render(*args)
+            self.scene.write_bytes(b"edited during render")
+
+        self.renderer = change_scene
+        with self.assertRaisesRegex(ValueError, "render inputs changed"):
+            self.run_range(0, 4)
+        self.assertEqual(self.entries(), [])
+        self.renderer = render
+        self.scene.write_bytes(b"scene")
+        self.assertEqual(self.run_range(0, 4), (0, [(0, 4)]))
+
     def test_short_or_long_renderer_output_is_rejected(self):
         complete = self.renderer
         for size in (0, SIZE * 4 - 1, SIZE * 4 + 1):

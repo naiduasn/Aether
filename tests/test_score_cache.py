@@ -77,7 +77,15 @@ class ScoreCacheTest(unittest.TestCase):
         other = self.Cache(store)
         other._code = dict(other.code(), preview="changed")
         self.assertEqual(self.run_(other, "d")[2], "computed")
-        self.assertEqual(self.Cache(None).materialize(self.PLAN, 1, 44100, None, self.tmp / "e")[2], "computed")
+
+    def test_rates_remain_distinct_in_the_same_store(self):
+        store = self.tmp / "store"
+        for i, rate in enumerate((48000, 44100, 48000, 44100)):
+            with self.subTest(rate=rate, run=i):
+                mix, _, status = self.Cache(store).materialize(
+                    self.PLAN, 1, rate, None, self.tmp / str(i))
+                self.assertEqual(status, "computed" if i < 2 else "cached")
+                self.assertEqual(len(mix), rate)
 
     def test_corrupt_or_partial_entries_are_recomputed(self):
         store = self.tmp / "store"
