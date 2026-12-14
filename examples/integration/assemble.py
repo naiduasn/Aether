@@ -6,35 +6,32 @@ import subprocess
 import time
 from hashlib import sha256
 
-from director.sync import load, read
+from director.sync import load
 from director.verify import checksum, equal
 from examples.lastdrop.check import compare, motion
-from examples.lastdrop.run import export
 from examples.motion import trajectory
 from examples.motion.profile import Motion
 
 from .run import PIN, SIZE, ranges, save
 
 
-def camera(root, plan):
-    export(root, tracked=True)
+def camera(root, plan, revision):
     data = motion(root)
     for name, (first, _, end) in plan.items():
         compare(data, root / (name + ".trace"), first, end)
     # Cinema's historical drop drives the dolly. Never export it as the Foley source.
     del data["paths"]["drop"]
     del data["markers"]
-    data.update(format="aether.camera.1", revision=PIN)
+    data.update(format="aether.camera.1", revision=revision)
     payload = json.dumps(data, separators=(",", ":"), allow_nan=False).encode()
     (root / "camera.json.gz").write_bytes(gzip.compress(payload, mtime=0))
 
 
-def verify(root, plan, records):
-    tail = b""
+def verify(root, plan, records, revision=PIN):
     for name, (a, b, c) in plan.items():
         path = root / (name + ".rgba")
         record = records[name]
-        equal("revision", PIN, record["revision"])
+        equal("revision", revision, record["revision"])
         equal("frames", [a, b], record["frames"])
         equal("handle", [b, c], record["handle"])
         equal("bytes", (c - a) * SIZE, path.stat().st_size)
@@ -42,7 +39,14 @@ def verify(root, plan, records):
         equal(
             "trace " + name, record["trace_sha256"], checksum(root / (name + ".trace"))
         )
-        with path.open("rb") as f:
+    overlaps(root, plan, records)
+
+
+def overlaps(root, plan, records):
+    tail = b""
+    for name, (a, b, _) in plan.items():
+        record = records[name]
+        with (root / (name + ".rgba")).open("rb") as f:
             if tail != f.read(len(tail)):
                 raise ValueError(f"raw handle mismatch at {a}")
             f.seek((b - a) * SIZE)
@@ -81,7 +85,7 @@ def encode(root, plan, cut):
         "-movflags",
         "+faststart",
         "-metadata",
-        "comment=" + PIN,
+        "comment=" + cut["revision"],
         root / "flight.mp4",
     ]
     with subprocess.Popen(cmd, stdin=subprocess.PIPE) as proc:
@@ -99,7 +103,7 @@ def encode(root, plan, cut):
 def sound(cut):
     return {
         "format": "lastdrop.sound.1",
-        "revision": PIN,
+        "revision": cut["revision"],
         "provisional": True,
         "fps": cut["fps"],
         "sample_rate_hz": cut["sample_rate_hz"],
@@ -127,24 +131,23 @@ def sound(cut):
     }
 
 
-def assemble(root, handoff=False):
+def assemble(root, revision, records, elapsed_render, handoff=False):
     start = time.monotonic()
-    cut, jobs = load(root / "cut", False, PIN)
+    cut, jobs = load(root / "cut", False, revision)
     plan = ranges(cut)
-    receipts = read(root / "receipts.json")
-    verify(root, plan, receipts["parts"])
-    camera(root, plan)
+    verify(root, plan, records, revision)
+    camera(root, plan, revision)
     trajectory.read(root, Motion())
     encode(root, plan, cut)
     elapsed = time.monotonic() - start
     report = {
-        "format": "lastdrop.picture.1",
-        "revision": PIN,
+        "format": "lastdrop.picture.2",
+        "revision": cut["revision"],
         "frames": cut["frames"],
         "fps": cut["fps"],
         "consumed": jobs["aether"]["cues"],
-        "parts": receipts["parts"],
-        "cold_render_seconds": receipts["elapsed"],
+        "parts": records,
+        "prepare_and_render_seconds": elapsed_render,
         "assembly_seconds": elapsed,
         "flight_sha256": checksum(root / "flight.mp4"),
     }
@@ -161,4 +164,4 @@ def assemble(root, handoff=False):
             )
         }
         save(root / "sound.json", info)
-    print("render", receipts["elapsed"], "assembly", elapsed)
+    print("render", elapsed_render, "assembly", elapsed)

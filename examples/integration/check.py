@@ -15,6 +15,7 @@ from director.sync import load, read
 from director.verify import checksum, equal
 from examples.motion.proof import compare
 
+from .assemble import verify
 from .run import HERE, PIN, SIZE, ranges, save
 
 
@@ -25,7 +26,7 @@ def cadence(probe, cut):
         ("h264", 960, 402, "yuv420p"),
         tuple(stream[k] for k in ("codec_name", "width", "height", "pix_fmt")),
     )
-    equal("revision", PIN, probe["format"]["tags"]["comment"])
+    equal("revision", cut["revision"], probe["format"]["tags"]["comment"])
     unit = Fraction(stream["time_base"])
     fps = Fraction(*cut["fps"])
     equal("duration", Fraction(*cut["duration_seconds"]), unit * stream["duration_ts"])
@@ -59,10 +60,11 @@ def check_movie(root, cut):
     return movie, report
 
 
-def check(root):
-    cut, _ = load(root / "cut", False, PIN)
+def check(root, revision=PIN):
+    cut, _ = load(root / "cut", False, revision)
     plan = ranges(cut)
     movie, report = check_movie(root, cut)
+    verify(root, plan, report["parts"], revision)
     cmd = [
         "ffmpeg",
         "-v",
@@ -181,7 +183,7 @@ def strip(movie, frames, filters, w, h, columns, path):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
-    movie = check(root)
+    movie = check(root, sys.argv[2] if len(sys.argv) == 3 else PIN)
     strip(
         movie,
         [262, 263, 264, 265],
