@@ -6,6 +6,7 @@ composer keeps a locked motif apart from harmony, tempo, phrasing and instrument
 conductor maps authored emotional beats on the picture clock to arrangement, orchestration, dynamics and silence.
 foley synthesizes droplet impacts, rustle, rain, a stream, wind and thunder.
 spatial places a source along exported paths: panning, distance, Doppler, delay and reflections.
+studio exports post-gain, pre-master stems that sum to the bus, rebuilds a mix from them and checks the result.
 """
 
 from .conductor import Caesura, Conductor, Mood
@@ -18,9 +19,10 @@ from .reverb import hall, hall_ir, reverberate
 from .sampler import Bank, pitch_of
 from .spatial import AIR, OPEN, SEA, WATER, Environment, Path, Plane, delay_samples, place, underwater
 from .streams import STREAM_VERSION, stream, stream_digest
+from .studio import STEMS
 
 __all__ = [
-    "RATE", "STREAM_VERSION", "SURFACES", "Arrangement", "At", "Bank", "Caesura", "Conductor", "Mood", "Harmony", "Mixer", "Motif", "Note", "Phrasing", "Tempo",
+    "RATE", "STEMS", "STREAM_VERSION", "SURFACES", "Arrangement", "At", "Bank", "Caesura", "Conductor", "Mood", "Harmony", "Mixer", "Motif", "Note", "Phrasing", "Tempo",
     "Voice", "bass", "broken", "drops", "pad", "clip", "drift", "env", "filt", "freq", "hall", "hall_ir",
     "master", "noise", "norm", "partials", "pcm_sha256", "pi", "pitch_of", "reverberate", "rms", "stream", "stream_digest",
     "time", "write", "bubble", "flow", "impact", "rain", "rustle", "thunder", "wind",

@@ -14,9 +14,14 @@
 
 [spatial.py](../../../resonance/src/resonance/spatial.py) places a mono source along exported paths. It handles stereo side, 1/r distance, Doppler, propagation delay, first-order reflections for each environment and a submerged listener's low-pass. [Windward's tower passes](../../../examples/windward/music/README.md#hear-the-towers-pass) now move right, left and right along Director D0.3's validated fixture. They move the same way along a CPU export of the film's own camera. D0.3's strict fixture refuses that export. Director's opt-in `windward.aether.1` profile accepts it, and the profile reports its camera crossing each tower 375, 2,943 and 3,686 samples after the authored cues. R0.5 merged in #16.
 
-**Current baseline — R0.6 Conductor**
+**R0.6 Conductor**
 
-[conductor.py](../../../resonance/src/resonance/conductor.py) turns authored picture beats into arrangement, orchestration, dynamics and silence. [Ascent and Release](../../../examples/lastdrop/conductor.md) score Atmosphere's storm-to-orbit flight with the same locked motif over the same picture stream. Both land the final D at sample 2,648,000, when the planet's edge enters the frame. Each holds one second of silence before it, exact zero in PCM. Both scores still need an audition. The next priority is R0.7 Studio. Keep audio rendering independent of Metal.
+[conductor.py](../../../resonance/src/resonance/conductor.py) turns authored picture beats into arrangement, orchestration, dynamics and silence. [Ascent and Release](../../../examples/lastdrop/conductor.md) score Atmosphere's storm-to-orbit flight with the same locked motif over the same picture stream. Both land the final D at sample 2,648,000, when the planet's edge enters the frame. Each holds one second of silence before it, exact zero in PCM. Full-band stereo review remains open. R0.6 merged in #18.
+
+
+**Current baseline — R0.7 Studio**
+
+[studio.py](../../../resonance/src/resonance/studio.py) exports post-gain, pre-master music, effects, ambience and reverb stems as float32 WAVs beside a float64 bus, checks that they sum to it, rebuilds a mix from the files and measures loudness, true peak, balance, mono fold, clipping, tail and timing after encoding. [The Last Drop opening](../../../examples/lastdrop/foley.md#stems-for-the-editor) now has four independently adjustable stems. Raising effects by 6 dB leaves the other three files untouched. The stems sum within 3.24 × 10⁻⁸ of full scale. The mono model audition favours the original effects level. The next priority is R1.0 Production. Keep audio rendering independent of Metal.
 
 ## Technology choices
 
@@ -160,7 +165,7 @@ Map authored emotional changes to arrangement, orchestration and dynamics. Prese
 - **Isolation and refusals.** Re-orchestrating Release’s space changes 11 of 65 contributions, all in that section. Editing its level also changes the preceding ramp. The melody checks protect onsets. A later fade or silence can still shorten a note. Rows report requested lengths and every earlier reference hash is unchanged.
 - The A/B movies share one half-size picture stream with identical `framemd5` digests. Each soundtrack is matched to −18.0 LUFS and decodes to 20.000 s, with a true peak of −5.0 dBTP or lower.
 
-**Open for R0.7.** The timing and picture comparison passed. Both scores still need a listening review against picture. Check whether the pause feels intentional, whether the chord belongs on the first visible limb or a fuller view of the disk, the horn balance and the change at cloud breakthrough. Dynamics are set per note and the master still normalizes the whole file. Cinema supplies provisional cues until Director has a film timeline.
+**Listening review.** In a 16 kHz mono model audition with picture frames checked around the cues, the pause gave Ascent’s horn a clear entrance as the limb appeared. Release’s sudden thinning at cloud breakthrough and return to piano recall the opening. Try Ascent for the orbital finish. Review horn balance and the timing of the reveal against the complete film in stereo. Dynamics are set per note and the master still normalizes the whole file. Cinema supplies provisional cues until Director has a film timeline.
 
 ### R0.7 · Studio
 
@@ -168,9 +173,25 @@ Export music, effects, ambience and reverb stems alongside the mix. Record loudn
 
 **Proof** — Sum four post-gain, pre-master float32 stems in float64. Target a maximum absolute difference of 0.000001 of full scale against the original float64 bus. Investigate larger errors using float64 comparison stems. Check clipping, tails and mono compatibility after encoding.
 
+**Result.** R0.4 already supplied effects and ambience alongside [Foley with Leaf](../../../examples/lastdrop/proof/foley-leaf-seed1.mp4). The piano and hall return shared one mastered track. Now `studio.export` writes each department's post-gain, pre-master bus as a float32 WAV and the bus itself as float64, then reads the files back and compares the sum. `studio.remix` rebuilds a mix from stem files alone, and `studio.check` and `resonance check FILE` report what an editor needs to trust a stem or an encode. See [Stems for the editor](../../../examples/lastdrop/foley.md#stems-for-the-editor).
+
+- **Material.** [studio.py](../../../examples/lastdrop/studio.py) reuses R0.3's *Leaf* seed 1, R0.4's opening Foley and R0.3's 384-frame clay picture. The initial export renders the existing music and Foley once. The remix reads only WAVs. The effects and ambience stems keep R0.4's float64 hashes. Music and reverb are *Leaf*'s dry and hall buses under its pre-master gains, scaled −0.05 dB to R0.4's clip level by least squares. Every reference hash, locked motif, silence and earlier proof is unchanged. `cue.render` now also returns the two stems, and its pre-master arithmetic is untouched.
+- **Sum.** The four float32 stem files summed in float64 differ from the original float64 bus by at most **3.24 × 10⁻⁸** of full scale, against a target of 1 × 10⁻⁶. Summing the float64 stems in memory gives 3.3 × 10⁻¹⁶. The remaining error is float32 rounding, at most 2.98 × 10⁻⁸ in a single stem. Over tolerance, `export` writes float64 comparison stems and reports the worst frame and channel. A test exercises that path with a contribution that no stem carries.
+- **One stem, no resynthesis.** B rebuilds the same files with the effects stem raised 6 dB. B − A matches (10^(6/20) − 1) × the effects file within 8.3 × 10⁻¹⁷. Only frames 1–532,399, the span of the effects stem, change. The contact peak rises from −15.63 to −9.63 dBFS, and the 2–16 kHz band in the 50 ms after contact rises from −32.7 to −26.7 dBFS. The music stem stays unchanged. Both mixes measure −17.9 LUFS.
+- **Director positions.** Release, contact and the impact marker go through Director's `Clock` for *The Last Drop* to samples 384,000, 518,000 and 528,000 (frames 192, 259 and 264). Director has no Last Drop timeline yet. These are still the clay animatic's provisional cues. The newer contact from the Motion phase is not used, and this opening is not claimed to be synchronized to it.
+- **After encoding.** For A, B, the A/B excerpt and each stem, the measurements cover 24-bit PCM and 128 kb/s AAC. AAC loudness stays within 0.1 LU of PCM, and true peak within 0.4 dB. No PCM or AAC sample reaches full scale. True peaks are −2.0 dBTP or lower, mono folds lose 0–2.7 dB, and every decode lags its source by 0 samples. In the AAC effects stem, the contact reaches a quarter of its peak 2 samples after 518,000, as in float64. The two movies share the picture’s `framemd5` and decode to 768,000 audio frames. The PCM mixes are identical after the effects finish. Separate AAC encodes still differ by up to −32.42 dBFS there.
+- **Tails.** At −60 dB relative to each stem’s peak, reverb outlasts the music by 0.36 s. Reverb and ambience peak at −91.9 and −35.2 dBFS respectively in the final 100 ms. The 20 ms ambience fade ends at zero in the WAV. Its decoded AAC copy ends at −68.36 dBFS. Carry it across the 16 s edit in the full film.
+- The proof takes about 16 s with encoding on an Apple M2. One export writes 35 MiB: four 5.9 MiB float32 stems and an 11.7 MiB float64 bus. The clips bring the folder to about 70 MiB. The committed proof media total 4.0 MB.
+
+**Limits.** The A/B mix is unmastered. `master()` still normalizes the whole file, so mastering after a stem change would move every frame. The bus is not R0.4's baked track: R0.4 mastered *Leaf* before adding the Foley, and the two differ by −27.3 dB RMS, up to 0.197 on the landing chord. The reverb stem holds only the music's hall because the Foley has no send. A shared room would need a per-department send or a reverb stem per department. Tails are measured relative to each stem's own peak. Loudness and true peak come from FFmpeg's `ebur128`. `resonance check` preserves the source rate and channel count and counts both endpoints for full-width linear PCM, FLAC and ALAC with known precision. See the [codec limits](../../../resonance/README.md#environment). Stereo-only measures are null on other layouts. Only the opening has stems so far. The climb's scores and *Windward* still deliver one mix.
+
+**Listening.** No human listening review is recorded for Studio or Conductor. A 16 kHz mono model audition favoured A. In B, the extra 6 dB made the splash sound like a sharp click. Check the new Motion contact against the piano, the ambience transition, the high end and the stereo balance on headphones and speakers before mastering.
+
 ### R1.0 · Production
 
 Deliver a reproducible *The Last Drop* soundtrack, stems, cue sheet, asset credits and stereo master.
+
+For synchronization, report normalized correlation strength alongside offset and reject unrelated clips. Check the production WAV at its declared precision and flag unsupported codecs or mismatched storage and valid bit depths before relying on endpoint counts.
 
 **Proof** — Rebuild from a clean checkout using documented sample sources. Check duration and cue alignment against the approved timeline, then listen to the full encoded film on headphones and speakers.
 
