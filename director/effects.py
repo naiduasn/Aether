@@ -103,7 +103,8 @@ def measure(master, decoded, start, reference, radius=16800):
     # Remove everything except this cue, including adjacent effects. The pinned
     # master retains the producer's rounding. Never derive a template from AAC.
     left = 2 * (start-radius)
-    template = list(reference[:28800])
+    # Take up to one second of stereo. Splash lasts 300 ms, thunder 7 s.
+    template = list(reference[:2 * 48000])
     right = left + 4*radius + len(template)
     residual = [a-b for a, b in zip(decoded[left:right], master[left:right], strict=True)]
     for i, value in enumerate(reference[:len(residual)-2*radius]):

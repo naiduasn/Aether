@@ -28,9 +28,12 @@ def change(master, start, ref, lag):
     """Change only this effect. Quantize once after adding the signed delta."""
     result = master[:]
     shift = 2 * (lag or 0)
-    for i in range(len(ref) + shift):
-        old = ref[i] if i < len(ref) else 0
-        new = ref[i-shift] if lag is not None and i >= shift else 0
+    begin, end = min(0, shift), len(ref) + max(0, shift)
+    if 2*start + begin < 0 or 2*start + end > len(master):
+        raise ValueError("effect outside master")
+    for i in range(begin, end):
+        old = ref[i] if 0 <= i < len(ref) else 0
+        new = ref[i-shift] if lag is not None and 0 <= i-shift < len(ref) else 0
         j = 2*start + i
         result[j] = master[j] + round((new-old) / effects.LSB) * effects.LSB
     return result

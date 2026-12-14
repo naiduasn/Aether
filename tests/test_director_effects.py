@@ -83,6 +83,16 @@ class Measurements(unittest.TestCase):
         self.assertEqual(list(moved[10:12]), [.375, -.125])
         self.assertEqual(moved[12:], base[12:])
 
+    def test_early_effect_preserves_its_attack_and_removes_the_original_tail(self):
+        base = array("f", [.125]*20)
+        ref = array("f", [.25, -.25]*3)
+        early = controls.change(base, 2, ref, -1)
+        self.assertEqual(list(early[2:4]), [.375, -.125])
+        self.assertEqual(list(early[8:10]), [-.125, .375])
+        self.assertEqual(controls.change(early, 1, ref, 1), base)
+        with self.assertRaisesRegex(ValueError, "outside master"):
+            controls.change(base, 0, ref, -1)
+
     def test_quiet_and_partial_blocks(self):
         x = [0.]*20 + [4e-6]*24
         self.assertTrue(effects.coverage(x, x, 10)["ok"])

@@ -180,7 +180,7 @@ effect aligned on every single-effect edit.
 | Mute first 250 ms | Fail | — | 10 | 0.999647 |
 | Mute 1 ms at 30 s | **False accept** | — | 0 | 0.999581 |
 
-One clean run per version on the same machine used 4.55 s / 177 MiB
+Before extending the thunder template, one clean run per version on the same machine used 4.55 s / 177 MiB
 for #22 and 5.88 s / 264 MiB here (wall time / Python peak RSS from
 macOS `/usr/bin/time -l`). Timing varies with other work.
 
@@ -204,15 +204,15 @@ macOS `/usr/bin/time -l`). Timing varies with other work.
 - The effects track has non-overlapping splash [526000,540400) and
   thunder [1992000,2328000). For each, subtract the trusted master
   minus that gained cue from decoded AAC. This cancels music, reverb,
-  ambience and other effects while retaining codec error. Match the first
-  300 ms of the cue against that residual over ±350 ms. Pool stereo,
+  ambience and other effects while retaining codec error. Match the full 300 ms splash and the first second of thunder
+  against that residual over ±350 ms. Pool stereo,
   sampling every 31st interleaved value at every integer frame lag, then
   refine ±4 frames at full density. The timing belongs to the scheduled
   waveform, including thunder's initial zero.
 - Require template RMS ≥0.001, cosine ≥0.45, margin ≥0.15 over coarse
   competitors at least 48 frames away and projection onto the template
   ≥0.5 times reference level. Original splash and thunder scored 0.888
-  and 0.611 with margins 0.439 and 0.435. A confident result must be
+  and 0.979 with margins 0.439 and 0.489. A confident result must be
   within two samples and 0.75–1.25 times reference level to pass.
   Low confidence fails with null lag and observation. It cannot distinguish
   deletion, masking, an ambiguous peak or a shift outside the search.
@@ -229,3 +229,14 @@ macOS `/usr/bin/time -l`). Timing varies with other work.
   cue, or changes after its opening can evade detection. Correlation
   cannot establish perceptual quality, the identity of a performer or
   presence of every instrument. No production or artistic sign-off follows.
+- Only splash and thunder have isolated references. Removing the leaf
+  slide or both release and fall passed the original preview checks.
+  At 30 s, a 5 ms mute passed and a 10 ms mute failed. These limits
+  depend on the material and position. A change after the thunder
+  template can fail a channel block without changing the observed cue.
+- The first 300 ms of thunder are faint under music. In review, extending
+  that template to one second raised its cosine from 0.611 to 0.979 at
+  160 kb/s and from 0.404 to 0.921 at 128 kb/s. Independent early edits
+  placed splash at 525040 and thunder at 1991040 for a 20 ms advance.
+  The control helper accepts signed shifts and refuses moves outside
+  the master.
