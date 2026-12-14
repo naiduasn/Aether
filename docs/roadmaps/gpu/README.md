@@ -34,8 +34,8 @@ Use contiguous ranges around both joins at frames 432 and 1016. Include motion, 
 
 | Milestone | Experiment | Decision |
 | --- | --- | --- |
-| G0.3 | Keep a Metal process alive and reuse pipelines, textures and buffers across frames. | Measure setup savings and verify invalidation on shader and scene changes. |
-| G0.4 | Compare one, two and three frames in flight per renderer. | Bound memory and preserve output order under out-of-order completion. |
+| [G0.3](../../../examples/integration/g03-residency.md) | Keep a Metal process alive and reuse pipelines, textures and buffers across frames. | Measure setup savings and verify invalidation on shader and scene changes. |
+| [G0.4](../../../examples/integration/g04-flights.md) | Compare one, two and three frames in flight per renderer. | Bound memory and preserve output order under out-of-order completion. |
 | G0.5 | Overlap EXR writes and verification with rendering. Evaluate hardware encoding separately. | Test backpressure and recovery. Require decoded quality evidence for codec changes. |
 | G0.6 | Select concurrency by hardware, scene and measured throughput. | Fall back to serial on unknown configurations or memory pressure. |
 

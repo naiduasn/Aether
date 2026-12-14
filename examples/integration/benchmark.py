@@ -46,7 +46,7 @@ def machine(root):
     }
 
 
-def launch(folder, bounds):
+def launch(folder, bounds, flights=0):
     folder.mkdir()
     cmd = [
         sys.executable,
@@ -54,6 +54,7 @@ def launch(folder, bounds):
         "examples.integration.gpu",
         folder / "cache",
         folder / "profile.json",
+        "--flights", str(flights),
         "--range",
         *map(str, bounds),
     ]
@@ -64,12 +65,12 @@ def launch(folder, bounds):
         return subprocess.Popen(cmd, stdout=out, stderr=err)
 
 
-def window(root, ranges):
+def window(root, ranges, flights=0):
     children = {}
     try:
         for bounds in ranges:
             folder = root / f"{bounds[0]}-{bounds[1]}"
-            children[folder] = launch(folder, bounds)
+            children[folder] = launch(folder, bounds, flights)
         while children:
             for folder, child in list(children.items()):
                 code = child.poll()
@@ -123,13 +124,13 @@ def identities(rows):
     ]
 
 
-def trial(root, windows, count):
+def trial(root, windows, count, flights=0):
     root.mkdir()
     before = machine(root)
     groups = [chunks(*span, count) for span in windows]
     start = time.monotonic()
     for group in groups:
-        window(root, group)
+        window(root, group, flights)
     elapsed = time.monotonic() - start
     after = machine(root)
     reports = [
@@ -137,10 +138,13 @@ def trial(root, windows, count):
         for group in groups
         for a, b in group
     ]
+    if any(r["flights"] != flights for r in reports):
+        raise ValueError("unexpected renderer mode")
     rows = ordered(reports, windows, count)
     incoming = sum(b - a for a, b in windows)
     result = {
         "processes": count,
+        "flights": flights,
         "before": before,
         "after": after,
         "elapsed_s": elapsed,

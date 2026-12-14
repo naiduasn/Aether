@@ -187,6 +187,19 @@ def cached(path, record, key, w, h):
 
 def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1), volume=False, renderer_timeout=None):
     """Commit one immutable frame, or verify its complete EXR before reuse."""
+    request, finish = prepare(output, inputs, provenance, layout, payload, ramp=ramp)
+    if request is None:
+        return finish(None)
+    command = [HOST, "--volume"] if volume else [HOST]
+    result = subprocess.check_output(command, input=request, timeout=renderer_timeout)
+    if not result.startswith(identity):
+        raise ValueError("renderer changed during render")
+    return finish(memoryview(result)[len(identity):])
+
+
+def prepare(output, inputs, provenance, layout, payload, *, ramp=(0, 1)):
+    """Return optional native request and a synchronous, ordered publication step."""
+    request = None
     frame, w, h = inputs["frame"], inputs["width"], inputs["height"]
     folder = output / digest(encode(inputs))
     folder.mkdir(parents=True, exist_ok=True)
@@ -202,32 +215,33 @@ def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1
             float(Fraction(inputs["shutter"])), inputs.get("camera", 0), *ramp,
             len(inputs["channels"]), inputs.get("bounces", 0),
         )
-        command = [HOST, "--volume"] if volume else [HOST]
-        result = subprocess.check_output(
-            command, input=b"".join((header, *payload)), timeout=renderer_timeout
-        )
-        if not result.startswith(identity) or digest(HOST.read_bytes()) != inputs["host"]:
-            raise ValueError("renderer changed during render")
-        pixels = memoryview(result)[len(identity) :]
+        request = b"".join((header, *payload))
 
-        checksum = publish_frame(path, pixels, w, h, inputs["channels"])
-        saved = {
-            "key": inputs,
-            "sha256": checksum,
-            "pixels": digest(pixels),
-            "created": provenance,
+    def finish(pixels):
+        nonlocal saved
+        if not reused:
+            if digest(HOST.read_bytes()) != inputs["host"]:
+                raise ValueError("renderer changed during render")
+            checksum = publish_frame(path, pixels, w, h, inputs["channels"])
+            saved = {
+                "key": inputs,
+                "sha256": checksum,
+                "pixels": digest(pixels),
+                "created": provenance,
+            }
+            publish_json(record, dict(saved, seal=digest(encode(saved))))
+        receipt = {
+            "frame": frame,
+            "key": folder.name,
+            "reused": reused,
+            "pixels": saved["pixels"],
+            "sha256": saved["sha256"],
+            "provenance": provenance,
         }
-        publish_json(record, dict(saved, seal=digest(encode(saved))))
-    receipt = {
-        "frame": frame,
-        "key": folder.name,
-        "reused": reused,
-        "pixels": saved["pixels"],
-        "sha256": saved["sha256"],
-        "provenance": provenance,
-    }
-    publish_json(folder / (digest(encode(provenance)) + ".json"), receipt)
-    return receipt
+        publish_json(folder / (digest(encode(provenance)) + ".json"), receipt)
+        return receipt
+
+    return request, finish
 
 
 def run(args):

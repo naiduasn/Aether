@@ -65,7 +65,7 @@ def pose(data, frame):
     )
 
 
-def render(output, frames, *, spp=4, batch=1, seed=15, scale=2, renderer_timeout=None):
+def render(output, frames, *, spp=4, batch=1, seed=15, scale=2, renderer_timeout=None, scheduler=None):
     core.integer(spp, 1, 64)
     core.integer(batch, 1, 2)
     core.integer(seed)
@@ -103,47 +103,57 @@ def render(output, frames, *, spp=4, batch=1, seed=15, scale=2, renderer_timeout
         "volume": core.digest(volume),
     }
     sources = {}
-    for frame in frames:
-        params = pose(data, frame)
-        witness = None
-        for name, (first, stop, end) in plan.items():
-            if not first <= frame < end:
-                continue
-            start = time.monotonic()
-            if name not in sources:
-                sources[name] = (flight(scene(name, model)) + RETURN).encode() + kernel
-            source = sources[name]
-            key = dict(
-                shared,
-                part=name,
-                frame=frame,
-                pose=core.digest(params),
-                shader=core.digest(source),
-            )
-            provenance = {
-                "revision": PIN,
-                "camera": CAMERA,
-                "batch": batch,
-                "part": name,
-                "frames": [first, stop],
-                "handle": [stop, end],
-            }
 
-            row = core.recover(
-                output,
-                key,
-                provenance,
-                identity,
-                (128, 128, len(params) // 4, len(source)),
-                (source, volume, params),
-                volume=True,
-                renderer_timeout=renderer_timeout,
+    def requests():
+        for frame in frames:
+            params = pose(data, frame)
+            for name, (first, stop, end) in plan.items():
+                if not first <= frame < end:
+                    continue
+                start = time.monotonic()
+                if name not in sources:
+                    sources[name] = (flight(scene(name, model)) + RETURN).encode() + kernel
+                source = sources[name]
+                key = dict(
+                    shared,
+                    part=name,
+                    frame=frame,
+                    pose=core.digest(params),
+                    shader=core.digest(source),
+                )
+                provenance = {
+                    "revision": PIN,
+                    "camera": CAMERA,
+                    "batch": batch,
+                    "part": name,
+                    "frames": [first, stop],
+                    "handle": [stop, end],
+                }
+
+                yield start, frame >= stop, (
+                    output, key, provenance, identity,
+                    (128, 128, len(params) // 4, len(source)),
+                    (source, volume, params),
+                )
+
+    def serial():
+        for start, outgoing, args in requests():
+            yield start, outgoing, core.recover(
+                *args, volume=True, renderer_timeout=renderer_timeout
             )
-            if frame >= stop:
+
+    rows = scheduler(requests(), identity, renderer_timeout) if scheduler else serial()
+    witness = None
+    try:
+        for start, outgoing, row in rows:
+            if outgoing:
                 witness = row["pixels"]
             elif witness:
-                equal(f"linear handle {frame}", witness, row["pixels"])
-            yield dict(row, seconds=time.monotonic() - start, witness=frame >= stop)
+                equal(f"linear handle {row['frame']}", witness, row["pixels"])
+                witness = None
+            yield dict(row, seconds=time.monotonic() - start, witness=outgoing)
+    finally:
+        rows.close()
 
 
 def main():
