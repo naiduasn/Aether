@@ -12,18 +12,18 @@ from statistics import median
 from time import monotonic
 from unittest.mock import patch
 
-from engine import core
+from engine import core, resident
 
 from . import recovery
 from .run import PARTS
 
 
-def gpu_seconds(stderr, wall):
+def gpu_seconds(stderr, wall, prefix=b"GPU "):
     # One Core invocation per miss. Never shift a missing sample onto the next ID.
-    lines = [line for line in stderr.splitlines() if line.startswith(b"GPU ")]
+    lines = [line for line in stderr.splitlines() if line.startswith(prefix)]
     if len(lines) == 1:
         try:
-            value = float(lines[0][4:])
+            value = float(lines[0][len(prefix):])
             if 0 < value <= wall:
                 return value
         except ValueError:
@@ -79,17 +79,36 @@ class Native:
             command,
             check=False,
             capture_output=True,
-            env=dict(os.environ, CORE_TIMING="1"),
+            env=dict(os.environ, CORE_TIMING="1", CORE_SETUP="1"),
             **kwargs,
         )
         wall = monotonic() - start
         sys.stderr.buffer.write(result.stderr)
         result.check_returncode()
         self.costs.update(native_s=wall, gpu_s=gpu_seconds(result.stderr, wall))
+        self.costs["setup_s"] = gpu_seconds(result.stderr, wall, b"SETUP ")
         return result.stdout
 
 
-def profile(output, bounds, spp=2, seed=15, batch=1):
+class Persistent(Native):
+    renderer = None
+
+    def check_output(self, command, **kwargs):
+        if command != [core.HOST, "--volume"]:
+            return super().check_output(command, **kwargs)
+        if self.renderer is None:
+            identity = subprocess.check_output([core.HOST, "--identity"], timeout=kwargs["timeout"])
+            self.renderer = resident.Renderer(core.HOST, identity)
+        pixels, metrics = self.renderer.render(kwargs["input"], kwargs["timeout"])
+        self.costs.update(metrics)
+        return self.renderer.identity + pixels
+
+    def close(self):
+        if self.renderer:
+            self.renderer.close()
+
+
+def profile(output, bounds, spp=2, seed=15, batch=1, flights=0):
     # Single-threaded CLI only. Observe existing boundaries for the duration of
     # this run, including fsync and round-trip verification inside publish_frame.
     stages, costs, samples = {}, {}, {}
@@ -117,7 +136,10 @@ def profile(output, bounds, spp=2, seed=15, batch=1):
     job = recovery.plan(bounds)
     with ExitStack() as stack:
         stack.enter_context(patch.object(recovery, "verify", capture))
-        stack.enter_context(patch.object(core, "subprocess", Native(costs)))
+        native = Persistent(costs) if flights else Native(costs)
+        if flights:
+            stack.callback(native.close)
+        stack.enter_context(patch.object(core, "subprocess", native))
         stack.enter_context(patch.object(core, "recover", observe))
         for module, field, totals, name in [
             (core, "cached", costs, "cache_s"),
@@ -140,6 +162,7 @@ def profile(output, bounds, spp=2, seed=15, batch=1):
     spec = verified["spec"]
     return {
         "spec": spec,
+        "flights": flights,
         "elapsed_s": elapsed,
         "incoming_fps": job["incoming"] / elapsed,
         "stages": stages,
@@ -159,13 +182,14 @@ def main():
     parser.add_argument("--spp", type=int, default=2)
     parser.add_argument("--seed", type=int, default=15)
     parser.add_argument("--batch", type=int, default=1)
+    parser.add_argument("--flights", type=int, choices=(0, 1), default=0)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, recovery.terminate)
     if args.report.exists() or args.report.resolve().is_relative_to(
         args.output.resolve()
     ):
         parser.error("choose a new report outside the recovery directory")
-    report = profile(args.output, args.range, args.spp, args.seed, args.batch)
+    report = profile(args.output, args.range, args.spp, args.seed, args.batch, args.flights)
     core.publish_json(args.report, report)
 
 
