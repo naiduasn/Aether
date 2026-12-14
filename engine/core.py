@@ -185,7 +185,7 @@ def cached(path, record, key, w, h):
     return None
 
 
-def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1), volume=False):
+def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1), volume=False, renderer_timeout=None):
     """Commit one immutable frame, or verify its complete EXR before reuse."""
     frame, w, h = inputs["frame"], inputs["width"], inputs["height"]
     folder = output / digest(encode(inputs))
@@ -203,7 +203,9 @@ def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1
             len(inputs["channels"]), inputs.get("bounces", 0),
         )
         command = [HOST, "--volume"] if volume else [HOST]
-        result = subprocess.check_output(command, input=b"".join((header, *payload)))
+        result = subprocess.check_output(
+            command, input=b"".join((header, *payload)), timeout=renderer_timeout
+        )
         if not result.startswith(identity) or digest(HOST.read_bytes()) != inputs["host"]:
             raise ValueError("renderer changed during render")
         pixels = memoryview(result)[len(identity) :]

@@ -4,6 +4,7 @@ import argparse
 import errno
 import fcntl
 import json
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,46 @@ from engine.core import digest, encode, integer
 
 from . import production as p
 from .excerpt import schedule
+
+DEFAULT_TIMEOUT = 300
+
+
+def timeout_seconds(value):
+    seconds = float(value)
+    if not 0 < seconds <= 3600:
+        raise ValueError("require 0 < renderer timeout <= 3600 seconds")
+    return seconds
+
+
+class RendererTimeout(ValueError):
+    """No retries left for a stalled renderer."""
+
+
+class Timeouts:
+    """One budget across probes and frames, even after a successful retry."""
+
+    def __init__(self, seconds, retries):
+        self.seconds = seconds
+        self.remaining = retries
+
+    def expired(self, operation, *, can_retry=True):
+        message = f"{operation}: renderer timed out after {self.seconds:g} seconds"
+        if not self.remaining or not can_retry:
+            raise RendererTimeout(
+                f"{message}. Check the renderer or increase --renderer-timeout-seconds "
+                "and repeat the same command. Do not deliver this run."
+            ) from None
+        self.remaining -= 1
+        print(f"{message}, retrying", file=sys.stderr)
+
+    def identity(self, stage):
+        while True:
+            try:
+                return subprocess.check_output(
+                    [core.HOST, "--identity"], text=True, timeout=self.seconds
+                ).strip()
+            except subprocess.TimeoutExpired:
+                self.expired(f"{stage} identity")
 
 
 def plan(bounds=None):
@@ -60,9 +101,6 @@ def manifest(job, spp, seed, batch):
         "sampler": "philox4x32-10-v1",
         "shutter": "0",
         "host": digest(core.HOST.read_bytes()),
-        "renderer": subprocess.check_output(
-            [core.HOST, "--identity"], text=True
-        ).strip(),
         "os": subprocess.check_output(["sw_vers", "-buildVersion"], text=True).strip(),
         "driver": digest(Path(core.__file__).read_bytes()),
         "format": digest(Path(linear.__file__).read_bytes()),
@@ -122,14 +160,16 @@ def verify(output, spec, rows):
             equal(label + " " + field, saved[field], row[field])
 
 
-def render(output, spec, retries):
+def render(output, spec, retries, timeouts):
     # Keep production's expensive shared setup across successes. If its generator
     # dies, restart at the failed absolute ID, including any committed witness.
     first, stop = spec["range"]
     stream = None
     rows, failed = [], []
     for frame in range(first, stop):
-        count = sum(a <= frame < b for a, _, b in spec["parts"].values())
+        parts = [
+            name for name, (a, _, b) in spec["parts"].items() if a <= frame < b
+        ]
         for attempt in range(retries + 1):
             if stream is None:
                 stream = p.render(
@@ -138,9 +178,17 @@ def render(output, spec, retries):
                     batch=spec["batch"],
                     spp=spec["shared"]["spp"],
                     seed=spec["shared"]["seed"],
+                    renderer_timeout=timeouts.seconds,
                 )
             try:
-                group = [next(stream) for _ in range(count)]
+                group = []
+                for part in parts:
+                    group.append(next(stream))
+            except subprocess.TimeoutExpired as exc:
+                stream = None
+                operation = "render identity" if "--identity" in exc.cmd else f"render {part}"
+                timeouts.expired(f"frame {frame} {operation}", can_retry=attempt < retries)
+                continue
             except (subprocess.CalledProcessError, OSError) as exc:
                 # A full disk or inaccessible cache is a job failure. Retrying
                 # across every remaining frame cannot repair it.
@@ -171,8 +219,8 @@ def render(output, spec, retries):
     return rows
 
 
-def run(output, job, spp, seed, batch, retries, check):
-    integer(retries, 0, 3)
+def run(output, job, spp, seed, batch, retries, check, timeout=DEFAULT_TIMEOUT):
+    timeouts = Timeouts(timeout_seconds(timeout), integer(retries, 0, 3))
     if not check:
         output.mkdir(parents=True, exist_ok=True)
     with (output / ".lock").open("rb" if check else "ab") as lock:
@@ -180,6 +228,17 @@ def run(output, job, spp, seed, batch, retries, check):
         settings = output / "render.json"
         ready = output / "ready.jsonl"
         spec = manifest(job, spp, seed, batch)
+        try:
+            spec["shared"]["renderer"] = timeouts.identity("verify" if check else "setup")
+        except (RendererTimeout, subprocess.CalledProcessError, OSError):
+            if not check and ready.exists() and settings.exists():
+                # Only withdraw an earlier log for the same static inputs.
+                # Never use a saved renderer identity to authorize a render.
+                saved = settings.read_bytes()
+                spec["shared"]["renderer"] = json.loads(saved)["shared"]["renderer"]
+                if saved == encode(spec):
+                    ready.unlink()
+            raise
         if check or settings.exists() or ready.exists():
             if settings.read_bytes() != encode(spec):
                 raise ValueError(
@@ -191,9 +250,10 @@ def run(output, job, spp, seed, batch, retries, check):
             rows = [json.loads(line) for line in ready.read_bytes().splitlines()]
         else:
             ready.unlink(missing_ok=True)
-            rows = render(output, spec, retries)
+            rows = render(output, spec, retries, timeouts)
         verify(output, spec, rows)
         current = manifest(plan(job["range"]), spp, seed, batch)
+        current["shared"]["renderer"] = timeouts.identity("final verification")
         if current != spec or settings.read_bytes() != encode(spec):
             raise ValueError("render inputs changed during run")
         if not check:
@@ -214,17 +274,27 @@ def main():
     parser.add_argument("--seed", type=int, default=15)
     parser.add_argument("--batch", type=int, default=1)
     parser.add_argument("--retries", type=int, default=1)
+    parser.add_argument(
+        "--renderer-timeout-seconds",
+        type=float,
+        default=DEFAULT_TIMEOUT,
+        help="seconds per native renderer call (default %(default)s, maximum 3600)",
+    )
     a = parser.parse_args()
     try:
         job = plan(a.range)
         if a.plan:
+            timeout_seconds(a.renderer_timeout_seconds)
             print(json.dumps(job))
             return
         if a.output is None or a.spp is None or not (a.range or a.full):
             parser.error(
                 "require output, --spp and either --range FIRST STOP or --full"
             )
-        run(a.output, job, a.spp, a.seed, a.batch, a.retries, a.verify)
+        run(
+            a.output, job, a.spp, a.seed, a.batch, a.retries, a.verify,
+            a.renderer_timeout_seconds,
+        )
     except (
         ValueError,
         KeyError,
@@ -235,5 +305,12 @@ def main():
         parser.error(str(exc))
 
 
+def terminate(signum, _frame):
+    # Unwind subprocess.run so it kills and waits for its direct child.
+    signal.signal(signum, signal.SIG_IGN)
+    raise SystemExit(128 + signum)
+
+
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, terminate)
     main()
