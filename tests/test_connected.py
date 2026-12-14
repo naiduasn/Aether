@@ -404,6 +404,13 @@ class Direction(unittest.TestCase):
         directed = compose(scene)
         self.assertIn("1. / (cam_focal * 960.0)", directed)
         self.assertIn(secondary, directed)
+        # Receiver filtering uses the camera pixel angle even in a scene with no emitters.
+        receiver = "surface(ray.o, ray.d, 1. / (i_camera.focal * 960.0), i_material.focal)"
+        for source in (scene.replace(glow, receiver), scene.replace(glow, receiver + " + " + glow)):
+            directed = compose(source.replace("i_camera", "i_other_rig"))
+            self.assertIn(receiver.replace("i_camera.focal", "cam_focal"), directed)
+            self.assertNotIn("i_other_rig.focal", directed)
+            self.assertIn(secondary, directed)
         for bad in [scene.replace("960.0", "width"), scene + scene, scene.replace("Pose anchor", "Pose start")]:
             with self.assertRaises(ValueError):
                 compose(bad)

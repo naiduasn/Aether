@@ -106,7 +106,7 @@ frames at contacts, fast turns and focus changes before approving a take.
 
 The adapter requires the generated shade entry point, live pose variables,
 camera declaration and known glow call. It replaces that declaration,
-adjusts glow's pixel scale and passes disk samples through a scene-local
+uses the live focal length for glow and receiver pixel scale, and passes disk samples through a scene-local
 shade macro. The shared sampling kernel and package sources stay unchanged.
 Run the offline camera and connected tests and compile composed scenes
 against the installed package after generator changes.
