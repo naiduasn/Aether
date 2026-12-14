@@ -191,7 +191,18 @@ def mux(video, pcm, movie):
     )
 
 
-def probe(movie, count, fps, samples):
+def check_geometry(label, metadata):
+    # A fractional rotation can round to zero in FFprobe's rotation field.
+    # The production encoder writes no display matrix and can omit SAR.
+    if any(
+        side.get("side_data_type") == "Display Matrix"
+        for side in metadata.get("side_data_list", [])
+    ):
+        raise ValueError(f"{label}: unexpected display matrix")
+    equal(label + " pixel aspect", "1:1", metadata.get("sample_aspect_ratio", "1:1"))
+
+
+def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
     info = json.loads(
         subprocess.check_output(
             [
@@ -206,7 +217,9 @@ def probe(movie, count, fps, samples):
             ]
         )
     )
+    equal("stream count", 2, len(info["streams"]))
     video, audio = info["streams"]
+    check_geometry("video", video)
     for stream, expected, length, rate in (
         (
             video,
@@ -230,13 +243,14 @@ def probe(movie, count, fps, samples):
             audio,
             {
                 "codec_name": "alac",
-                "sample_rate": "48000",
+                "codec_tag_string": "alac",
+                "sample_rate": str(rate_hz),
                 "channels": 2,
                 "bits_per_raw_sample": "24",
                 "channel_layout": "stereo",
             },
             samples,
-            Fraction(48000),
+            Fraction(rate_hz),
         ),
     ):
         for k, value in expected.items():
@@ -247,9 +261,26 @@ def probe(movie, count, fps, samples):
         cursor = 0
         for frame in info["frames"]:
             if frame["stream_index"] == stream["index"]:
-                equal("PTS", cursor, frame["pts"] * tick)
-                size = frame.get("nb_samples", 1)
-                equal("duration", size, frame["duration"] * tick)
+                if stream is video:
+                    label = f"frame {first + cursor}"
+                    check_geometry(label, frame)
+                    size = 1
+                    for field in (
+                        "width",
+                        "height",
+                        "pix_fmt",
+                        "color_range",
+                        "color_space",
+                        "color_transfer",
+                        "color_primaries",
+                        "chroma_location",
+                    ):
+                        equal(f"{label} {field}", expected[field], frame.get(field))
+                else:
+                    label = f"audio sample {cursor}"
+                    size = core.integer(frame["nb_samples"], 1)
+                equal(label + " PTS", cursor, frame["pts"] * tick)
+                equal(label + " duration", size, frame["duration"] * tick)
                 cursor += size
         equal("decoded length", length, cursor)
     equal("fps", fps, Fraction(video["avg_frame_rate"]))
@@ -273,9 +304,19 @@ def pixels(movie):
         stdout=subprocess.PIPE,
     ) as proc:
         with proc.stdout as stream:
-            while buf := stream.read(WORDS * 2):
-                yield np.frombuffer(buf, "<u2").reshape(WORDS)
+            try:
+                while buf := stream.read(WORDS * 2):
+                    yield np.frombuffer(buf, "<u2").reshape(WORDS)
+            except GeneratorExit:
+                # A downstream comparison failed. Stop our decoder before closing the pipe.
+                proc.kill()
+                raise
         equal("decode", 0, proc.wait())
+
+
+def plane_errors(a, b):
+    diff = np.abs(a.astype(np.int32) - b)
+    return [float(d.mean()) for d in np.split(diff, [W * H, W * H * 5 // 4])]
 
 
 def verify(movie, raw, fps, pcm):
@@ -285,10 +326,7 @@ def verify(movie, raw, fps, pcm):
     equal("decoded PCM", core.digest(pcm), core.digest(decoded))
     errors, levels = [], []
     for a, b in zip(source, pixels(movie), strict=True):
-        diff = np.abs(a.astype(np.int32) - b)
-        errors.append(
-            [float(d.mean()) for d in np.split(diff, [W * H, W * H * 5 // 4])]
-        )
+        errors.append(plane_errors(a, b))
         levels.append([int(b[: W * H].min()), int(b[: W * H].max())])
     if np.max(errors) > 3:
         raise ValueError(f"decoded plane error {np.max(errors)} exceeds 3 codes")

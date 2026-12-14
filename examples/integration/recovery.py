@@ -152,7 +152,8 @@ def verify(output, spec, rows):
             raise ValueError(f"{label}: damaged or missing cache entry")
         # Core allows reuse across batch sizes. The original owner and camera
         # must still agree with the downstream delivery reader.
-        for field in ("revision", "camera", "part"):
+        integer(saved["created"]["batch"], 1, 2)
+        for field in ("revision", "camera", "part", "frames", "handle"):
             equal(
                 label + " origin " + field, provenance[field], saved["created"][field]
             )

@@ -42,3 +42,34 @@ The proof uses 32 samples per pixel and seed 15. The exporter accepts other cons
 The ramp test checks bit depth separately. Its truncated control fits within the ordinary three-code picture tolerance, so an export passing that tolerance alone cannot establish ten-bit precision. Playback also depends on the player honoring the MP4 edit list for reordered video (1,024 video ticks, or two frames) and the centered chroma tag.
 
 One Apple M2 run with FFmpeg 9.0.2 spent 19.42 s auditing and reading cached EXRs, 4.04 s grading and writing YUV, 1.28 s encoding, 0.062 s muxing and 0.704 s verifying. These exclude rendering, soundtrack generation and initial master validation. The [movie](proof/contact-hevc.mp4) SHA-256 is `0b6812eb9907c877c81ac751baecb1765b3305dbfe003d837cb17b581b23c511`. Timing and compressed bytes can vary. This checks one excerpt only. Player compatibility, listening, artistic review, sustained cost and whole-film delivery remain open.
+
+## Recheck an existing movie
+
+The encode-time check needs temporary source YUV. After publication those planes are gone. The exporter also skips outgoing rows. In a [recovery rehearsal](RECOVERY.md#rehearse-one-join), removing the Motion 432 witness from a copy of the log still produced the identical movie. Recovery alone checks the cache and schedule without opening the movie. The [standalone audit](audit_delivery.py) requires both the published range and the delivered tracks.
+
+Use the environment above, the original Core build and the pinned WAV. Point `job` at the finished recovery directory. Pass the exact absolute range and expected settings used for that job. For example, after [delivering the recovered join](RECOVERY.md#deliver-the-recovered-join), run from the checkout root:
+
+```sh
+"$py" -m examples.integration.audit_delivery "$job" "$job/ready.jsonl" "$master" \
+  431 434 "$job/join-hevc.mp4" --spp 1 --seed 15 --batch 1
+```
+
+For an existing full job use `0 1440`, its movie and its actual settings. A shorter job must have its own matching manifest. Bounds are stop-exclusive. Director pins 60 seconds at 24 fps and 2,880,000 samples per channel at 48 kHz. Absolute rounded sample boundaries select the master interval. Movie timestamps start locally at zero. The checker accepts square pixels or an omitted pixel aspect ratio at stream and frame level. The exporter writes no display matrix. The checker rejects one on the video track or any frame, even when FFprobe rounds the rotation angle to zero. Remuxing for 4:3 display or adding a half-degree rotation can preserve the decoded planes while changing the displayed picture. Both controls fail the geometry check.
+
+The command takes a shared lock, reconstructs the manifest including the current renderer identity, and checks the published log, keys, sealed records, EXRs and provenance-named Core receipts. Both owners must agree at every overlap. Only incoming frames pass through OpenEXR, tracked exposure and the same grade as the exporter. FFprobe checks stream format, color and chroma tags, decoded PTS and durations. FFmpeg supplies exact signed stereo PCM and one decoded YUV picture at a time. It never repairs a miss, writes intermediate planes or encodes a replacement.
+
+On success save stdout as JSON. On failure discard redirected output and read stderr. Compare `content_sha256` across runs. It hashes Core's canonical JSON encoding of `content`, including the manifest, ordered frame and witness identities, EXR and pixel hashes, incoming graded and decoded plane hashes, Y/Cb/Cr mean absolute errors and audio coverage. Plane hashes cover contiguous little-endian 16-bit words in Y, Cb, Cr order. Elapsed time, paths and reuse flags stay outside this identity. Compare `movie_sha256` separately for exact file equality. Retain the reports independently of the job.
+
+Trust the checkout, tools and local inputs. Freeze them during verification. The lock coordinates recovery writers only. Running the selected-frame adapter in a finished job can overwrite a receipt’s reuse flag. If this happens, repeat the matching recovery run to republish a consistent log and receipts before auditing. A different host or rebuilt renderer can invalidate verification. Hashes detect disagreement, but anyone able to replace the entire cache and recompute its receipts can forge a history. A pass establishes agreement within three codes of mean absolute error per plane per frame. Similar swapped frames or small local edits could pass. Compare against a trusted earlier report to detect byte changes. The check cannot establish artistic approval, instrument timing in isolation or playback behavior.
+
+### Repeat the clean and interrupted comparison
+
+The opt-in test uses two fresh temporary jobs, interrupts immediately before World 432, repeats the range, delivers both and checks the existing movies. It also exercises a missing witness row and receipt, wrong spp, reversed pictures and a one-sample shift. Set TMPDIR to scratch with room for both jobs.
+
+```sh
+LASTDROP_MASTER="$master" "$py" -m unittest examples.integration.test_audit_delivery
+```
+
+On Apple M2 with FFmpeg 9.0.2, a separate SIGKILL rehearsal at that same boundary left two committed Motion frames and no ready log. Repair reused both and rendered three more entries. The clean and repaired JSON reports matched byte for byte. Movie SHA-256 was `1d4b9723cf15ddfe78176553c90547ff958d39c1717815fc70dbca88a9911a5e`, content SHA-256 `55d09e1a94d3a0a7d9fb182b053c5a88338877e401a3de46f914c3649fdf6016`. All 6,000 stereo sample frames in [862000,868000) matched. Worst luma error was 2.99565 at 432. Reversing the pictures failed at 431 with 96.89 codes of luma error. Truncating the movie to 100,000 bytes failed decoded length.
+
+Two standalone audits took 2.96 and 1.41 seconds. During concurrent tests they took 11.83 and 15.12 seconds. Peak Python RSS stayed under 267 MiB (`/usr/bin/time -l`, excluding child RSS). Picture buffers stay bounded. Metadata grows with frame count and the full minute of PCM fits in memory. This one-sample rehearsal establishes neither whole-film cost nor production quality.
