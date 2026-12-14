@@ -67,8 +67,10 @@ in memory makes random access simple. This is a fixed one-minute check.
   pins. The CSV must match the report rows, and the reviewed schedules
   must agree with Director. The caller's PCM hash must match the receipt
   and actual interleaved PCM24 bytes. Trust the producer independently.
-- Compare the original H.264 configuration and ordered packet hashes,
-  timestamps and flags. Check each decoded frame's exact PTS and duration.
+- Compare the original H.264 configuration, sample and display aspect ratios,
+  ordered packet hashes, timestamps and flags. A stream copy with a square
+  display tag would squeeze the widescreen image despite identical packets.
+  Check each decoded frame's exact PTS and duration.
   This narrow stream-copy policy rejects re-encodes and time-base changes.
 - Require zero starts and exact durations. Verify negative AAC-LC priming
   with 1,024 skipped samples, continuous packet and decoded coverage and

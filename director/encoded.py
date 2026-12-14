@@ -110,13 +110,14 @@ def video(movie, original, stream, frames, cut):
 
     def packets(path):
         return probe(path, "-select_streams", "v", "-show_data_hash", "sha256",
-                     "-show_entries", "stream=extradata_hash,time_base:stream_side_data:"
+                     "-show_entries", "stream=extradata_hash,time_base,sample_aspect_ratio,display_aspect_ratio:"
+                     "stream_side_data:"
                      "packet=pts,dts,duration,data_hash,flags")
 
     src, dst = packets(original), packets(movie)
     if not src["streams"][0].get("extradata_hash"):
         raise ValueError("missing H.264 configuration hash")
-    expect("H.264 configuration", dst["streams"], src["streams"])
+    expect("H.264 configuration and display geometry", dst["streams"], src["streams"])
     expect("video packet count", len(dst["packets"]), count)
     for i, (before, after) in enumerate(zip(src["packets"], dst["packets"], strict=True)):
         if not before.get("data_hash"):

@@ -139,6 +139,16 @@ class Film(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "movie revision"):
                 encoded.mux(old, PICTURE, None)
 
+    def test_changed_display_aspect_with_identical_packets(self):
+        cut = encoded.resolve(encoded.read_json(encoded.TIMELINE))
+        with tempfile.TemporaryDirectory() as tmp:
+            square = Path(tmp) / "square.mp4"
+            subprocess.run(["ffmpeg", "-v", "error", "-i", str(Path(PACK) / "lastdrop.mp4"),
+                            "-map", "0", "-c", "copy", "-aspect:v", "1:1", str(square)],
+                           check=True)
+            with self.assertRaisesRegex(ValueError, "display geometry"):
+                encoded.mux(square, PICTURE, cut)
+
     def test_substitutions(self):
         cut = encoded.resolve(encoded.read_json(encoded.TIMELINE))
         pack = Path(PACK)
