@@ -329,6 +329,54 @@ class Studio(unittest.TestCase):
         with self.assertRaises(ValueError):
             studio.lag(click, [])
 
+    def test_lag_refuses_inverted_and_out_of_window_matches(self):
+        x = np.random.default_rng(22).normal(size=12000)
+        self.assertIsNone(studio.lag(x, -x))
+        late = np.pad(x, (5000, 0))
+        self.assertIsNone(studio.lag(x, late))
+        self.assertEqual(studio.lag(x, late, 5000), 5000)
+
+    def test_tail_distinguishes_a_cut_from_a_short_fade(self):
+        cut = np.full((4800, 2), 0.25)
+        fade = cut.copy()
+        fade[-960:] *= np.linspace(1, 0, 960)[:, None]
+        a, b = (studio.check(x)["tail"] for x in (cut, fade))
+        self.assertEqual(a["final_100_ms_peak_dbfs"], b["final_100_ms_peak_dbfs"])
+        self.assertLess(b["final_1_ms_peak_dbfs"], a["final_1_ms_peak_dbfs"] - 20)
+        self.assertEqual(a["last_frame_peak_dbfs"], -12.04)
+        self.assertIsNone(b["last_frame_peak_dbfs"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "file checks use FFmpeg")
+    def test_cli_measures_native_channels_and_both_pcm_endpoints(self):
+        with tempfile.TemporaryDirectory() as d:
+            files = []
+            for channels in (1, 2, 6):
+                path = Path(d) / f"tone-{channels}.wav"
+                tone = 0.5 * np.sin(2 * np.pi * 1000 * np.arange(48000) / 48000)
+                sf.write(path, np.repeat(tone[:, None], channels, axis=1), 48000, subtype="PCM_24")
+                files.append(str(path))
+            for bits in (16, 24, 32):
+                path = Path(d) / f"rail-{bits}.wav"
+                signal = np.zeros((44100, 2))
+                unit = 2.0 ** (1 - bits)
+                signal[:10, 0] = 1 - unit
+                signal[10, 1] = -1
+                signal[11] = [1 - 2 * unit, -1 + unit]
+                sf.write(path, signal, 44100, subtype=f"PCM_{bits}")
+                files.append(str(path))
+            result = subprocess.run([sys.executable, "-m", "resonance", "check", *files],
+                                    capture_output=True, text=True, check=True)
+            reports = json.loads(result.stdout)
+            for name, channels in zip(files[:3], (1, 2, 6)):
+                r = reports[name]
+                self.assertEqual((r["channels"], r["frames"], r["sample_rate_hz"]), (channels, 48000, 48000))
+                self.assertEqual((r["peak_dbfs"], r["samples_at_full_scale"]), (-6.02, 0))
+                self.assertEqual(r["correlation"], 1.0 if channels == 2 else None)
+                self.assertEqual(r["mono_fold_db"], 0.0 if channels == 2 else None)
+            for name in files[3:]:
+                r = reports[name]
+                self.assertEqual((r["frames"], r["sample_rate_hz"], r["samples_at_full_scale"]), (44100, 44100, 11))
+
     def test_lag_finds_a_delay_or_advance(self):
         x = np.random.default_rng(1).standard_normal((8000, 2))
         self.assertEqual(studio.lag(x, x), 0)
@@ -1370,6 +1418,10 @@ class Examples(unittest.TestCase):
         self.assertLess(e["float64_max_abs_error"], 1e-15)
         ab = r["ab"]
         self.assertLess(ab["b_minus_a_vs_scaled_stem_max_abs"], 1e-15)
+        self.assertLess(ab["reverb_recovery_max_abs"], 1e-15)
+        self.assertIsNone(r["stems"]["ambience"]["tail"]["last_frame_peak_dbfs"])
+        self.assertLess(r["stems"]["ambience"]["tail"]["final_1_ms_peak_dbfs"], -70)
+        self.assertAlmostEqual(r["tails"]["reverb_outlasts_music_seconds"], 0.36, delta=0.01)
         self.assertEqual(ab["changed_frames"], ab["effects_sounding_frames"])
         self.assertEqual(ab["changed_frames"][1], 532399)
         self.assertAlmostEqual(ab["contact_effects_peak_dbfs"][1] - ab["contact_effects_peak_dbfs"][0], 6, delta=0.02)
@@ -1379,6 +1431,7 @@ class Examples(unittest.TestCase):
         for name, clip in c.items():
             with self.subTest(clip=name):
                 self.assertEqual(clip["aac_lag_samples"], 0)
+                self.assertAlmostEqual(clip["wav"]["lufs"], clip["aac"]["lufs"], delta=0.11)
                 for form in ("wav", "aac"):
                     self.assertEqual(clip[form]["samples_at_full_scale"], 0)
                     self.assertLess(clip[form]["true_peak_dbtp"], -1)

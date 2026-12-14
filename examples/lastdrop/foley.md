@@ -114,6 +114,8 @@ The effects and ambience stems are R0.4's float64 stems unchanged (`ce4ea4f8…`
 
 **After encoding.** Each clip is written as 24-bit PCM, then encoded as 128 kb/s AAC and decoded with FFmpeg to f32le. A and B copy the picture stream of [leaf.mp4](proof/leaf.mp4). Both have the same `framemd5` digest (`246a5ffa…`) and decode to 768,000 frames, 16.000 s. The cross-correlation lag between every source and its AAC decode is 0 samples. In the effects stem, the contact reaches a quarter of its peak 2 samples after 518,000. This holds in float64 and in AAC, as in R0.4.
 
+**Edit isolation applies to the WAVs.** Beyond frame 532,399, A and B have identical PCM. Their independently compressed AAC copies still differ by up to −32.42 dBFS in that region. Use the float WAVs to test an edit or reconstruct the mix.
+
 | Clip, 24-bit · AAC | Loudness | True peak | L − R | Correlation | Mono fold | Full-scale samples |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | A | −17.9 · −17.9 LUFS | −2.0 · −2.0 dBTP | −0.98 · −0.98 dB | 0.385 · 0.387 | −1.60 · −1.60 dB | 0 · 0 |
@@ -125,13 +127,13 @@ The effects and ambience stems are R0.4's float64 stems unchanged (`ce4ea4f8…`
 
 Stems are encoded at film level, so they play as they sit in the mix. Correlation is mean(L·R) / (RMS L · RMS R). Mono fold is the RMS change of (L + R) / 2. The reverb's low correlation makes it lose the most in mono, 2.7 dB.
 
-**Tails.** `studio.check` reports the last frame within 60 dB of a signal's peak, followed by the peak of its final 100 ms.
+**Tails.** `studio.check` reports the last frame within 60 dB of the signal’s peak, the peak of the last frame and peaks over the last 1 ms and 100 ms.
 
 - The music falls below that floor at 15.34 s and ends at exact zero. The reverb lasts 0.36 s longer and falls below it at 15.70 s. Its final 100 ms peaks at −91.9 dBFS. The file end does not cut the hall. Both tails come from *Leaf*'s 1.5 s closing fade, not from the hall's own decay time.
 - The effects stem ends at frame 532,399, 300 ms after contact.
-- **Ambience** peaks at −35.2 dBFS over the last 100 ms. It falls below the relative floor at frame 767,956 and reaches zero on both channels at the end of the 20 ms fade. Carry the stream across this edit for the continuous film.
+- **Ambience** peaks at −35.2 dBFS over the last 100 ms and −89.95 dBFS over the last millisecond. It falls below the relative floor at frame 767,956 and reaches zero on both channels at the end of the 20 ms fade. Carry the stream across this edit for the continuous film.
 
-**Listening.** A 16 kHz mono model audition compared the encoded A/B and the original R0.4 mix. The piano stands out over the water in both A and the original. At +6 dB the splash sounds like a sharp click before the note. Keep A as the starting balance. The ambience stops quickly at the clip boundary. Check the transition in the continuous film and listen for splash brightness above 8 kHz and stereo balance on headphones and speakers.
+**Listening.** No human listening review has been recorded. A 16 kHz mono model audition compared the encoded A/B and the original R0.4 mix. The piano stands out over the water in both A and the original. At +6 dB the splash sounds like a sharp click before the note. Keep A as the starting balance. The ambience stops quickly at the clip boundary. Check the transition in the continuous film and listen for splash brightness above 8 kHz and stereo balance on headphones and speakers.
 
 **Reproduce.** Run from this directory with the instruments in place. The proof takes about 16 s, including encoding.
 

@@ -79,10 +79,12 @@ def quarter_peak(x, at):
 def encode(folder, name, x, picture=False):
     """24-bit WAV, 128 kb/s AAC and optionally the clay picture with that AAC; then measure the decode."""
     wav, m4a = folder / f"{name}.wav", folder / f"{name}.m4a"
+    if np.max(np.abs(x)) >= 1:
+        raise ValueError(f"{name} reaches full scale before PCM export")
     write(wav, x, RATE)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "128k", str(m4a)], check=True)
     aac = studio.decode(m4a)
-    out = {"clip": m4a.name, "wav": {**studio.loudness(wav), **studio.check(studio.decode(wav))},
+    out = {"clip": m4a.name, "wav": studio.check_file(wav),
            "aac": {**studio.loudness(m4a), **studio.check(aac)},
            "aac_lag_samples": studio.lag(x, aac[:len(x)]), "aac_frames": len(aac)}
     if picture:
@@ -129,16 +131,21 @@ def prove(motion, folder=None, clips=False):
             "contact_2_to_16_khz_first_50_ms_dbfs": [foley.band_db(x, hit, hit + 2400, 2000, 16000) for x in (a, b)],
             "contact_effects_peak_dbfs": [studio.db(np.abs(x[hit:hit + 14400]).max()) for x in (effects, gain * effects)],
             "music_200_to_5000_hz_landing_800_ms_dbfs": foley.band_db(music, c["centre"], c["centre"] + 38400, 200, 5000),
-            "baked_alternative": "one gain or filter on all four stems at once",
+            "reverb_recovery_max_abs": float(np.abs(a - studio.remix(files, {"reverb": 0}) -
+                                                    studio.remix({"reverb": files["reverb"]})).max()),
         }
         report["tails"] = {"reverb_outlasts_music_seconds": round(
             (report["stems"]["reverb"]["tail"]["last_frame_above_floor"] -
              report["stems"]["music"]["tail"]["last_frame_above_floor"]) / RATE, 4)}
         if clips:
             out.mkdir(parents=True, exist_ok=True)
-            enc = {}
+            enc, mixes = {}, []
             for name, x, pic in (("studio-a", a, True), ("studio-b", b, True)):
                 enc[name], decoded = encode(out, name, x, pic)
+                mixes.append(decoded)
+            after = int(sounding[-1]) + 1
+            report["ab"]["aac_difference_peak_after_effects_dbfs"] = studio.db(
+                np.max(np.abs(mixes[1][after:] - mixes[0][after:])))
             lo, hi = round(9.5 * RATE), round(12 * RATE)
             edge = np.minimum(1, np.minimum(np.arange(hi - lo), np.arange(hi - lo)[::-1]) / (0.02 * RATE))[:, None]
             enc["studio-ab"], _ = encode(out, "studio-ab", np.concatenate([a[lo:hi] * edge, np.zeros((RATE // 2, 2)),
@@ -161,7 +168,10 @@ def main():
     args = ap.parse_args()
     if args.clips and not args.out:
         ap.error("--clips needs --out")
-    print(json.dumps(prove(args.motion, args.out, args.clips), indent=1))
+    report = prove(args.motion, args.out, args.clips)
+    print(json.dumps(report, indent=1, allow_nan=False))
+    if not report["export"]["passed"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

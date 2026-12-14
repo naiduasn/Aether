@@ -20,7 +20,7 @@ def main():
         out = {}
         for path in args.audio:
             try:
-                out[path] = {**studio.loudness(path), **studio.check(studio.decode(path))}
+                out[path] = studio.check_file(path)
             except (OSError, ValueError, subprocess.CalledProcessError) as error:
                 ap.error(f"cannot measure {path}: {error}")
         print(json.dumps(out, indent=1, allow_nan=False))

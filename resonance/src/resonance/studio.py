@@ -11,7 +11,9 @@ FFmpeg on a file, so encoded copies can be checked the same way. lag() finds the
 and its decode.
 """
 
+import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -86,10 +88,10 @@ def export(folder, stems, bus, rate=RATE, prefix="stem", tolerance=1e-6):
 
     folder.mkdir(parents=True, exist_ok=True)
 
-    def write(subtype, suffix=""):
+    def write(subtype, directory):
         files = {}
         for name, x in stems.items():
-            files[name] = folder / f"{prefix}-{name}{suffix}.wav"
+            files[name] = directory / f"{prefix}-{name}.wav"
             sf.write(files[name], x.astype(np.float32) if subtype == "FLOAT" else x, rate, subtype=subtype)
         return files
 
@@ -98,7 +100,7 @@ def export(folder, stems, bus, rate=RATE, prefix="stem", tolerance=1e-6):
         frame, channel = np.unravel_index(int(err.argmax()), err.shape)
         return float(err.max()), int(frame), int(channel)
 
-    files = write("FLOAT")
+    files = write("FLOAT", folder)
     sf.write(folder / f"{prefix}-bus-float64.wav", bus, rate, subtype="DOUBLE")  # the reference, for any checker
     error, frame, channel = worst(files)
     in_memory = sum(stems.values())  # Python's sum adds in insertion order, in float64
@@ -108,38 +110,71 @@ def export(folder, stems, bus, rate=RATE, prefix="stem", tolerance=1e-6):
               "float32_rounding_max_abs": {k: float(np.abs(x.astype(np.float32) - x).max()) for k, x in stems.items()},
               "passed": error <= tolerance}
     if not report["passed"]:  # investigate: does the float64 sum of the files also miss, and where?
-        doubles = write("DOUBLE", "-float64")
+        doubles = write("DOUBLE", Path(tempfile.mkdtemp(prefix=f"{prefix}-comparison-", dir=folder)))
         report["float64_files"] = {k: str(v) for k, v in doubles.items()}
         report["float64_files_max_abs_error"], *report["float64_files_worst"] = worst(doubles)
     return report
 
 
-def check(x, rate=RATE, floor_db=-60):
-    """Peak, RMS, samples at or above full scale, left minus right RMS, inter-channel correlation, the RMS change
-    when folded to mono as (L + R) / 2 and the tail: the last frame within floor_db of the peak, the time from
-    there to the end, and the peak of the final 100 ms. Undefined ratios, such as a silent channel, are None."""
+def check(x, rate=RATE, floor_db=-60, *, pcm_bits=None):
+    """Measure frame-by-channel audio without remixing it. Stereo ratios require two channels.
+    For integer PCM count both endpoint codes. Floating-point levels use ±1 as full scale."""
     if not np.isfinite(rate) or rate <= 0:
         raise ValueError("rate must be positive")
-    x = _stereo(x)
+    if pcm_bits is not None and not 2 <= pcm_bits <= 64:
+        raise ValueError("invalid PCM precision")
+    x = np.asarray(x, dtype=np.float64)
+    if x.ndim != 2 or not x.size or not np.isfinite(x).all():
+        raise ValueError("expected a nonempty, finite frames-by-channels array")
     a = np.abs(x)
-    peak = float(a.max()) if len(x) else 0.0
-    l, r = x[:, 0], x[:, 1]
-    rl, rr = np.sqrt(np.mean(l * l)), np.sqrt(np.mean(r * r))
-    both = np.sqrt((rl * rl + rr * rr) / 2)
-    mono = np.sqrt(np.mean(((l + r) / 2) ** 2))
     level = a.max(axis=1)
+    peak = level.max()
+    rms = np.sqrt(np.mean(x * x))
+    balance = correlation = fold = None
+    if x.shape[1] == 2:
+        left, right = x.T
+        rl, rr = np.sqrt(np.mean(left * left)), np.sqrt(np.mean(right * right))
+        if rl and rr:
+            balance = db(rl / rr)
+            correlation = round(float(np.mean(left * right) / (rl * rr)), 4)
+        if rms:
+            fold = db(np.sqrt(np.mean(((left + right) / 2) ** 2)) / rms)
+    maximum = 1.0 if pcm_bits is None else 1 - 2.0 ** (1 - pcm_bits)
     above = np.flatnonzero(level >= peak * 10 ** (floor_db / 20)) if peak > 0 else []
     last = int(above[-1]) if len(above) else None
     return {
-        "frames": len(x), "peak_dbfs": db(peak), "rms_dbfs": db(both),
-        "samples_at_full_scale": int((a >= 1).sum()),
-        "left_minus_right_db": db(rl / rr) if rl > 0 and rr > 0 else None,
-        "correlation": round(float(np.mean(l * r) / (rl * rr)), 4) if rl > 0 and rr > 0 else None,
-        "mono_fold_db": db(mono / both) if both > 0 and mono > 0 else None,
+        "frames": len(x), "channels": x.shape[1], "sample_rate_hz": rate,
+        "peak_dbfs": db(peak), "rms_dbfs": db(rms),
+        "samples_at_full_scale": int(np.count_nonzero((x <= -1) | (x >= maximum))),
+        "left_minus_right_db": balance, "correlation": correlation, "mono_fold_db": fold,
         "tail": {"floor_db": floor_db, "last_frame_above_floor": last,
                  "seconds_after": None if last is None else round((len(x) - 1 - last) / rate, 4),
-                 "final_100_ms_peak_dbfs": db(a[-round(0.1 * rate):].max()) if len(x) else None},
+                 "last_frame_peak_dbfs": db(level[-1]),
+                 "final_1_ms_peak_dbfs": db(level[-max(1, round(rate / 1000)):].max()),
+                 "final_100_ms_peak_dbfs": db(level[-max(1, round(rate / 10)):].max())},
     }
+
+
+def check_file(path):
+    """Inspect the first audio stream in its own sample rate and channel layout."""
+    probe = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries",
+                            "stream=codec_name,channels,sample_rate,bits_per_sample,bits_per_raw_sample",
+                            "-of", "json", str(path)], capture_output=True, text=True, check=True)
+    streams = json.loads(probe.stdout)["streams"]
+    if not streams:
+        raise ValueError("file has no audio")
+    stream = streams[0]
+    rate, channels = int(stream["sample_rate"]), stream["channels"]
+    bits = None
+    if stream["codec_name"].startswith(("pcm_s", "pcm_u")):
+        bits = stream["bits_per_sample"]
+    elif stream["codec_name"] in ("flac", "alac"):
+        bits = int(stream.get("bits_per_raw_sample") or 0) or None
+    # Keep all 32 integer bits. Float32 would round both +INT_MAX and its neighbour to 1.
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(path), "-map", "0:a:0",
+                          "-f", "f64le", "-"], capture_output=True, check=True).stdout
+    x = np.frombuffer(raw, "<f8").reshape(-1, channels)
+    return {**loudness(path), **check(x, rate, pcm_bits=bits)}
 
 
 def loudness(path):
@@ -162,7 +197,7 @@ def decode(path, rate=RATE):
 
 def lag(source, copy, limit=4096):
     """Samples by which copy trails source (negative: leads), from the peak of the mono cross-correlation within
-    ±limit. Return None when either mono fold is silent, as there is no timing evidence."""
+    ±limit. Return None for a silent fold, inverted polarity or a strongest peak outside the window."""
     if type(limit) is not int or limit < 0:
         raise ValueError("limit must be a nonnegative integer")
     a, b = (np.asarray(v, dtype=np.float64) for v in (source, copy))
@@ -173,5 +208,7 @@ def lag(source, copy, limit=4096):
         return None
     n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
     c = np.fft.irfft(np.fft.rfft(b, n) * np.conj(np.fft.rfft(a, n)), n)
-    lags = np.arange(-min(limit, len(a) - 1), min(limit, len(b) - 1) + 1)
-    return int(lags[np.argmax(c[lags])])
+    # Search the entire linear correlation first, avoiding plausible-looking sidelobes.
+    i = int(np.argmax(np.abs(c)))
+    offset = i if i < len(b) else i - n
+    return offset if abs(offset) <= limit and c[i] > 0 else None
