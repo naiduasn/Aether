@@ -54,7 +54,7 @@ Use the environment above, the original Core build and the pinned WAV. Point `jo
   431 434 "$job/join-hevc.mp4" --spp 1 --seed 15 --batch 1
 ```
 
-For an existing full job use `0 1440`, its movie and its actual settings. A shorter job must have its own matching manifest. Bounds are stop-exclusive. Director pins 60 seconds at 24 fps and 2,880,000 samples per channel at 48 kHz. Absolute rounded sample boundaries select the master interval. Movie timestamps start locally at zero.
+For an existing full job use `0 1440`, its movie and its actual settings. A shorter job must have its own matching manifest. Bounds are stop-exclusive. Director pins 60 seconds at 24 fps and 2,880,000 samples per channel at 48 kHz. Absolute rounded sample boundaries select the master interval. Movie timestamps start locally at zero. The checker accepts square pixels or an omitted pixel aspect ratio at stream and frame level. Remuxing the same samples for 4:3 display leaves the decoded planes unchanged but fails this check.
 
 The command takes a shared lock, reconstructs the manifest including the current renderer identity, and checks the published log, keys, sealed records, EXRs and provenance-named Core receipts. Both owners must agree at every overlap. Only incoming frames pass through OpenEXR, tracked exposure and the same grade as the exporter. FFprobe checks stream format, color and chroma tags, decoded PTS and durations. FFmpeg supplies exact signed stereo PCM and one decoded YUV picture at a time. It never repairs a miss, writes intermediate planes or encodes a replacement.
 

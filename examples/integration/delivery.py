@@ -208,6 +208,9 @@ def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
     )
     equal("stream count", 2, len(info["streams"]))
     video, audio = info["streams"]
+    # Our encoder can omit SAR. An anamorphic remux changes presentation
+    # without changing any of the decoded YUV planes.
+    equal("video pixel aspect", "1:1", video.get("sample_aspect_ratio", "1:1"))
     for stream, expected, length, rate in (
         (
             video,
@@ -251,6 +254,7 @@ def probe(movie, count, fps, samples, *, first=0, rate_hz=48000):
             if frame["stream_index"] == stream["index"]:
                 if stream is video:
                     label = f"frame {first + cursor}"
+                    equal(label + " pixel aspect", "1:1", frame.get("sample_aspect_ratio", "1:1"))
                     size = 1
                     for field in (
                         "width", "height", "pix_fmt", "color_range", "color_space",
