@@ -9,9 +9,11 @@ goes through director.connected.prepare. See director/preview.md.
 """
 
 import argparse
+from fractions import Fraction
 from hashlib import sha256
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -42,12 +44,24 @@ def _constant(name):
     raise ValueError(f"non-finite number {name}")
 
 
-def load_project(path):
-    """A project JSON object. Duplicate keys and NaN or Infinity are refused rather than silently resolved."""
-    project = json.loads(Path(path).read_text(encoding="utf-8"), object_pairs_hook=unique_object, parse_constant=_constant)
+def _finite_float(text):
+    value = float(text)
+    if not math.isfinite(value):
+        _constant(text)
+    return value
+
+
+def _parse_project(raw):
+    project = json.loads(raw.decode("utf-8"), object_pairs_hook=unique_object,
+                         parse_constant=_constant, parse_float=_finite_float)
     if not isinstance(project, dict):
         raise ValueError("a project must be a JSON object")
     return project
+
+
+def load_project(path):
+    """Read a JSON object, rejecting duplicate keys and non-finite numbers."""
+    return _parse_project(Path(path).read_bytes())
 
 
 def library(root):
@@ -161,7 +175,12 @@ def score(plan, seconds, rate, instruments, folder):
         pan = ev.get("pan", 0)
         gain = 10 ** (ev["gain_db"] / 20)
         if ev["call"].startswith("resonance.foley."):
+            span = ev["end_sample"] - ev["start_sample"]
+            if span <= 0:
+                raise ValueError(f"{ev['instance']}: empty or reversed Foley span")
             x = getattr(foley, ev["call"].rsplit(".", 1)[1])(stream(ev["seed"], ev["instance"], "foley"), rate=rate, **ev["args"])
+            # A fixed-duration generator can outlast the scheduled window. Fade inside it.
+            x = x[:span]
             ramp = np.ones(len(x))
             fi, fo = min(ev["fade_in_samples"], len(x)), min(ev["fade_out_samples"], len(x))
             ramp[:fi] *= np.linspace(0, 1, fi)
@@ -308,14 +327,20 @@ def main(argv=None):
         if a.lock:
             print(lock(a.library, a.project, a.width))
             return 0
-        project = load_project(a.project)
-        pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks)
+        source = a.project.read_bytes()
+        project = _parse_project(source)
         fps, seconds, rate = project["fps"], project["duration_s"], project.get("sample_rate", 48000)
-        if not positive(fps) or not positive(rate) or seconds <= 0:
+        if not positive(fps) or not positive(rate) or type(seconds) not in (int, float) or seconds <= 0:
             raise ValueError("expected positive fps, rate and duration")
-        frames = result["schedule"].get("frames", round(seconds * fps))
-        if frames * rate != round(seconds * rate) * fps:
+        duration = Fraction(str(seconds))
+        if (duration * fps).denominator != 1 or (duration * rate).denominator != 1:
             raise ValueError("preview needs a whole number of frames and samples")
+        frames = int(duration * fps)
+        if frames > 10_000_001 or fps > 2**32 - 1 or rate > 2**31 - 1 or duration * rate > sys.maxsize:
+            raise ValueError("preview clock exceeds the renderer or audio sample range")
+        pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks)
+        if result["schedule"].get("frames", frames) != frames:
+            raise ValueError("schedule duration disagrees with project")
         first, end = frame_range(a.frames, frames, fps, rate)
         aspect = tuple(map(int, a.aspect.split(":")))
         if len(aspect) != 2 or min(aspect) <= 0:
@@ -325,9 +350,11 @@ def main(argv=None):
                 not 1 <= a.samples <= 128 or a.shutter is not None and not 0 <= a.shutter <= 1):
             raise ValueError("invalid dimensions, sample count or shutter")
         before = json.loads(a.expect.read_text()) if a.expect else None
+        if a.expect and not isinstance(before, dict):
+            raise ValueError("expected a receipt object")
         if (a.out / "receipt.json").exists():
             raise ValueError("use a fresh output folder to preserve the accepted take")
-    except (ValueError, KeyError, TypeError, AttributeError) as e:  # aetherlib.Invalid is a ValueError
+    except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError) as e:
         print(f"invalid: {e}", file=sys.stderr)
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
@@ -376,7 +403,7 @@ def main(argv=None):
     timing["total"] = round(time.monotonic() - t0, 3)
 
     receipt = {  # inputs, settings and outputs only: two runs of the same request write the same receipt
-        "preview": 1, "project": {"name": a.project.name, "sha256": sha(a.project)},
+        "preview": 1, "project": {"name": a.project.name, "sha256": sha256(source).hexdigest()},
         "library": {"commit": git(a.library, "rev-parse", "HEAD"), "lock": result["lock"]},
         "engine": {"head": git(ROOT, "rev-parse", "HEAD"), "build_sha256": engine,
                    "shaders": {name: sha(ROOT / "engine" / name)
@@ -391,7 +418,6 @@ def main(argv=None):
         "stem_sum_max_abs_error": stems["float32_max_abs_error"],
         "score_pcm_sha256": pcm_sha256(a.out / "score.wav")[0], "range_pcm_sha256": pcm_sha256(wav)[0],
         "mp4": {"name": mp4.name, "sha256": sha(mp4)}, "decoded": check, "warnings": warnings}
-    (a.out / "receipt.json").write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
     (a.out / "timing.json").write_text(json.dumps(timing, indent=1) + "\n")
     print(mp4)
     failed = list(check["failures"])
@@ -400,7 +426,10 @@ def main(argv=None):
                    if before.get(k) != receipt.get(k)]
     for f in failed:
         print("failed:", f, file=sys.stderr)
-    return 1 if failed else 0
+    if failed:
+        return 1
+    (a.out / "receipt.json").write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n")
+    return 0
 
 
 def pcm_sha(path):

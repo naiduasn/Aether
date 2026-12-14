@@ -219,6 +219,17 @@ class Actions(unittest.TestCase):
                 build(project)
             self.assertEqual(project, saved)
 
+    def test_malformed_limit_and_choice(self):
+        project = ferry()
+        project["connected"]["tracks"]["seed"][0]["max_distance_m"] = None
+        with self.assertRaisesRegex(ValueError, "finite number"):
+            build(project)
+        project = ferry()
+        project["choices"] = {"side": 0}
+        project["connected"]["pans"] = {"chime": {"choice": "side", "values": [0]}}
+        with self.assertRaisesRegex(ValueError, "missing choice"):
+            build(project)
+
     def test_delayed_contact_and_omission_contract(self):
         project = ferry()
         project["instances"][2]["controls"]["start_s"] = dict(contact="land", offset_s=.6)

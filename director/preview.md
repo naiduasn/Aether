@@ -35,7 +35,8 @@ Projects that already carry a pin, including the starter fixtures, need no reloc
    `build/preview` once per source and flag digest.
 3. **Score.** Resonance mixes effects, music and ambience on separate buses. The pre-master stems are
    written to `stems/` and must sum to the bus. The bus is mastered to `score.wav`; `range.wav` is the
-   requested range cut from that full master, so a loop sounds exactly as in the full film.
+   requested range cut from that full master. A Foley generator may finish early. Longer sounds
+   are cropped to the scheduled end sample (exclusive) before applying the fades.
 4. **Render and mux.** The engine pipes frames to FFmpeg: H.264 CRF 15, BT.709, AAC 320 kb/s.
 5. **Decode and check.** Frame count, size and timestamps, and stereo audio at the project rate that
    correlates above 0.98 with `range.wav` in each channel. Failures exit 1.
@@ -43,10 +44,13 @@ Projects that already carry a pin, including the starter fixtures, need no reloc
 ## Outputs
 
 `scene.metal`, `plan.json` (sound plan, resolved controls, lock) and `schedule.json` come from the compose.
-`receipt.json` records the project and library identity, engine head and build digest, settings, hashes of
+`receipt.json` is written only after decode and any requested comparison pass. A failed check can leave
+media and timings for diagnosis. The project hash covers the bytes read at startup, even if the file is
+edited during export. The receipt records the library identity, engine head and build digest, settings, hashes of
 the schedule, controls, plan and scene, the scheduled events inside the range with range-relative frame and
 sample, stem and score PCM hashes, the MP4 hash and the decoded checks. It holds no timings or absolute
-paths. To test reproducibility, `--expect` fails on any differing key. `timing.json` holds the
+paths. Use the same `--seeks` setting for both runs because the probes are part of the schedule.
+To test reproducibility, `--expect` fails on any differing key. `timing.json` holds the
 phase times for cold and warm measurements: the first run includes the engine build.
 
 ## Limits

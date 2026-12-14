@@ -64,11 +64,45 @@ class Preview(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     def test_duplicate_keys_and_nan_are_refused(self):
-        for text in ('{"fps": 24, "fps": 25}', '{"a": {"b": 1, "b": 2}}', '{"duration_s": NaN}'):
+        for text in ('{"fps": 24, "fps": 25}', '{"a": {"b": 1, "b": 2}}',
+                     '{"duration_s": NaN}', '{"duration_s": 1e999}'):
             self.project.write_text(text)
             with self.assertRaises(ValueError):
                 preview.load_project(self.project)
             self.assertEqual(self.run_main("--check")[0], 2)
+
+    def test_invalid_clock_or_missing_inputs_write_nothing(self):
+        for seconds in (0.1333, 1e308):
+            self.project.write_text(json.dumps(dict(self.data, fps=30, sample_rate=11025, duration_s=seconds)))
+            self.assertEqual(self.run_main("--check")[0], 2)
+        self.project.write_text(json.dumps(self.data))
+        self.assertEqual(self.run_main("--check", "--expect", str(self.dir / "missing"))[0], 2)
+        self.project.unlink()
+        self.assertEqual(self.run_main("--check")[0], 2)
+        self.assertFalse((self.dir / "out").exists())
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy") and importlib.util.find_spec("resonance"), "needs Resonance")
+    def test_receipt_uses_input_snapshot_and_requires_success(self):
+        self.project.write_bytes((json.dumps(dict(self.data, duration_s=1, cues={})) + "\r\n").encode())
+        original = preview.sha(self.project)
+
+        def edit_during_export(*args):
+            self.project.write_text(json.dumps(dict(self.data, title="Next edit")))
+            Path(args[-1][-1]).write_bytes(b"mock preview")
+            return 402
+
+        with mock.patch.object(preview, "metal_check"), mock.patch.object(preview, "build", return_value="build"), \
+                mock.patch.object(preview, "render", side_effect=edit_during_export), \
+                mock.patch.object(preview, "decoded", side_effect=[{"failures": ["drift"]}, {"failures": []}]), \
+                mock.patch.object(preview.subprocess, "check_output", return_value="ffmpeg test"):
+            receipt = self.dir / "out/receipt.json"
+            source = self.project.read_bytes()
+            self.assertEqual(self.run_main()[0], 1)
+            self.assertFalse(receipt.exists())
+            self.project.write_bytes(source)
+            self.assertEqual(self.run_main()[0], 0)
+            self.assertNotEqual(original, preview.sha(self.project))
+            self.assertEqual(json.loads(receipt.read_text())["project"]["sha256"], original)
 
     def test_check_writes_schedule_and_plan_without_rendering(self):
         with mock.patch.object(preview, "render") as render, mock.patch.object(preview, "build") as build:
@@ -188,6 +222,8 @@ class Score(unittest.TestCase):
             self.assertFalse(stems["music"].any())
             self.assertFalse(stems["effects"][:48000].any())  # the tap starts at its scheduled sample
             self.assertTrue(stems["effects"][48000:48100].any())
+            self.assertTrue(stems["effects"][59760:59999].any())
+            self.assertFalse(stems["effects"][59999:].any())  # fade ends inside [48000, 60000)
             self.assertTrue(stems["ambience"][:48000].any())
             self.assertFalse(stems["ambience"][96000:].any())
 

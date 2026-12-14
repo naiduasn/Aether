@@ -100,6 +100,9 @@ class Schedule:
             if iid not in expected or iid in plans:
                 raise ValueError(f"{iid}: unexpected or duplicate sound")
             c = instances[iid]["controls"]
+            required = {"start_s", "spacing_s", "hold_s"} if "pitches" in c else {"start_s", "end_s"}
+            if required - c.keys():
+                raise ValueError(f"{iid}: missing sound controls {sorted(required - c.keys())}")
 
             def time(key):
                 return self.exact.get((iid, key), number(c[key]))
@@ -133,7 +136,7 @@ def select(value, choices):
     if isinstance(value, dict) and "choice" in value:
         fields(value, {"choice", "values"})
         key = name(value["choice"])
-        if key not in choices or choices[key] not in value["values"]:
+        if not isinstance(value["values"], dict) or key not in choices or choices[key] not in value["values"]:
             raise ValueError(f"{key}: missing choice or alternative")
         return value["values"][choices[key]]
     return value
@@ -322,10 +325,11 @@ def validate_poses(project, library, pkg, world):
             target = action["target"]
             t = action["end_s"]
             dest = library.sample_pose(project, pkg, world, **target, t=t)
-            limit = project["connected"]["tracks"][iid][index].get("max_distance_m")
-            if limit is not None:
+            source = project["connected"]["tracks"][iid][index]
+            if "max_distance_m" in source:
+                limit = number(source["max_distance_m"])
                 origin = library.sample_pose(project, pkg, world, iid, t=action["start_s"])
-                if math.dist(origin["pos"], dest["pos"]) > number(limit):
+                if math.dist(origin["pos"], dest["pos"]) > limit:
                     raise ValueError(f"{iid}: locked target {target['instance']} exceeds max_distance_m")
             landed = library.sample_pose(project, pkg, world, iid, t=t)
             axes = ("pos", "right", "up", "fwd") if action["kind"] in ("settle", "ride") else ("pos",)
