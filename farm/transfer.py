@@ -95,6 +95,8 @@ def request(
             # A 200 answer restarts the file. Only 206 continues the bytes already held.
             with download.open("ab" if response.status == 206 else "wb") as f:
                 shutil.copyfileobj(response, f, 1024 * 1024)
+                if response.length:
+                    raise http.client.IncompleteRead(b"", response.length)
             return response.status
         if response.status != 200:
             raise Refused(
@@ -135,40 +137,10 @@ def push(call, base, files):
     sent = discarded = 0
     held = sum(missing.values())
     for h, offset in missing.items():
-        path = files[digest_name(h)]
-        restarted = False
-        while offset < sizes[h]:
-            try:
-                reply = patient(
-                    call,
-                    "PUT",
-                    f"{base}/blobs/{h}",
-                    upload=path,
-                    offset=offset,
-                    headers={"Upload-Offset": str(offset), "Upload-Length": str(sizes[h])},
-                )
-                sent += reply["offset"] - offset
-                offset = reply["offset"]
-            except Refused as exc:
-                if exc.status == 409:
-                    # Another interrupted sender moved the offset. Ask again.
-                    offset = patient(call, "POST", base + "/blobs", data={h: sizes[h]}).get(
-                        h, sizes[h]
-                    )
-                elif exc.status == 422 and not restarted:
-                    # The receiver discarded bytes that did not hash correctly. Start once more.
-                    restarted, offset = True, 0
-                    discarded += 1
-                else:
-                    raise
-        if sizes[h] == 0:
-            patient(
-                call,
-                "PUT",
-                f"{base}/blobs/{h}",
-                upload=path,
-                headers={"Upload-Offset": "0", "Upload-Length": "0"},
-            )
+        size = sizes[h]
+        restarted = _push_file(call, base, digest_name(h), files[h], size, offset)
+        discarded += int(restarted)
+        sent += size - (0 if restarted else offset)
     return {
         "bytes": sent,
         "resumed_from": held,
@@ -176,6 +148,51 @@ def push(call, base, files):
         "files": len(files),
         "reused": len(files) - len(missing),
     }
+
+
+def _push_file(call, base, h, path, size, offset):
+    restarted = False
+
+    def send():
+        nonlocal offset, restarted
+        # A connection loss may follow a partial or even complete server write.
+        # Reconcile before sending the body again, including after a broken pipe.
+        if offset is None:
+            remaining = call("POST", base + "/blobs", data={h: size})
+            if h not in remaining:
+                return
+            offset = remaining[h]
+        check(0 <= offset <= size, "invalid stored upload offset")
+        cursor, offset = offset, None
+        try:
+            # A complete .part still needs a zero-byte PUT to promote it.
+            reply = call(
+                "PUT",
+                f"{base}/blobs/{h}",
+                upload=path,
+                offset=cursor,
+                headers={"Upload-Offset": str(cursor), "Upload-Length": str(size)},
+            )
+        except Refused as exc:
+            if exc.status == 409:
+                # Check the scope again. A withdrawn attempt also returns 409.
+                remaining = call("POST", base + "/blobs", data={h: size})
+                if h not in remaining:
+                    return
+                if remaining[h] == cursor:
+                    raise
+                offset = remaining[h]
+                raise ConnectionError("upload offset changed") from exc
+            if exc.status == 422 and not restarted:
+                restarted = True
+                offset = 0
+                return False
+            raise
+        check(reply["offset"] == size, "incomplete upload acknowledgement")
+
+    if patient(send) is False:
+        patient(send)
+    return restarted
 
 
 def pull(call, endpoint, digest, target):
@@ -188,18 +205,26 @@ def pull(call, endpoint, digest, target):
         if start > LIMIT:
             part.unlink()
             start = 0
-        try:
-            status = patient(
-                call,
+
+        def download():
+            # A previous request can leave more bytes even when it raises.
+            cursor = part.stat().st_size if part.exists() else 0
+            return call(
                 "GET",
                 endpoint,
                 download=part,
-                headers={"Range": f"bytes={start}-"} if start else None,
+                headers={"Range": f"bytes={cursor}-"} if cursor else None,
             )
+
+        try:
+            status = patient(download)
         except Refused as exc:
             if exc.status != 416:
                 raise
-            part.unlink()  # longer than the blob, so it cannot be a prefix
+            if part.is_file() and sha(part) == digest:
+                part.replace(target)
+                return received
+            part.unlink(missing_ok=True)
             continue
         received += part.stat().st_size - (start if status == 206 else 0)
         if sha(part) == digest:

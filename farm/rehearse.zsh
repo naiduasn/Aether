@@ -159,9 +159,9 @@ cat >"$work/edit.json" <<'EOF'
     "continuity":{"camera":"reset","subjects":{}}}]}
 EOF
 sequence=$(submit sequence "$work/edit.json" --frames 30:54 --width 320 --samples 1 \
-    --instruments "$ins" --worker a)
+    --instruments "$ins" --worker a --outputs stems)
 worker a --once
-fetch "$sequence" "$work/sequence"
+fetch "$sequence" "$work/sequence" --stems
 "$fp" -c 'import json,sys; p=json.load(open(sys.argv[1])); p["library"]["digest"]="sha256:"+"0"*64; json.dump(p,open(sys.argv[2],"w"))' \
     "$work/rain.json" "$work/stale.json"
 stale=$(submit preview "$work/stale.json" --width 320 --frames 24:48 --samples 1 --worker a --retries 0)
@@ -252,9 +252,11 @@ wait_for 60 "grep -q 'Stopped attempt' $work/worker-a.log"
 if fetch "$cancel" "$work/cancelled"; then print 'Cancelled job downloadable'; exit 1; fi
 
 note "Crash a preview mid-render. The retry starts in a fresh workspace"
-fresh=$(submit preview "$work/rain.json" --frames 120:168 --width 320 --samples 1 --instruments "$ins" --worker a)
+fresh=$(submit preview "$work/rain.json" --frames 120:216 --width 640 --samples 2 --instruments "$ins" --worker a)
 wait_for 300 "[[ \$(q $fresh 's[\"state\"]') == running ]]"
-sleep 4
+# Stop while Director owns an output directory. A fixed sleep can outlast a warm render.
+preview_attempt=$(q "$fresh" 's["attempt"]')
+wait_for 60 "[[ -d $work/scratch-a/aether-attempt-$preview_attempt/output ]]"
 crash a
 start a
 wait_for 600 "[[ \$(q $fresh 's[\"state\"]') == published ]]"
@@ -307,6 +309,7 @@ submitted = hashlib.sha256((work / "rain.submitted.json").read_bytes()).hexdiges
 assert load("during", "receipt.json")["project"]["sha256"] == submitted
 assert hashlib.sha256((work / "rain.json").read_bytes()).hexdigest() == submitted  # restored
 assert list((work / "cold/stems").glob("*.wav")) and not (work / "warm/stems").exists()
+assert len(list((work / "sequence/stems").glob("shot-*/stem-music.wav"))) == 2
 assert len(list((work / "exr/exr").glob("*/linear.exr"))) == 12 and (work / "join/exr").is_dir()
 assert states(restart) == ["published"], states(restart)
 assert states(join) == ["abandoned", "published"], states(join)

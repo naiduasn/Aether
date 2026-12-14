@@ -1,5 +1,6 @@
 """Fixed local render operations. No command, executable or install path comes from a job."""
 
+import fcntl
 import hashlib
 import http.client
 import json
@@ -100,20 +101,20 @@ def build(run, engine, spec, record, python):
         for name in ("engine/core.mm", "Makefile"):
             h.update((engine / name).read_bytes())
         key = h.hexdigest()
-        hit = binary.is_file() and mark.is_file() and mark.read_text() == key
+        hit = binary.is_file() and mark.is_file() and mark.read_text() == key + sha(binary)
         if not hit:
             run("make", "-B", "build/core")
-            mark.write_text(key)
+            mark.write_text(key + sha(binary))
     else:
         # Director keys build/preview by its sources and flags. Add the toolchain here.
         binary = engine / "build/preview"
         mark = engine / "build/preview.toolchain"
-        if not mark.is_file() or mark.read_text() != tool:
+        if not binary.is_file() or not mark.is_file() or mark.read_text() != tool + sha(binary):
             (engine / "build/preview.sources").unlink(missing_ok=True)
         before = binary.stat().st_mtime_ns if binary.is_file() else None
         run(python, "-c", "from director import preview; preview.build()")
         hit = before == binary.stat().st_mtime_ns
-        mark.write_text(tool)
+        mark.write_text(tool + sha(binary))
     record["build"] = {
         "target": binary.name,
         "hit": hit,
@@ -124,6 +125,8 @@ def build(run, engine, spec, record, python):
 
 def supervise(argv, cwd, env, log_path, stop):
     """Run one fixed command in its own process group. stop ends the whole group."""
+    if stop.is_set():
+        raise Cancelled()
     with log_path.open("ab") as log:
         process = subprocess.Popen(
             [str(a) for a in argv],
@@ -159,10 +162,43 @@ def production_cache(cache, job, identity):
     return folder, "resumed" if (folder / "render.json").exists() else "fresh"
 
 
+def wait_for_writer(folder, stop, timeout=300):
+    """A surviving range driver may still be sealing EXRs after its worker died."""
+    lock = folder / ".lock"
+    if not lock.exists():
+        return
+    deadline = time.monotonic() + timeout
+    with lock.open("rb") as stream:
+        while not stop.is_set():
+            try:
+                # The driver reacquires this lock for the actual write, even after a race.
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("previous renderer still holds the range lock") from None
+                stop.wait(0.5)
+    raise Cancelled()
+
+
 def renderer_identity(engine):
     """The production driver's own renderer identity: device, compiler, flags and binary."""
     shown = subprocess.check_output([engine / "build/core", "--identity"], cwd=engine, timeout=120)
     return hashlib.sha256(shown + sha(engine / "build/core").encode()).hexdigest()
+
+
+def stem_files(out):
+    """Keep the shot directory so identically named stems from different clips survive."""
+    files = {}
+    for path in sorted(out.rglob("*.wav")):
+        parts = path.relative_to(out).parts
+        if "stems" in parts:
+            i = parts.index("stems")
+            name = "/".join(("stems", *parts[:i], *parts[i + 1 :]))
+            check(name not in files, "duplicate stem path")
+            files[name] = path
+    check(files, "no stems were produced")
+    return files
 
 
 def run_job(args, work, spec, cache, stop, record):
@@ -228,11 +264,7 @@ def run_job(args, work, spec, cache, stop, record):
         if op == "sequence":
             files.append("frames.json")
         if "stems" in spec.get("outputs", []):
-            stems = sorted(p for p in out.rglob("*.wav") if "stems" in p.relative_to(out).parts)
-            check(stems, "no stems were produced")
-            for path in stems:
-                parts = path.relative_to(out).parts
-                returned["stems/" + "/".join(parts[parts.index("stems") + 1 :])] = path
+            returned.update(stem_files(out))
     elif op in BENCHMARKS:
         check(
             spec["frames"] == []
@@ -277,6 +309,7 @@ def run_job(args, work, spec, cache, stop, record):
                 "--spp",
                 str(spec["samples"]),
             ]
+            wait_for_writer(workdir, stop)
             run(*recover)
             run(*recover, "--verify")
             movie = work / "movie.mp4"

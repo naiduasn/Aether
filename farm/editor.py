@@ -5,6 +5,7 @@ import secrets
 import ssl
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from .bundle import result_kind, snapshot, verify
@@ -149,7 +150,10 @@ def fetch(args, call):
             f"job returned no {kind}. Request it with submit --outputs {kind}",
         )
     # Keep partial downloads beside the destination so a rerun resumes them.
-    stage = args.output.parent / f".{args.output.name}.{job}.partial"
+    selection = "-".join(sorted(wanted))
+    partial = args.output.parent / f".{args.output.name}.{job}.partial"
+    partial.mkdir(exist_ok=True)
+    stage = partial / selection
     stage.mkdir(exist_ok=True)
     received = 0
     for name, item in sorted(selected.items()):
@@ -160,6 +164,8 @@ def fetch(args, call):
         received += pull(call, "/v1/blobs/" + item["sha256"], item["sha256"], target)
     verify(stage, spec, {n: f["sha256"] for n, f in files.items()})
     stage.rename(args.output)
+    with suppress(OSError):
+        partial.rmdir()  # Interrupted downloads of other selections may still exist.
     stats = {
         "files": len(selected),
         "bytes": received,

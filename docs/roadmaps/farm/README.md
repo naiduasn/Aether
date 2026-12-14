@@ -97,7 +97,7 @@ Persist priorities, assignments, cancellation and bounded retries. Drain a lapto
 - **Different worker.** A production job's first worker was killed and revoked. Its attempt expired, and the second packaged worker took the job with a fresh cache in its own scratch volume. Both workers were on the same M2 with the same renderer identity. A changed identity on one Mac is covered by unit tests, which also cover battery drain without spending a retry.
 - A stale Library lock failed with `--retries 0` and left nothing to fetch.
 
-**Open** — Unplug a laptop worker during a render to confirm the drain physically. Repeat the join crash and handover on two physical Macs with different renderer identities. Stray `examples.integration.recovery` processes from a killed worker hold the range lock and must be stopped by hand before a retry can use the cache.
+**Open** — Unplug a laptop worker during a render to confirm the drain physically. Repeat the join crash and handover on two physical Macs with different renderer identities. Retries wait up to five minutes for a surviving range driver to release its lock. A stuck writer may still require manual intervention.
 
 ### W0.5 · Operate the farm
 

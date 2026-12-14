@@ -127,7 +127,7 @@ def install(api, registry):
     logs = root / "logs"
     partial.mkdir(parents=True, exist_ok=True)
     logs.mkdir(exist_ok=True)
-    locks = defaultdict(asyncio.Lock)  # ponytail: one coordinator process owns the store
+    locks = defaultdict(asyncio.Lock)  # One coordinator process owns the store.
     with closing(registry.connect()) as db, db:
         db.execute("""CREATE TABLE IF NOT EXISTS jobs(
             id TEXT PRIMARY KEY, worker TEXT, spec TEXT, state TEXT, deadline REAL,
@@ -191,7 +191,14 @@ def install(api, registry):
         with closing(registry.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             sweep(db)
-            yield db
+            # Keep expiry and drain decisions even if the request they fence is refused.
+            db.execute("SAVEPOINT request")
+            try:
+                yield db
+            except HTTPException:
+                db.execute("ROLLBACK TO request")
+                db.commit()
+                raise
 
     def editor(request):
         path = root / "editor.sha256"
@@ -321,7 +328,8 @@ def install(api, registry):
             isinstance(priority, int) and -100 <= priority <= 100, 422, "priority is -100 to 100"
         )
         require(isinstance(retries, int) and 0 <= retries <= 5, 422, "retries is 0 to 5")
-        files = (data.get("spec") or {}).get("files")
+        require(isinstance(data.get("spec"), dict), 422, "expected job spec")
+        files = data["spec"].get("files")
         require(isinstance(files, dict), 422, "missing input files")
         try:
             missing = [k for k, h in files.items() if not (blobs / digest_name(h)).is_file()]
@@ -554,19 +562,20 @@ def install(api, registry):
     @api.post("/v1/work/{attempt}/log")
     async def append_log(attempt: str, request: Request):
         with transaction() as db:
-            held = active(db, request, attempt)["log"]
+            active(db, request, attempt)
         try:
             offset = int(request.headers["upload-offset"])
         except (KeyError, ValueError):
             raise HTTPException(422, "missing log offset") from None
         body = await request.body()
-        # Resending bytes already held is harmless. A gap is not.
-        require(offset <= held <= offset + len(body), 409, f"resume log from {held}")
-        body = body[held - offset :]
-        require(held + len(body) <= LOG_LIMIT, 413, "log limit reached")
         with transaction() as db:
-            active(db, request, attempt)
+            held = active(db, request, attempt)["log"]
+            # Concurrent retries must compare with the offset at append time.
+            require(0 <= offset <= held <= offset + len(body), 409, f"resume log from {held}")
+            body = body[held - offset :]
+            require(held + len(body) <= LOG_LIMIT, 413, "log limit reached")
             with (logs / attempt).open("ab") as stream:
+                stream.truncate(held)
                 stream.write(body)
             db.execute("UPDATE attempts SET log=? WHERE id=?", (held + len(body), attempt))
         return {"offset": held + len(body)}
@@ -588,6 +597,10 @@ def install(api, registry):
                     and (blobs / item["sha256"]).stat().st_size == item["size"],
                     f"missing uploaded result {name}",
                 )
+            for h in {item["sha256"] for item in files.values()}:
+                if sha(blobs / h) != h:
+                    (blobs / h).unlink(missing_ok=True)
+                    raise ValueError("damaged result blob")
             review = {k: v["sha256"] for k, v in files.items() if result_kind(k, spec) == "review"}
             with tempfile.TemporaryDirectory(dir=root) as tmp:
                 folder = staged(Path(tmp), review)

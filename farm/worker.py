@@ -92,11 +92,17 @@ def main():
             static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        poll(args, config, context, key, static, call, pool)
+        stop = threading.Event()
+        try:
+            poll(args, config, context, key, static, call, pool, stop)
+        finally:
+            # Stop the isolated renderer group before waiting for the pool on Control-C.
+            stop.set()
 
 
-def poll(args, config, context, key, static, call, pool):
-    pending = claim = stop = log = None
+def poll(args, config, context, key, static, call, pool, stop=None):
+    stop = stop or threading.Event()
+    pending = claim = log = None
     attempted = None
     previous = None
     while True:
@@ -143,7 +149,7 @@ def poll(args, config, context, key, static, call, pool):
                     },
                 )
                 if claim:
-                    stop = threading.Event()
+                    stop.clear()
                     base = "/v1/work/" + claim["attempt"]
                     log = LogStream(call, base, workspace(args, claim) / "render.log")
                     pending = pool.submit(execute, args, claim, call, stop, log)

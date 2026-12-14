@@ -345,6 +345,15 @@ class Jobs(unittest.TestCase):
         self.assertIsNone(self.claim(laptop))
         self.assertEqual(self.claim()["job"], job)  # the AC-powered Mac picks it up
 
+    def test_rejected_renewal_cannot_revive_drained_attempt(self):
+        attempt = self.claim()["attempt"]
+        path = f"/v1/work/{attempt}/renew"
+        self.beat(self.worker, power="battery")
+        self.assertEqual(self.api.post(path, headers=self.worker).status_code, 409)
+        self.beat(self.worker, power="ac")
+        self.assertEqual(self.api.post(path, headers=self.worker).status_code, 409)
+        self.assertEqual(self.state()["attempts"][0]["state"], "drained")
+
     def test_coordinator_restart_keeps_attempt(self):
         attempt = self.claim()["attempt"]
         with sqlite3.connect(self.registry.path) as db:
@@ -448,6 +457,70 @@ class Jobs(unittest.TestCase):
         changed.write_bytes(b"edited after hashing")
         with self.assertRaises(Refused):
             push(call, "/v1", {sha(b"original"): changed})
+
+    @patch("farm.transfer.PAUSE", 0)
+    def test_upload_reconciles_before_resending(self):
+        payload = b"lost connection"
+        h = sha(payload)
+        path = self.root / "input"
+        path.write_bytes(payload)
+        offsets = []
+        real = caller(self.api, self.editor)
+
+        def interrupted(method, endpoint, **options):
+            if method == "PUT":
+                offsets.append(options["offset"])
+                if len(offsets) == 1:
+                    (self.root / "blobs/partial" / h).write_bytes(payload[:6])
+                    raise BrokenPipeError()
+            return real(method, endpoint, **options)
+
+        push(interrupted, "/v1", {h: path})
+        self.assertEqual(offsets, [0, 6])
+        self.assertEqual((self.root / "blobs" / h).read_bytes(), payload)
+
+    def test_recover_complete_unpublished_upload(self):
+        payload = b"interrupted before rename"
+        h = sha(payload)
+        (self.root / "blobs/partial" / h).write_bytes(payload)
+        path = self.root / "input"
+        path.write_bytes(payload)
+        stats = push(caller(self.api, self.editor), "/v1", {h: path})
+        self.assertEqual(stats["bytes"], 0)
+        self.assertEqual((self.root / "blobs" / h).read_bytes(), payload)
+
+    @patch("farm.transfer.PAUSE", 0)
+    def test_download_retries_from_latest_byte(self):
+        payload = b"abcdefgh"
+        target = self.root / "output"
+        target.with_suffix(".part").write_bytes(payload[:2])
+        ranges = []
+
+        def interrupted(method, endpoint, *, download, headers):
+            ranges.append(headers["Range"])
+            with download.open("ab") as stream:
+                if len(ranges) == 1:
+                    stream.write(payload[2:5])
+                    raise ConnectionResetError()
+                stream.write(payload[5:])
+            return 206
+
+        self.assertEqual(pull(interrupted, "unused", sha(payload), target), 6)
+        self.assertEqual(ranges, ["bytes=2-", "bytes=5-"])
+        self.assertEqual(target.read_bytes(), payload)
+
+    def test_sequence_keeps_each_shots_stems(self):
+        from .render import stem_files
+
+        out = self.root / "output"
+        expected = {}
+        for shot in ("shot-0000", "shot-0001"):
+            folder = out / shot / "stems"
+            folder.mkdir(parents=True)
+            stem = folder / "stem-music.wav"
+            stem.write_bytes(shot.encode())
+            expected[f"stems/{shot}/stem-music.wav"] = stem
+        self.assertEqual(stem_files(out), expected)
 
     def test_worker_input_cache(self):
         work = self.claim()
@@ -629,10 +702,12 @@ class Jobs(unittest.TestCase):
         self.assertEqual(submit(**film, project=job, engine="b" * 40).status_code, 409)
         movie = submit(**film, project=job).json()["id"]
         self.assertIsNone(self.api.post("/v1/claim", headers=headers).json())
-        self.assertEqual(
-            self.api.post("/v1/claim", headers=worker | {"GPU-Benchmark-Film": "1"}).json()["job"],
-            movie,
-        )
+        self.put(b"test")
+        film_claim = self.claim(worker | {"GPU-Benchmark-Film": "1"})
+        self.assertEqual(film_claim["job"], movie)
+        self.assertEqual(film_claim["reference"], sha(b"test"))
+        ref = f"/v1/work/{film_claim['attempt']}/blobs/{film_claim['reference']}"
+        self.assertEqual(self.api.get(ref, headers=worker).content, b"test")
 
 
 class Migration(unittest.TestCase):
@@ -717,6 +792,23 @@ class Supervision(unittest.TestCase):
                     ["/bin/sh", "-c", "echo out; exit 3"], folder, None, log, threading.Event()
                 )
             self.assertIn("out", log.read_text())
+
+    def test_retry_respects_surviving_range_writer(self):
+        import fcntl
+
+        from .render import wait_for_writer
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            with (folder / ".lock").open("wb") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                stop = threading.Event()
+                with self.assertRaises(TimeoutError):
+                    wait_for_writer(folder, stop, timeout=0)
+                stop.set()
+                with self.assertRaises(Cancelled):
+                    wait_for_writer(folder, stop)
+            wait_for_writer(folder, threading.Event(), timeout=0)
 
     def test_production_cache_follows_renderer_identity(self):
         with tempfile.TemporaryDirectory() as folder:

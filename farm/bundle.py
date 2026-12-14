@@ -242,6 +242,8 @@ def verify(folder, spec, files=None):
             kind in spec.get("outputs", []) or not any(result_kind(n, spec) == kind for n in files),
             f"{kind} not requested",
         )
+    if "stems" in spec.get("outputs", []):
+        check(any(n.startswith("stems/") for n in files), "missing requested stems")
     if spec["operation"] in BENCHMARKS:
         from .benchmark import verify_report
 
