@@ -22,3 +22,5 @@ The host keeps a queue, two pipelines keyed by complete source bytes, one textur
 | Resident | 20.768 | 0.385 | 0.0121 |
 
 Setup spans input buffer allocation and fill through texture, mip, pipeline and RGB preparation. It excludes process and queue creation, source and texture transfer, compute and output. Serial ran first, with three slow initial pipeline setups. Fresh recovery folders do not clear system compiler caches. The 1.069× ratio is one smoke observation, with no adoption decision. This is M2 range evidence only. No M4 Pro trial, full film, export, utilization or peak memory measurement.
+
+At the G0.3 build a warm pass reused all six rows at the first join. The original 47-test regression command passed. Use the G0.3 commit for its precise hashed sources. [G0.4](g04-flights.md) extends the transport and requires fresh caches after rebuilding.

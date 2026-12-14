@@ -7,6 +7,7 @@ import signal
 import subprocess
 import sys
 from contextlib import ExitStack
+from functools import partial
 from pathlib import Path
 from statistics import median
 from time import monotonic
@@ -23,7 +24,7 @@ def gpu_seconds(stderr, wall, prefix=b"GPU "):
     lines = [line for line in stderr.splitlines() if line.startswith(prefix)]
     if len(lines) == 1:
         try:
-            value = float(lines[0][len(prefix):])
+            value = float(lines[0][len(prefix) :])
             if 0 < value <= wall:
                 return value
         except ValueError:
@@ -90,27 +91,10 @@ class Native:
         return result.stdout
 
 
-class Persistent(Native):
-    renderer = None
-
-    def check_output(self, command, **kwargs):
-        if command != [core.HOST, "--volume"]:
-            return super().check_output(command, **kwargs)
-        if self.renderer is None:
-            identity = subprocess.check_output([core.HOST, "--identity"], timeout=kwargs["timeout"])
-            self.renderer = resident.Renderer(core.HOST, identity)
-        pixels, metrics = self.renderer.render(kwargs["input"], kwargs["timeout"])
-        self.costs.update(metrics)
-        return self.renderer.identity + pixels
-
-    def close(self):
-        if self.renderer:
-            self.renderer.close()
-
-
 def profile(output, bounds, spp=2, seed=15, batch=1, flights=0):
-    # Single-threaded CLI only. Observe existing boundaries for the duration of
-    # this run, including fsync and round-trip verification inside publish_frame.
+    # Only socket exchange runs on worker threads. All cache and publication
+    # instrumentation stays on the caller, scoped to this standalone CLI.
+    core.integer(flights, 0, 3)
     stages, costs, samples = {}, {}, {}
     original = core.recover
     verify = recovery.verify
@@ -123,7 +107,9 @@ def profile(output, bounds, spp=2, seed=15, batch=1, flights=0):
 
     def observe(*args, **kwargs):
         costs.clear()
-        receipt = original(*args, **kwargs)
+        return record(original(*args, **kwargs))
+
+    def record(receipt):
         samples[receipt["key"]] = {
             "native_s": None,
             "gpu_s": None,
@@ -132,15 +118,44 @@ def profile(output, bounds, spp=2, seed=15, batch=1, flights=0):
         }
         return receipt
 
+    def schedule(items, identity, timeout):
+        renderer = resident.Renderer(core.HOST, identity, flights)
+
+        def submit(pool, lane, item):
+            start, outgoing, args = item
+            directory, key, provenance, _, layout, payload = args
+            costs.clear()
+            request, finish = core.prepare(directory, key, provenance, layout, payload)
+            lookup = costs.copy()
+            result = renderer.submit(pool, lane, request, timeout) if request else None
+
+            def consume():
+                costs.clear()
+                costs.update(lookup)
+                pixels = None
+                if result:
+                    pixels, metrics = result()
+                    costs.update(metrics)
+                return start, outgoing, record(finish(pixels))
+
+            return consume
+
+        return renderer.schedule(items, submit)
+
     start = monotonic()
     job = recovery.plan(bounds)
     with ExitStack() as stack:
         stack.enter_context(patch.object(recovery, "verify", capture))
-        native = Persistent(costs) if flights else Native(costs)
         if flights:
-            stack.callback(native.close)
-        stack.enter_context(patch.object(core, "subprocess", native))
-        stack.enter_context(patch.object(core, "recover", observe))
+            production = recovery.p
+            stack.enter_context(
+                patch.object(
+                    production, "render", partial(production.render, scheduler=schedule)
+                )
+            )
+        else:
+            stack.enter_context(patch.object(core, "subprocess", Native(costs)))
+            stack.enter_context(patch.object(core, "recover", observe))
         for module, field, totals, name in [
             (core, "cached", costs, "cache_s"),
             (core, "publish_frame", costs, "exr_s"),
@@ -182,14 +197,16 @@ def main():
     parser.add_argument("--spp", type=int, default=2)
     parser.add_argument("--seed", type=int, default=15)
     parser.add_argument("--batch", type=int, default=1)
-    parser.add_argument("--flights", type=int, choices=(0, 1), default=0)
+    parser.add_argument("--flights", type=int, choices=range(4), default=0)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, recovery.terminate)
     if args.report.exists() or args.report.resolve().is_relative_to(
         args.output.resolve()
     ):
         parser.error("choose a new report outside the recovery directory")
-    report = profile(args.output, args.range, args.spp, args.seed, args.batch, args.flights)
+    report = profile(
+        args.output, args.range, args.spp, args.seed, args.batch, args.flights
+    )
     core.publish_json(args.report, report)
 
 

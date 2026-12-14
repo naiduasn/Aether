@@ -4,6 +4,8 @@
 #include <cmath>
 #include <chrono>
 #include <cstdio>
+#include <thread>
+#include <unistd.h>
 #include <vector>
 
 // Private little-endian pipe from core.py. One immutable snapshot per request.
@@ -42,8 +44,7 @@ static void serve(id<MTLDevice> device, MTLCompileOptions* options, bool volume,
     std::vector<char> shaders[2];
     std::vector<uint8_t> previous;
     unsigned next = 0;
-    do {
-      @autoreleasepool {
+    do @autoreleasepool {
         uint64_t ticket = 0;
         if (stream) {
             auto n = fread(&ticket, 1, sizeof ticket, input);
@@ -209,8 +210,14 @@ static void serve(id<MTLDevice> device, MTLCompileOptions* options, bool volume,
         }
         if (fwrite(rgb.contents, 1, bytes, output) != bytes || fflush(output))
             fail(@"RGB write failed");
-      }
     } while (stream);
+}
+
+static MTLCompileOptions* compileOptions() {
+    auto options = [MTLCompileOptions new];
+    options.mathMode = MTLMathModeSafe;
+    options.languageVersion = MTLLanguageVersion3_2;
+    return options;
 }
 
 int main(int argc, char** argv) {
@@ -218,19 +225,38 @@ int main(int argc, char** argv) {
         auto device = MTLCreateSystemDefaultDevice();
         if (!device)
             fail(@"Metal required");
-        auto options = [MTLCompileOptions new];
-        options.mathMode = MTLMathModeSafe;
-        options.languageVersion = MTLLanguageVersion3_2;
+        auto options = compileOptions();
         printf("%s MSL=%lu math=%ld clang=%s flags=%s\n", device.name.UTF8String,
                (unsigned long)options.languageVersion, (long)options.mathMode,
                __clang_version__, CORE_FLAGS);
         if (argc == 2 && !strcmp(argv[1], "--identity"))
             return 0;
         bool volume = argc == 2 && !strcmp(argv[1], "--volume");
-        bool stream = argc == 2 && !strcmp(argv[1], "--stream-volume");
+        bool stream = argc >= 2 && argc <= 4 && !strcmp(argv[1], "--stream-volume");
         if (argc != 1 && !volume && !stream)
             fail(@"Unknown texture mode");
         fflush(stdout);
+        // Extra sockets belong to independent lanes of the same host. No
+        // mutable GPU resource or FILE is shared between encoding threads.
+        std::vector<std::thread> lanes;
+        for (int i = 2; i < argc; ++i) {
+            int fd = atoi(argv[i]);
+            if (fd < 3)
+                fail(@"Invalid lane descriptor");
+            lanes.emplace_back([device, fd] {
+                @autoreleasepool {
+                    FILE* input = fdopen(fd, "r");
+                    FILE* output = fdopen(dup(fd), "w");
+                    if (!input || !output)
+                        fail(@"Cannot open lane");
+                    serve(device, compileOptions(), true, true, input, output);
+                    fclose(input);
+                    fclose(output);
+                }
+            });
+        }
         serve(device, options, volume || stream, stream, stdin, stdout);
+        for (auto& lane : lanes)
+            lane.join();
     }
 }

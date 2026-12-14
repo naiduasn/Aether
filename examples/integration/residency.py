@@ -6,6 +6,7 @@ from pathlib import Path
 from statistics import median
 
 from engine import core
+
 from .benchmark import LONG, SMOKE, trial
 
 
@@ -34,12 +35,23 @@ def compare(root, windows, modes, repeats):
             values = [r.get("setup_s") for c in run["chunks"] for r in c["rows"]]
             if None not in values:
                 setup.append(sum(values))
-        summary[n] = dict(median_s=median(times), min_s=min(times), max_s=max(times),
-                          incoming_fps=runs[0]["incoming"] / median(times),
-                          setup_sum_median_s=median(setup) if len(setup) == len(runs) else None,
-                          speedup=summary[0]["median_s"] / median(times) if n else 1)
-    core.publish_json(root / "comparison.json", dict(
-        windows=windows, trials=trials, summary=summary, matched_serial=True))
+        summary[n] = {
+            "median_s": median(times),
+            "min_s": min(times),
+            "max_s": max(times),
+            "incoming_fps": runs[0]["incoming"] / median(times),
+            "setup_sum_median_s": median(setup) if len(setup) == len(runs) else None,
+            "speedup": summary[0]["median_s"] / median(times) if n else 1,
+        }
+    core.publish_json(
+        root / "comparison.json",
+        {
+            "windows": windows,
+            "trials": trials,
+            "summary": summary,
+            "matched_serial": True,
+        },
+    )
 
 
 if __name__ == "__main__":
@@ -47,5 +59,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--long", action="store_true")
     parser.add_argument("--repeats", type=int, default=1, choices=range(1, 5))
+    parser.add_argument("--max-flights", type=int, default=1, choices=(1, 2, 3))
     args = parser.parse_args()
-    compare(args.output, LONG if args.long else SMOKE, (0, 1), args.repeats)
+    compare(
+        args.output,
+        LONG if args.long else SMOKE,
+        tuple(range(args.max_flights + 1)),
+        args.repeats,
+    )
