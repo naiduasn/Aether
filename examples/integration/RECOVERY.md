@@ -77,7 +77,7 @@ Set `master` to the [verified soundtrack WAV](DELIVERY.md#rebuild) and use the s
   "$py" -m examples.integration.delivery "$job" "$job/ready.jsonl" "$master" 431 434 "$job/join-hevc.mp4"
 ```
 
-The independent review produced identical HEVC Main 10 movies with 6,000 stereo ALAC samples from clean and resumed runs. The one-sample rehearsal reached 2.996 luma codes of mean absolute error on its worst frame, close to the delivery limit of 3. Other ranges may fail that check at this setting.
+The independent review produced identical HEVC Main 10 movies with 6,000 stereo ALAC samples from clean and resumed runs. The one-sample rehearsal reached 2.996 luma codes of mean absolute error on its worst frame, close to the delivery limit of 3. If another range exceeds the limit, [retry the same EXRs at CRF 8](DELIVERY.md#when-delivery-exceeds-three-codes) and audit the result.
 
 ## Reproduce the failure checks
 

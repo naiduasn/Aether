@@ -31,6 +31,31 @@ The last three arguments to [delivery](delivery.py) are first frame, exclusive s
 
 The proof uses 32 samples per pixel and seed 15. The exporter accepts other consistent settings. Keep the render log with the movie to identify the take.
 
+## When delivery exceeds three codes
+
+Keep x265 fast CRF 10 for the original proof. If a cut fails the picture check, retry the same inputs with `--crf 8` and a fresh output name. These are the only two choices. Both use grade A. Lower CRF usually spends more bytes to reduce error. There is no automatic retry. The exporter checks every plane of every frame against its own source, verifies timing, tags and exact PCM, and only then publishes. Save successful stdout with the movie. Its `crf` field records the value passed to x265. The [standalone audit](#recheck-an-existing-movie) judges the decoded movie independently of that field.
+
+Using the [recovered join](RECOVERY.md#rehearse-one-join), pinned master and environment above:
+
+```sh
+for q in 10 8; do
+  movie="$work/join-$q.mp4"
+  "$py" -m examples.integration.delivery "$job" "$job/ready.jsonl" "$master" \
+    431 434 "$movie" --crf "$q" > "$work/export-$q.json" &&
+  "$py" -m examples.integration.audit_delivery "$job" "$job/ready.jsonl" "$master" \
+    431 434 "$movie" --spp 1 --seed 15 --batch 1 > "$work/audit-$q.json" || exit 1
+done
+```
+
+These single-run timings depend on cache state and concurrent work. On Apple M2 with FFmpeg 9.0.2 the fresh 1 spp job took 10.09 s to render and publish five rows. Both audits agreed on the manifest, two witnesses, three incoming graded hashes and all 6,000 stereo samples in [862000,868000). CRF 10 reproduced the #35 movie and audit content hashes below. At CRF 8 the movie SHA-256 was `46b023dd565fb01b5f5c1c073fbbf29657b3be69326e9d2ceb8ee0cd8d87370a` and content SHA-256 was `01ab40c4cbb919b3c1baaad2ad5d88f1e927fde64ac28f7cd9edd0659e298301`.
+
+| CRF | MP4 bytes | Encode s | Standalone audit s | Worst Y′ / Cb / Cr MAE |
+| --- | ---: | ---: | ---: | --- |
+| 10 | 685,841 | 0.66 | 1.48 | 2.996 / 1.595 / 1.331 |
+| 8 | 821,882 | 0.87 | 1.42 | 2.545 / 1.397 / 1.155 |
+
+This short join checks publication and provenance. See the [matched historical comparison](GRADE.md#retry-at-crf-8) for the actual river failure and the cost across both grades. Neither run establishes a full-cut setting.
+
 ## What survived the encode
 
 - Director frames [257,269) at 24 fps map to [514000,538000) per channel by rounding each absolute rational boundary at 48 kHz. Contact, piano and splash at 263 / 526000 become local frame 6 / sample 12000 (0.250 s). The next frame has the centroid crossing. The [score](../lastdrop/production.md) supplies the cue attribution. The mixed waveform alone cannot isolate instruments.
