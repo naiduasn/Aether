@@ -237,3 +237,46 @@ class Jobs(unittest.TestCase):
         self.assertEqual(send(data), 200)
         self.assertEqual(send(data), 409)
         self.assertEqual(self.api.get("/v1/jobs/" + job, headers=self.editor).status_code, 200)
+
+    def test_long_benchmark_and_full_film_gates(self):
+        worker = self.enroll("long")
+        spec = dict(
+            self.spec,
+            worker="long",
+            operation="benchmark-long",
+            project=None,
+            files={},
+            frames=[],
+            width=1920,
+            samples=2,
+        )
+
+        def submit(**fields):
+            return self.upload("/v1/jobs", archive({"job.json": spec | fields}), self.editor)
+
+        self.report["tools"] = {name: "ok" for name in TOOLS["production"]}
+        self.report["tools"].update(
+            gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1"
+        )
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        self.assertEqual(submit().status_code, 409)
+        self.report["free"] = 80 * GIB
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        job = submit().json()["id"]
+        self.assertIsNone(
+            self.api.post("/v1/claim", headers=worker | {"GPU-Benchmark": "1"}).json()
+        )
+        headers = worker | {"GPU-Benchmark-Long": "1"}
+        self.assertEqual(self.api.post("/v1/claim", headers=headers).json()["id"], job)
+        film = {"operation": "benchmark-film", "frames": [0, 1440]}
+        self.assertEqual(submit(**film, project="../bad").status_code, 422)
+        self.assertEqual(submit(**film, project=job).status_code, 409)
+        with self.registry.connect() as db:
+            db.execute("UPDATE jobs SET state='published' WHERE id=?", (job,))
+        self.assertEqual(submit(**film, project=job, engine="b" * 40).status_code, 409)
+        movie = submit(**film, project=job).json()["id"]
+        self.assertIsNone(self.api.post("/v1/claim", headers=headers).json())
+        self.assertEqual(
+            self.api.post("/v1/claim", headers=worker | {"GPU-Benchmark-Film": "1"}).json()["id"],
+            movie,
+        )

@@ -17,7 +17,17 @@ def commands(parser, group):
     group.add_parser("editor").add_argument("output", type=Path)
     group.add_parser("jobs")
     submit = group.add_parser("submit")
-    submit.add_argument("operation", choices=("preview", "sequence", "production", "benchmark"))
+    submit.add_argument(
+        "operation",
+        choices=(
+            "preview",
+            "sequence",
+            "production",
+            "benchmark",
+            "benchmark-long",
+            "benchmark-film",
+        ),
+    )
     submit.add_argument("project", nargs="?", type=Path)
     submit.add_argument("--worker", required=True)
     submit.add_argument("--frames", help="absolute first:stop, exclusive stop")

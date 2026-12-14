@@ -86,7 +86,7 @@ def main():
         print("Keep this window open to stay connected. Press Control-C to stop.", flush=True)
     static = capabilities(args.preview_python, args.production_python)
     if args.engine:
-        static["tools"]["gpu_benchmark"] = "1"
+        static["tools"].update(gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1")
         if not args.once:
             static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)
@@ -96,11 +96,22 @@ def main():
 
 def poll(args, config, context, key, static, call, pool):
     attempted = None
+    claim = None
     pending = None
     previous = None
     while True:
         try:
             payload = report(static, args.scratch, not args.allow_battery)
+            if pending is not None and claim.get("spec", {}).get("operation") in (
+                "benchmark-long",
+                "benchmark-film",
+            ):
+                output = args.scratch / ("aether-" + claim["id"]) / "output"
+                if claim["spec"]["operation"] == "benchmark-long":
+                    progress = f"{sum(1 for _ in output.glob('trial-*/result.json'))}/18 trials"
+                else:
+                    progress = f"{sum(1 for _ in output.glob('*-*/cache/*/frame.json'))}/1480 rows"
+                payload["tools"] = dict(static["tools"], benchmark_progress=progress)
             status = send(config, context, key, payload)
             config.pop("invitation", None)
             tools = static["tools"]
@@ -124,7 +135,12 @@ def poll(args, config, context, key, static, call, pool):
                 claim = call(
                     "POST",
                     "/v1/claim",
-                    headers={"Library": "1" if args.library else "0", "GPU-Benchmark": "1"},
+                    headers={
+                        "Library": "1" if args.library else "0",
+                        "GPU-Benchmark": "1",
+                        "GPU-Benchmark-Long": "1",
+                        "GPU-Benchmark-Film": "1",
+                    },
                 )
                 if claim:
                     pending = pool.submit(execute, args, claim, call)

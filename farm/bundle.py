@@ -1,6 +1,7 @@
 """Create immutable submissions and check the engine's original receipts."""
 
 import json
+import re
 import subprocess
 import zipfile
 from fractions import Fraction
@@ -9,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .render import load
+from .render import BENCHMARKS, load
 from .transfer import LIMIT, check, relative, sha
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,9 @@ class Job(BaseModel):
     version: Literal[1]
     worker: str = Field(pattern=r"^[A-Za-z0-9_-]{1,63}$")
     engine: str = Field(pattern=r"^[0-9a-f]{40}$")
-    operation: Literal["preview", "sequence", "production", "benchmark"]
+    operation: Literal[
+        "preview", "sequence", "production", "benchmark", "benchmark-long", "benchmark-film"
+    ]
     project: str | None
     frames: list[int]
     width: int = Field(ge=160, le=16384, multiple_of=2)
@@ -34,7 +37,7 @@ class Job(BaseModel):
             if p.is_file() and p != folder / "job.json"
         }
         check(actual == self.files, "input hashes differ")
-        if self.operation == "benchmark":
+        if self.operation in BENCHMARKS:
             check(
                 self.frames == []
                 and self.project is None
@@ -45,6 +48,17 @@ class Job(BaseModel):
             )
             return
         check(len(self.frames) == 2 and 0 <= self.frames[0] < self.frames[1], "invalid range")
+        if self.operation == "benchmark-film":
+            check(
+                self.frames == [0, 1440]
+                and self.samples == 2
+                and self.width == 1920
+                and not self.files
+                and self.project
+                and re.fullmatch("[0-9a-f]{32}", self.project),
+                "invalid benchmark job ID or film settings",
+            )
+            return
         if self.operation == "production":
             check(
                 self.frames
@@ -87,7 +101,18 @@ def snapshot(args, archive):
     op = args.operation
     files = {}
     frames = [int(n) for n in args.frames.split(":")] if args.frames is not None else None
-    if op == "benchmark":
+    if op == "benchmark-film":
+        check(
+            args.project
+            and re.fullmatch("[0-9a-f]{32}", str(args.project))
+            and frames is None
+            and args.instruments is None
+            and args.width is None
+            and args.samples == 2,
+            "benchmark-film takes a long benchmark job ID and --worker",
+        )
+        frames = [0, 1440]
+    elif op in BENCHMARKS:
         check(
             frames is None
             and args.project is None
@@ -140,10 +165,14 @@ def snapshot(args, archive):
         worker=args.worker,
         engine=main_revision(),
         frames=frames,
-        project=source.name if op in ("preview", "sequence") else None,
+        project=str(args.project)
+        if op == "benchmark-film"
+        else source.name
+        if op in ("preview", "sequence")
+        else None,
         width=args.width
         if args.width is not None
-        else (1920 if op in ("production", "benchmark") else 960),
+        else (1920 if op in ("production", "benchmark-film", *BENCHMARKS) else 960),
         samples=args.samples,
         files={k: sha(v) for k, v in files.items()},
     )
@@ -156,17 +185,17 @@ def snapshot(args, archive):
 
 def verify(folder, spec):
     check(load(folder / "farm.json") == spec, "wrong job manifest")
-    if spec["operation"] == "benchmark":
+    if spec["operation"] in BENCHMARKS:
         from .benchmark import verify_report
 
-        verify_report(folder)
+        verify_report(folder, long=spec["operation"] == "benchmark-long")
         return
     check(not (folder / "comparison.json").exists(), "unexpected benchmark report")
     receipt = load(folder / "receipt.json")
     check(load(folder / "timing.json")["total"] >= 0, "invalid timing")
     video = sha(folder / "movie.mp4")
     op = spec["operation"]
-    if op == "production":
+    if op in ("production", "benchmark-film"):
         first, end = spec["frames"]
         settings = load(folder / "render.json")
         log = folder / "ready.jsonl"
@@ -180,6 +209,17 @@ def verify(folder, spec):
             "invalid production output",
         )
         rows = [json.loads(line) for line in log.read_bytes().splitlines()]
+        if op == "benchmark-film":
+            from .benchmark import PARTS
+
+            check(
+                settings["parts"] == PARTS
+                and len(rows) == 1480
+                and all(r["reused"] is False for r in rows)
+                and settings["shared"]["seed"] == 15
+                and settings["batch"] == 1,
+                "invalid full film",
+            )
         expected = [
             (i, part, i >= stop)
             for i in range(first, end)
@@ -253,7 +293,7 @@ def decode(folder, spec):
         stderr=subprocess.PIPE,
     )
     streams = json.loads(probe)["streams"]
-    production = spec["operation"] == "production"
+    production = spec["operation"] in ("production", "benchmark-film")
     check(
         [s["codec_type"] for s in streams] == (["video"] if production else ["video", "audio"]),
         "unexpected movie streams",

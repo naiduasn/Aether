@@ -3,12 +3,20 @@
 import http.client
 import json
 import os
+import re
 import subprocess
 import time
 import zipfile
 from pathlib import Path
 
 from .transfer import check, relative, sha, unpack
+
+# Fixed argument lists only. The submission cannot select flags or repeat counts.
+BENCHMARKS = {
+    "benchmark": "examples.integration.benchmark",
+    "benchmark-long": "examples.integration.longrun",
+}
+GPU_DISK = {"benchmark": 2, "benchmark-long": 50, "benchmark-film": 32}
 
 
 def head(root):
@@ -105,7 +113,7 @@ def run_job(args, work, spec):
         files = ["receipt.json", "timing.json"]
         if op == "sequence":
             files.append("frames.json")
-    elif op == "benchmark":
+    elif op in BENCHMARKS:
         check(
             spec["frames"] == []
             and spec["width"] == 1920
@@ -115,41 +123,65 @@ def run_job(args, work, spec):
             "invalid benchmark",
         )
         run("make", "-B", "build/core")
-        run(args.production_python, "-m", "examples.integration.benchmark", out)
+        run(args.production_python, "-m", BENCHMARKS[op], out)
         (out / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
         files = ["comparison.json", "timing.json"]
-    elif op == "production":
+    elif op in ("production", "benchmark-film"):
         # Keep the recoverable cache on this worker. Return the verified log and silent excerpt.
         first, stop = spec["frames"]
-        out.mkdir()
         py = args.production_python
-        run("make", "-B", "build/core")
-        recover = [
-            py,
-            "-m",
-            "examples.integration.recovery",
-            out,
-            "--range",
-            str(first),
-            str(stop),
-            "--spp",
-            str(spec["samples"]),
-        ]
-        run(*recover)
-        run(*recover, "--verify")
         movie = out / "movie.mp4"
-        run(
-            py,
-            "-m",
-            "examples.integration.excerpt",
-            out,
-            out / "ready.jsonl",
-            str(first),
-            str(stop),
-            movie,
-            "--spp",
-            str(spec["samples"]),
-        )
+        run("make", "-B", "build/core")
+        if op == "benchmark-film":
+            check(
+                re.fullmatch("[0-9a-f]{32}", spec["project"])
+                and [first, stop] == [0, 1440]
+                and spec["samples"] == 2,
+                "invalid film reference",
+            )
+            previous = args.scratch / ("aether-" + spec["project"])
+            source = load(previous / "inputs/job.json")
+            check(
+                source["operation"] == "benchmark-long"
+                and source["engine"] == spec["engine"]
+                and source["worker"] == spec["worker"],
+                "incompatible benchmark",
+            )
+            run(
+                py,
+                "-m",
+                "examples.integration.longrun",
+                out,
+                "--film-from",
+                previous / "output/comparison.json",
+            )
+        else:
+            out.mkdir()
+            recover = [
+                py,
+                "-m",
+                "examples.integration.recovery",
+                out,
+                "--range",
+                str(first),
+                str(stop),
+                "--spp",
+                str(spec["samples"]),
+            ]
+            run(*recover)
+            run(*recover, "--verify")
+            run(
+                py,
+                "-m",
+                "examples.integration.excerpt",
+                out,
+                out / "ready.jsonl",
+                str(first),
+                str(stop),
+                movie,
+                "--spp",
+                str(spec["samples"]),
+            )
         run("ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", movie, "-f", "null", "-")
         count = int(
             subprocess.check_output(
@@ -185,7 +217,7 @@ def run_job(args, work, spec):
     if args.library:
         check(head(args.library) == library_revision, "Library changed during render")
     with zipfile.ZipFile(work / "result.zip", "x") as archive:
-        if op != "benchmark":
+        if op not in BENCHMARKS:
             archive.write(movie, "movie.mp4")
         for name in files:
             archive.write(out / name, name)

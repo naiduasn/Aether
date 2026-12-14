@@ -16,6 +16,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .bundle import Job, decode, verify
 from .registry import digest
+from .render import BENCHMARKS, GPU_DISK
 from .transfer import LIMIT, unpack
 
 LEASE = 120
@@ -48,7 +49,13 @@ def inspect(path, spec=None):
             job.validate_inputs(folder)
             return job
         verify(folder, spec)
-        if spec["operation"] != "benchmark":
+        if spec["operation"] == "benchmark-film":
+            from .benchmark import verify_winner
+
+            # Published jobs are immutable and the reference was checked on submission.
+            with zipfile.ZipFile(path.parent.parent / (spec["project"] + ".result")) as source:
+                verify_winner(folder, source.read("comparison.json"))
+        if spec["operation"] not in BENCHMARKS:
             decode(folder, spec)
     except (
         ValueError,
@@ -64,13 +71,13 @@ def inspect(path, spec=None):
         raise HTTPException(422, f"invalid bundle: {str(exc)[:300]}") from None
 
 
-def benchmark_ready(status):
+def benchmark_ready(status, operation):
     report = status["report"]
     return (
         not status["blocked"]["production"]
         and report["power"] == "ac"
-        and report["free"] >= 2 * 1024**3
-        and report["tools"].get("gpu_benchmark") == "1"
+        and report["free"] >= GPU_DISK[operation] * 1024**3
+        and report["tools"].get("gpu_" + operation.replace("-", "_")) == "1"
     )
 
 
@@ -137,11 +144,23 @@ def install(api, registry):
                     404,
                     "worker unavailable",
                 )
-                if spec.operation == "benchmark":
+                if spec.operation == "benchmark-film":
+                    source = db.execute(
+                        "SELECT spec FROM jobs WHERE id=? AND worker=? AND state='published'",
+                        (spec.project, spec.worker),
+                    ).fetchone()
                     require(
-                        benchmark_ready(registry.workers(spec.worker)[0]),
+                        source
+                        and json.loads(source["spec"])["operation"] == "benchmark-long"
+                        and json.loads(source["spec"])["engine"] == spec.engine,
                         409,
-                        "need an online benchmark worker on AC with 2 GiB free and production tools",
+                        "need a published long benchmark on this worker and revision",
+                    )
+                if spec.operation in GPU_DISK:
+                    require(
+                        benchmark_ready(registry.workers(spec.worker)[0], spec.operation),
+                        409,
+                        f"need online {spec.operation} support, AC, production tools and {GPU_DISK[spec.operation]} GiB free",
                     )
                 db.execute(
                     "INSERT INTO jobs(id,worker,spec,state,input_hash) VALUES(?,?,?,'queued',?)",
@@ -184,12 +203,13 @@ def install(api, registry):
                 "SELECT * FROM jobs WHERE worker=? AND state='queued' ORDER BY rowid", (name,)
             ):
                 spec = json.loads(row["spec"])
-                if spec["operation"] == "benchmark" and (
-                    request.headers.get("gpu-benchmark") != "1" or not benchmark_ready(status)
+                if spec["operation"] in GPU_DISK and (
+                    request.headers.get("gpu-" + spec["operation"]) != "1"
+                    or not benchmark_ready(status, spec["operation"])
                 ):
                     continue
                 profile = (
-                    "production" if spec["operation"] in ("production", "benchmark") else "preview"
+                    "production" if spec["operation"] in ("production", *GPU_DISK) else "preview"
                 )
                 if status["blocked"][profile] or (
                     profile == "preview" and request.headers.get("library") != "1"

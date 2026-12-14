@@ -41,6 +41,23 @@ farmctl fetch "$job" "./benchmark-$job"
 
 Use an otherwise idle worker on AC power with production tools and at least 2 GiB free. The coordinator checks the advertised capability at submission and claim. A worker also has to request benchmark assignments explicitly. Legacy workers can still take their existing operations.
 
-The only remote preset runs 1, 2 and 4 processes once each over [430, 434) and [1014, 1018) at 1920 × 804, 2 spp, batch 1 and seed 15. No custom ranges, project assets, long trials or repeated trials are accepted. The worker refreshes the engine from main, prebuilds Core once and retains the individual EXRs and logs in its job scratch directory. Budget about 640 MiB per job there.
+The short preset runs 1, 2 and 4 processes once each over [430, 434) and [1014, 1018) at 1920 × 804, 2 spp, batch 1 and seed 15. No custom ranges, project assets or arbitrary arguments are accepted. The worker refreshes the engine from main, prebuilds Core once and retains the individual EXRs and logs in its job scratch directory. Budget about 640 MiB per job there.
 
 The returned files are `farm.json`, `timing.json` and `comparison.json`. Worker total includes refresh and build. Use the comparison's per-trial elapsed times for speedup. The coordinator and editor verify the fixed settings, schedule, timings, summaries and reported join and serial hashes. The worker alone rereads the EXRs. GPU utilization and overlap remain unavailable. Render operations that produce movies retain their normal decoder checks.
+
+## Long comparison and full film
+
+Use a worker reporting `gpu_benchmark_long` and `gpu_benchmark_film` after the idle update. Keep main fixed until both jobs finish. Use the same scratch directory and allow at least 80 GiB free for both jobs together. Each job is checked independently at submission and claim (50 GiB for the comparison, 32 GiB for the film). The worker retains the EXRs and logs.
+
+```sh
+job=$(farmctl submit benchmark-long --worker worker-03)
+farmctl jobs
+farmctl workers --json
+# After publication
+farmctl fetch "$job" "./long-$job"
+film=$(farmctl submit benchmark-film "$job" --worker worker-03)
+# After the film publishes
+farmctl fetch "$film" "./film-$film"
+```
+
+The long preset measures both complete joins in [420,468) and [1004,1052), with 96 incoming frames and 40 witnesses per trial. Each of three rounds rotates the starting position by two. Modes p1, p2 and p4 use one-shot rendering in one, two and four processes. Modes f1, f2 and f3 use one resident process with one, two and three lanes. All 18 trials must match the first serial control. The film job requires the published comparison from the same worker and revision. It uses the lowest median elapsed time, verifies the 1,480 rows in chunk order, checks the sampled rows against serial and exports 1,440 graded silent frames. This does not change production defaults. Worker heartbeat progress is under `report.tools.benchmark_progress`.
