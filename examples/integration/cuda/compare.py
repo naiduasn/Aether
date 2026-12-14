@@ -9,6 +9,7 @@ backend, then picture, temporal and speed gates across them. Writes
 import argparse
 import csv
 import json
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -25,14 +26,17 @@ from ..excerpt import schedule
 from ..production import CAMERA, camera, pose
 from ..run import PIN, SOURCE, ranges
 from ..temporal import CROPS
-from .bench import PROFILES
+from .backend import NAMESPACE
+from .bench import PROFILES, STAGES
 
 # Predeclared before any CUDA measurement. Do not tune after seeing results.
 GATES = {
     "linear_ratio": 0.01,  # mean |c - r| / max(mean |r|, 0.01), per frame and crop
     "luma_mae": 1.0,  # graded 8-bit-equivalent Rec.709 luma
     "luma_p99": 4.0,
-    "temporal_mae": 2.0,  # decoded luma, |delta_c - delta_r| per transition
+    # Added before any NVIDIA data: catches dropped dispatch groups and blocks.
+    "tile_mae": 8.0,  # max over 16x8 tiles (the CUDA group) of mean graded luma error
+    "temporal_mae": 1.0,  # decoded luma, |delta_c - delta_r| per transition (was 2.0)
     "speedup": 5.0,  # summed warm fresh verified wall, reference / candidate
 }
 CROP = (640, 320)
@@ -45,6 +49,10 @@ CONTEXT = {
     "full_cut_float_storage_gb": 27.44,
 }
 PER_PART = ("frame", "part", "shader", "pose", "seed", "spp", "executable", "build")
+TILE = (8, 16)  # rows, columns: host.cu's dispatch group
+TIMED = ("cold", "warm", "verify", "batch")
+HOST = ("init", "request", "mips", "upload", "kernel", "dispatches", "readback", "write",
+        "device_bytes", "host")
 
 
 def lines(path):
@@ -137,6 +145,7 @@ def picture(ref, cand, exposure):
             "luma_mae": float(d.mean()),
             "luma_p99": float(np.percentile(d, 99)),
         }
+    m["tiles"] = tiles(np.abs(lc - lr))
     base = max(np.abs(ref).mean(), 0.01)
     m["orientation"] = {
         "as_is": m["full"]["linear_ratio"],
@@ -147,8 +156,28 @@ def picture(ref, cand, exposure):
     ok = o["as_is"] < min(o["flip_v"], o["flip_h"]) and np.isfinite(cand).all()
     for name in windows(w, h):
         ok &= all(m[name][k] <= GATES[k] for k in ("linear_ratio", "luma_mae", "luma_p99"))
+    ok &= m["tiles"]["max_mae"] <= GATES["tile_mae"]
     m["pass"] = bool(ok)
     return m
+
+
+def tiles(d):
+    """Mean |error| per 16x8 tile, edge tiles over their own pixels (no padding).
+
+    A partial bottom row (402 % 8 = 2, 804 % 8 = 4) has fewer pixels, so its
+    mean is noisier but still bounded by the same gate; the worst tile and the
+    smallest tile's pixel count are reported.
+    """
+    h, w = d.shape
+    ty, tx = TILE
+    rows, cols = np.arange(0, h, ty), np.arange(0, w, tx)
+    sums = np.add.reduceat(np.add.reduceat(d, rows, axis=0), cols, axis=1)
+    counts = np.minimum(ty, h - rows)[:, None] * np.minimum(tx, w - cols)[None, :]
+    means = sums / counts
+    y, x = np.unravel_index(np.argmax(means), means.shape)
+    return {"max_mae": float(means[y, x]), "at": [int(cols[x]), int(rows[y])],
+            "pixels": int(counts[y, x]), "min_pixels": int(counts.min()),
+            "over_gate": int((means > GATES["tile_mae"]).sum())}
 
 
 def encode(graded, output):
@@ -169,6 +198,70 @@ def decode_luma(path, w, h, count):
                                    "-pix_fmt", "gray16le", "-"])
     equal(f"decoded frames {path.name}", count * w * h * 2, len(raw))
     return np.frombuffer(raw, "<u2").reshape(count, h, w).astype(np.float64) / 257
+
+
+def identities(root, backend, profile):
+    """Cheap checks before any EXR is read: summaries, rows, sealed keys.
+
+    Every stage must name this backend and profile. Kit evidence must carry the
+    kit namespace and the backend in its sealed keys and build specs, so CPU
+    output renamed cuda/ fails. Renderer, executable and build per part must be
+    one across all stages; timing metadata must be present.
+    """
+    base = root / backend
+    kit = backend != "metal"
+    found = {"renderer": set(), "parts": {}, "summary_identity": set()}
+    for stage in STAGES:
+        summary = json.loads((base / f"{stage}.json").read_text())
+        for k, want in (("stage", stage), ("backend", backend), ("profile", profile)):
+            equal(f"{stage} summary {k}", want, summary.get(k))
+        runs = [summary["interrupt"], summary["resume"]] if stage == "recover" else [summary]
+        for r in runs:
+            if not (isinstance(r.get("wall"), float) and r.get("peak_rss_bytes")):
+                raise ValueError(f"{stage}: missing process timing")
+        if not kit:
+            found["summary_identity"].add(summary.get("identity"))
+        cache = base / {"verify": "warm"}.get(stage, stage)
+        files = [f"{stage}.jsonl"] + (["recover-resume.jsonl"] if stage == "recover" else [])
+        for name in files:
+            for row in lines(base / name):
+                key = json.loads((cache / row["key"] / "frame.json").read_bytes())["key"]
+                if kit:
+                    equal("namespace", NAMESPACE, key.get("namespace"))
+                    equal("key backend", backend, key.get("backend"))
+                    equal("build backend", backend, key["build"]["backend"])
+                    equal("build namespace", NAMESPACE, key["build"]["namespace"])
+                    if not key["renderer"].startswith(backend + " "):
+                        raise ValueError(f"renderer {key['renderer']!r} is not {backend}")
+                    if not row["reused"]:
+                        missing = [k for k in HOST if k not in (row.get("host") or {})]
+                        if missing or "compile_seconds" not in row or "verify_seconds" not in row:
+                            raise ValueError(f"{stage} {row['frame']}: timing missing {missing}")
+                    part = found["parts"].setdefault(key["part"], {
+                        "executable": key["executable"], "build": key["build"]})
+                    equal(f"{key['part']} executable", part["executable"], key["executable"])
+                    equal(f"{key['part']} build", part["build"], key["build"])
+                else:
+                    if "namespace" in key or "backend" in key:
+                        raise ValueError("Metal evidence carries kit keys")
+                found["renderer"].add(key["renderer"])
+    equal(f"{backend} renderers", 1, len(found["renderer"]))
+    if not kit:
+        equal("Metal summary identities", 1, len(found["summary_identity"]))
+        for stage in TIMED:  # one GPU line per fresh row
+            log = (base / f"{stage}.err").read_text().splitlines()
+            fresh = [r for r in lines(base / f"{stage}.jsonl") if not r["reused"]]
+            equal(f"{stage} GPU lines", len(fresh), sum(x.startswith("GPU ") for x in log))
+    preflight = base / "preflight.json"
+    return {"renderer": found["renderer"].pop(),
+            "summary_identity": next(iter(found["summary_identity"]), None),
+            "parts": found["parts"],
+            "preflight": json.loads(preflight.read_text()) if preflight.exists() else None}
+
+
+def temporal(lr, lc):
+    """Per transition: mean |candidate frame delta - reference frame delta| (decoded luma)."""
+    return [float(x) for x in np.abs(np.diff(lc, axis=0) - np.diff(lr, axis=0)).mean(axis=(1, 2))]
 
 
 def timings(root, backend, stage):
@@ -248,10 +341,32 @@ def backend_evidence(root, backend, profile):
 
 
 def compare(root, reference, candidate, profile, price=None, returned=None):
+    """Write compare-<candidate>/ atomically. A finished report is never replaced;
+    a failed run leaves nothing behind, so it can simply be retried."""
     if reference == candidate:
         raise ValueError("reference and candidate must be different backends")
+    if profile == "matched" and (reference, candidate) != ("metal", "cuda"):
+        raise ValueError("the matched benchmark compares metal (reference) to cuda only")
     out = root / f"compare-{candidate}"
-    out.mkdir()
+    if out.exists():
+        raise ValueError(f"{out} exists: completed reports are preserved, use a new root")
+    work = Path(tempfile.mkdtemp(dir=root, prefix=f".compare-{candidate}-"))
+    try:
+        report = _compare(root, work, reference, candidate, profile, price, returned)
+        work.rename(out)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return report
+
+
+def _compare(root, out, reference, candidate, profile, price, returned):
+    ids = {b: identities(root, b, profile) for b in (candidate, reference)}
+    cand_pre, ref_pre = ids[candidate]["preflight"], ids[reference]["preflight"]
+    if cand_pre is None:
+        raise ValueError(f"{candidate}: run the preflight stage first")
+    if ref_pre is not None:
+        equal("preflight inputs", ref_pre["inputs"], cand_pre["inputs"])
     ref = backend_evidence(root, reference, profile)
     cand = backend_evidence(root, candidate, profile)
     w, h = ref["size"]
@@ -263,7 +378,10 @@ def compare(root, reference, candidate, profile, price=None, returned=None):
         equal(f"metadata {k}", ref["shared"]["common"][k], cand["shared"]["common"][k])
     knots = camera()["camera_knots"]
     report = {"profile": profile, "reference": reference, "candidate": candidate,
-              "gates": GATES, "context": CONTEXT, "stills": {}, "clips": {}}
+              "gates": GATES, "context": CONTEXT, "stills": {}, "clips": {},
+              "identity": ids,
+              "preflight": "equal" if ref_pre else f"{reference} evidence predates preflight; "
+                           "inputs matched through sealed shader and metadata keys only"}
     equal("still rows", sorted(ref["images"]), sorted(cand["images"]))
     rows = []
     for ident in sorted(ref["images"]):
@@ -293,8 +411,7 @@ def compare(root, reference, candidate, profile, price=None, returned=None):
             encode(graded, movies[name])
         lr = decode_luma(movies[reference], w, h, len(clip))
         lc = decode_luma(movies[candidate], w, h, len(clip))
-        deltas = [float(np.abs(np.diff(lc, axis=0)[t] - np.diff(lr, axis=0)[t]).mean())
-                  for t in range(len(clip) - 1)]
+        deltas = temporal(lr, lc)
         frames = {f: picture(ref["clips"][(f, False)][2], cand["clips"][(f, False)][2],
                              knots[2 * f + 1]["exposure"]) for f in clip}
         ok = max(deltas) <= GATES["temporal_mae"] and all(m["pass"] for m in frames.values())

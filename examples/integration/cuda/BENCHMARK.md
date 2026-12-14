@@ -16,17 +16,42 @@ Everything below was fixed before any CUDA measurement. Do not tune the threshol
 | Linear RGB MAE / max(mean \|reference\|, 0.01) | ≤ 1% | every still (both witness rows included) and every clip frame. Applies to the full frame and the native 640 × 320 contact, river and storm crops from [TEMPORAL.md](../TEMPORAL.md). |
 | Graded 8-bit-equivalent Rec.709 luma MAE | ≤ 1 level | same frames and crops |
 | Graded luma p99 absolute difference | ≤ 4 levels | same frames and crops |
+| Worst 16 × 8 tile (the CUDA thread group): mean graded luma \|difference\| | ≤ 8 levels | every still and clip frame, full frame. Edge tiles (402 = 50·8 + 2 rows, 804 = 100·8 + 4) are measured over their own pixels (32 or 64), so they are noisier but use the same gate. The report gives the worst tile, its pixel count and the smallest tile. |
 | Orientation | as-is error below both flips | every still and clip frame |
-| Decoded temporal luma: mean \|Δcandidate − Δreference\| per consecutive pair | ≤ 2 levels | each clip transition |
+| Decoded temporal luma: mean \|Δcandidate − Δreference\| per consecutive pair | ≤ 1 level (was 2) | each clip transition |
 | Same-device determinism | exact key, pixel SHA-256 and file SHA-256 | warm against cold, repeat, batch 2, verify and interrupted+resumed recovery, plus both witness joins |
 | Speed | ≥ 5× | M2 warm process wall ÷ CUDA warm process wall, fresh renders verified on publication. Applies only with all picture, temporal and recovery gates passing. Cold is reported separately. |
 | Visual review | human | `still-*.jpg` and `clip-*-side-by-side.mp4` |
 
-compare.py fails closed. It stops on a missing stage, an empty or duplicated row, a broken schedule, witness order or overlap, or a seal or key mismatch. It also stops on a pose, settings or shared-input mismatch, a different generated Metal shader per part, or a metadata difference between backends. A Core EXR structure, digest or finiteness failure stops it too. Each stage's evidence is created exclusively, so a retry needs a new root.
+**Added after the independent review, before any NVIDIA data.** The tile gate was added and the temporal gate tightened from 2 to 1 level. Both were calibrated only on existing local evidence, with nothing re-rendered:
+
+| Evidence (Metal vs CPU) | Worst tile | Temporal |
+|---|---:|---:|
+| Smoke stills 998, 1016, 1016w (960 × 402, 1 spp) | 0.74, 0.40, 0.40 | |
+| Smoke clip frames 997, 998, 999 | 0.86, 0.74, 0.92 | 0.47, 0.51 |
+| Phase 1, frame 998 (2 spp) | 0.70 | |
+
+Nothing that passed before now fails. **Detection, as tested.** A dropped 16 × 8 group on a bright frame passes every older gate (luma MAE 0.06), but its tile error is 188 levels, so the tile gate catches it. A 96 × 96 black block and a black 16 × 2 partial edge tile fail too. A ±0.9% gain flicker on the display-referred picture fails the 1-level temporal gate. Applied in linear light, the same flicker fails on mid tones (a swing of up to 1.29 levels per transition, near linear 0.2). **Known limit:** on bright frames the tone curve compresses a linear ±0.9% flicker to about 0.86 levels per transition, below the gate. The old 2-level gate missed it too. It also stays under the per-frame 1% linear and 1-level luma gates. The gate was not loosened or retuned to hide this.
+
+**Uncontrolled reference noise.** Both backends render the same Philox samples, but Apple's transcendental and filtering precision is unpublished. Stills differ by sampling noise around the same expectation, so the gates bound this matched-seed difference. They do not measure convergence to ground truth.
+
+compare.py fails closed. It first runs cheap checks without reading any EXR, on the candidate first:
+
+- every stage summary names this backend, profile and stage, with process timing
+- kit keys and build specs carry `namespace: aether-cuda-feasibility/1` and the directory's backend
+- the renderer identity starts with that backend, so CPU output renamed `cuda/` fails
+- one renderer, and one executable and build per part, across every stage
+- per-row host timing for fresh kit rows and one Metal GPU line per fresh row
+- the candidate's `preflight.json`, equal to the reference's when the reference has one (the existing matched Metal evidence predates preflight; the report says so)
+
+The matched profile compares only `metal` (reference) to `cuda`. The report records both renderers, executables, build specs and preflights. Output is written to a temporary directory and renamed to `compare-<candidate>` only on success. A failed compare leaves nothing behind and can be retried. An existing report is never replaced. Then it stops on a missing stage, an empty or duplicated row, a broken schedule, witness order or overlap, or a seal or key mismatch. It also stops on a pose, settings or shared-input mismatch, a different generated Metal shader per part, or a metadata difference between backends. A Core EXR structure, digest or finiteness failure stops it too. Each stage's evidence is created exclusively, so a retry needs a new root.
 
 ## Stages
 
 Each stage is one fresh process: `python -m examples.integration.cuda.bench ROOT STAGE --backend B`. Every stage writes `ROOT/B/STAGE.jsonl`, `.err` and `.json`, with process wall and the peak RSS of the largest process in the waited tree.
+
+- **Preflight.** `preflight` runs first and takes seconds, with no GPU or compiler. It writes `ROOT/B/preflight.json` and prints one digest over the revision, camera, picture, volume, every pose in the profile, the Metal and lowered source of every part, and the kit files. Run it on the M2, then on the NVIDIA host with `--expect <digest>` before anything expensive. `cold` refuses to start without it.
+- **Timeout.** `--timeout` (default 3600 s) bounds each stage process, compilation included. A watchdog SIGKILLs only the stage's own new session, before the child is reaped, so a reused PID is never signalled. The same value reaches the kit backend's `--timeout` for every compile, self-test, identity query and render. production.py has no timeout of its own, so on Metal only the watchdog applies. On any error the stage's own session is killed and reaped.
 
 | Stage | Cache | What it measures |
 |---|---|---|
@@ -42,6 +67,7 @@ Each stage is one fresh process: `python -m examples.integration.cuda.bench ROOT
 
 - process wall and summed row wall
 - render time: CUDA event time per dispatch, CPU wall per dispatch, or Metal `CORE_TIMING` GPU time
+- host `init`: process start to a ready device. On CUDA this is context creation plus forcing the module load with `cudaFuncGetAttributes`. With CUDA 12.x's default `CUDA_MODULE_LOADING=LAZY`, that cost would otherwise land in the first kernel's event time. `init` is outside the host's `host` total but inside process and row wall.
 - compile time (CUDA/CPU cold only)
 - mips + upload, readback + stdout write, and EXR write + decode + verify
 - peak RSS and peak device bytes in use (CUDA `cudaMemGetInfo`, which includes other processes on the card)
@@ -58,6 +84,7 @@ On Metal, compile, upload, mips and readback happen inside each host process and
 ```sh
 make build/core
 root=$(mktemp -d "$PWD/build/match.XXXXXXXX")
+digest=$("$py" -m examples.integration.cuda.bench "$root" preflight --backend metal)
 for s in cold warm repeat batch verify recover clips; do
   caffeinate -i "$py" -m examples.integration.cuda.bench "$root" "$s" --backend metal || break
 done
@@ -67,6 +94,7 @@ done
 
 ```sh
 nvidia-smi --query-gpu=name,driver_version,compute_cap,temperature.gpu,clocks.sm --format=csv
+"$py" -m examples.integration.cuda.bench "$root" preflight --backend cuda --expect "$digest"
 for s in cold warm repeat batch verify recover clips; do
   AETHER_CUDA_ARCH=sm_89 "$py" -m examples.integration.cuda.bench "$root" "$s" --backend cuda || break
 done

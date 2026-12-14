@@ -97,8 +97,37 @@ def selfcheck(report, backend):
             raise ValueError(f"sampler probe {x, y, z, lod}: {got} != {want}")
 
 
-def build(metal, backend, root):
-    """Lower, compile and self-test one part. Reuse a sealed build only if identical."""
+def query_identity(exe, backend, timeout=None):
+    """The executable's actual identity on this machine now. Fail closed."""
+    try:
+        run = subprocess.run([str(exe), "--identity"], capture_output=True, text=True,
+                             timeout=timeout, check=True)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"renderer identity unavailable: {exc}") from exc
+    identity = run.stdout.strip()
+    if not identity.startswith(backend + " ") or "\n" in identity:
+        raise ValueError(f"wrong backend identity {identity!r}")
+    return identity
+
+
+def selftest(exe, backend, timeout=None):
+    raw = subprocess.run([str(exe), "--selftest"], capture_output=True, timeout=timeout,
+                         check=True).stdout
+    selfcheck(json.loads(raw), backend)
+    return core.digest(raw)
+
+
+def seal(path, saved):
+    core.publish_json(path, dict(saved, seal=core.digest(core.encode(saved))))
+
+
+def build(metal, backend, root, timeout=None):
+    """Lower, compile and self-test one part. Reuse a sealed build only if identical.
+
+    A cached hit still asks the executable who it is. A different device,
+    driver or runtime re-runs the self-test and updates the identity, which
+    re-keys every frame. A host that cannot answer fails the run.
+    """
     cmd, version = toolchain(backend)
     lowered = lower.lower(metal)
     spec = {
@@ -115,44 +144,74 @@ def build(metal, backend, root):
     }
     folder = Path(root) / core.digest(core.encode(spec))
     exe, record = folder / "host", folder / "build.json"
+    saved = None
     try:
         saved = json.loads(record.read_bytes())
-        seal = saved.pop("seal")
-        if seal == core.digest(core.encode(saved)) and saved["spec"] == spec:
-            if core.digest(exe.read_bytes()) == saved["executable"]:
-                return dict(saved, exe=exe, compile_seconds=0.0, fresh=False)
+        if saved.pop("seal") != core.digest(core.encode(saved)) or saved["spec"] != spec:
+            saved = None
+        elif core.digest(exe.read_bytes()) != saved["executable"]:
+            saved = None
     except (OSError, ValueError, KeyError, TypeError):
-        pass
+        saved = None
+    if saved is not None:
+        identity = query_identity(exe, backend, timeout)
+        if identity != saved["identity"]:
+            saved = dict(saved, identity=identity, selftest=selftest(exe, backend, timeout),
+                         reidentified=saved["identity"])
+            seal(record, saved)
+        return dict(saved, exe=exe, compile_seconds=0.0, fresh=False)
     folder.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(dir=folder.parent, prefix=".build-"))
     try:
         (stage / "scene.h").write_text(lowered)
         start = time.monotonic()
         subprocess.run(
-            [*cmd, f"-I{HERE}", f"-I{stage}", str(HERE / "host.cu"),
-             "-o", str(stage / "host")],
-            check=True,
+            [*cmd, f"-I{HERE}", f"-I{stage}", str(HERE / "host.cu"), "-o", str(stage / "host")],
+            check=True, timeout=timeout,
         )
         seconds = time.monotonic() - start
-        raw = subprocess.check_output([stage / "host", "--selftest"])
-        selfcheck(json.loads(raw), backend)
-        identity = subprocess.check_output([stage / "host", "--identity"], text=True).strip()
-        if not identity.startswith(backend + " "):
-            raise ValueError(f"wrong backend identity {identity}")
         saved = {
             "spec": spec,
             "executable": core.digest((stage / "host").read_bytes()),
-            "identity": identity,
-            "selftest": core.digest(raw),
+            "identity": query_identity(stage / "host", backend, timeout),
+            "selftest": selftest(stage / "host", backend, timeout),
             "compile_seconds": seconds,
         }
-        core.publish_json(stage / "build.json", dict(saved, seal=core.digest(core.encode(saved))))
+        seal(stage / "build.json", saved)
         if folder.exists():
             shutil.rmtree(folder)  # a damaged earlier build of the same spec
         stage.rename(folder)
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     return dict(saved, exe=exe, fresh=True)
+
+
+def preflight(frames):
+    """Input digests any machine computes in seconds, without a GPU or compiler.
+
+    Run first on the reference and on the NVIDIA host: equal digests mean the
+    same Metal source, lowering, volume, poses, camera, revision and kit code.
+    """
+    cut = resolve(read(SOURCE), source=SOURCE.name)
+    equal("revision", PIN, cut["revision"])
+    model = Motion()
+    data = production.camera()
+    parts = {}
+    for name in ranges(cut):
+        metal = source(name, model)
+        parts[name] = {"metal": core.digest(metal),
+                       "lowered": core.digest(lower.lower(metal).encode())}
+    inputs = {
+        "revision": PIN,
+        "camera": production.CAMERA,
+        "picture": cut["input_sha256"]["aether"],
+        "volume": core.digest(noise().tobytes()),
+        "poses": {str(f): core.digest(production.pose(data, f)) for f in sorted(set(frames))},
+        "parts": parts,
+        "kit": {p.name: core.digest(p.read_bytes()) for p in sorted(HERE.glob("*"))
+                if p.suffix in (".py", ".h", ".cu")},
+    }
+    return {"inputs": inputs, "digest": core.digest(core.encode(inputs))}
 
 
 def request(w, h, frame, seed, spp, batch, params, volume):
@@ -261,7 +320,7 @@ def render(output, frames, *, backend, builds, spp=4, batch=1, seed=15, scale=2,
             start = time.monotonic()
             if name not in parts:
                 metal = source(name, model)
-                parts[name] = (metal, build(metal, backend, builds))
+                parts[name] = (metal, build(metal, backend, builds, renderer_timeout))
             metal, built = parts[name]
             key = dict(
                 shared,

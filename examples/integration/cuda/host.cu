@@ -69,11 +69,32 @@ static std::string identity() {
     char uuid[64], *at = uuid;
     for (int i = 0; i < 16; ++i)
         at += snprintf(at, 3, "%02x", (unsigned char)prop.uuid.bytes[i]);
+    // The installed NVIDIA kernel driver build, e.g. 570.124.06. cudaDriverGetVersion
+    // only reports the CUDA API level the driver supports (e.g. 12080).
+    char nvidia[64] = "";
+    if (FILE* f = fopen("/proc/driver/nvidia/version", "r")) {
+        char text[512] = "";
+        size_t n = fread(text, 1, sizeof text - 1, f);
+        fclose(f);
+        text[n] = 0;
+        // "...Kernel Module  570.124.06  ..." or "...Open Kernel Module for x86_64  570.124.06 ..."
+        const char* at = strstr(text, "Kernel Module");
+        char word[64];
+        int used = 0;
+        for (at = at ? at + strlen("Kernel Module") : nullptr;
+             at && sscanf(at, " %63s%n", word, &used) == 1; at += used)
+            if (word[0] >= '0' && word[0] <= '9' && strchr(word, '.')) {
+                strcpy(nvidia, word);
+                break;
+            }
+    }
+    if (!nvidia[0])
+        fail("NVIDIA driver build unavailable from /proc/driver/nvidia/version");
     char line[1024];
     snprintf(line, sizeof line,
-             "cuda device=\"%s\" uuid=%s sm=%d.%d driver=%d runtime=%d nvcc=%d.%d.%d", prop.name,
-             uuid, prop.major, prop.minor, driver, runtime, __CUDACC_VER_MAJOR__,
-             __CUDACC_VER_MINOR__, __CUDACC_VER_BUILD__);
+             "cuda device=\"%s\" uuid=%s sm=%d.%d nvidia=%s driver_api=%d runtime=%d nvcc=%d.%d.%d",
+             prop.name, uuid, prop.major, prop.minor, nvidia, driver, runtime,
+             __CUDACC_VER_MAJOR__, __CUDACC_VER_MINOR__, __CUDACC_VER_BUILD__);
     return line;
 }
 #else
@@ -174,7 +195,17 @@ static void selftest() {
 }
 
 int main(int argc, char** argv) {
+    // init: process start to a ready device. CUDA: context creation in identity()
+    // plus forcing the lazily loaded module (CUDA_MODULE_LOADING=LAZY, the 12.x default).
+    double i0 = now();
     std::string id = identity();
+#ifdef __CUDACC__
+    if (argc == 1) {
+        cudaFuncAttributes attributes;
+        CHECK(cudaFuncGetAttributes(&attributes, dispatch));
+    }
+#endif
+    double init = now() - i0;
     if (argc == 2 && !strcmp(argv[1], "--identity")) {
         printf("%s\n", id.c_str());
         return 0;
@@ -268,10 +299,10 @@ int main(int argc, char** argv) {
     if (fwrite(rgb.data(), sizeof(float), n, stdout) != n || fflush(stdout))
         fail("RGB write failed");
     fprintf(stderr,
-            "TIMING {\"request\":%.6f,\"mips\":%.6f,\"upload\":%.6f,\"kernel\":%.6f,"
+            "TIMING {\"init\":%.6f,\"request\":%.6f,\"mips\":%.6f,\"upload\":%.6f,\"kernel\":%.6f,"
             "\"dispatches\":%u,\"readback\":%.6f,\"write\":%.6f,\"device_bytes\":%.0f,"
             "\"host\":%.6f}\n",
-            t1 - t0, t2 - t1, upload, kernel, dispatches, readback, now() - w0, device_used,
+            init, t1 - t0, t2 - t1, upload, kernel, dispatches, readback, now() - w0, device_used,
             now() - t0);
 }
 

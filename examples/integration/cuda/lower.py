@@ -33,6 +33,7 @@ BUILTINS = set(
 TYPES = {f"{t}{n}" for t in ("float", "int", "uint", "uchar", "bool") for n in "234"} | {
     "float", "int", "uint", "uchar", "bool", "texture2d", "texture3d"
 }
+VECTORS = {t for t in TYPES if t[-1].isdigit()} | {"float2x2"}
 KEYWORDS = set("if for while return sizeof switch defined operator".split())
 FORBIDDEN = set(
     """half half2 half3 half4 double threadgroup atomic_uint atomic_int as_type fast precise
@@ -98,16 +99,28 @@ def condition(text, macros):
 
 
 def live(toks):
-    """Resolve #if/#ifdef/#ifndef/#elif/#else in source order. Keep #define."""
-    out, macros, stack = [], set(), []
+    """Resolve #if/#ifdef/#ifndef/#elif/#else in source order. Keep #define.
+
+    Accepted forms only: bare guards, empty #else/#endif, defined()-only
+    conditions, and #define NAME [integer | identifier]. Comments on a
+    directive line are dropped; any other trailing text is rejected.
+    """
+    out, macros, aliases, stack = [], set(), set(), []
     for kind, value in toks:
         active = all(s[0] for s in stack)
         if kind != "directive":
             if active:
                 out.append((kind, value))
             continue
-        m = re.match(r"\s*#\s*(\w+)\s*(.*?)\s*$", value, re.S)
+        line = re.sub(r"//[^\n]*|/\*.*?\*/", " ", value, flags=re.S)
+        m = re.match(r"\s*#\s*(\w+)\s*(.*?)\s*$", line, re.S)
+        if not m:
+            raise LoweringError(f"bad directive {value.strip()}")
         word, rest = m.group(1), m.group(2)
+        if word in ("ifdef", "ifndef") and not re.fullmatch(r"[A-Za-z_]\w*", rest):
+            raise LoweringError(f"unsupported guard {value.strip()}")
+        if word in ("else", "endif") and rest:
+            raise LoweringError(f"trailing text {value.strip()}")
         if word in ("if", "ifdef", "ifndef"):
             if word == "if":
                 taken = condition(rest, macros)
@@ -127,11 +140,13 @@ def live(toks):
         elif not active:
             continue
         elif word == "define":
-            name = re.match(r"(\w+)(\(?)", rest)
-            if not name or name.group(2):
+            d = re.fullmatch(r"([A-Za-z_]\w*)(?:\s+(\d+|[A-Za-z_]\w*))?", rest)
+            if not d:
                 raise LoweringError(f"unsupported macro {value.strip()}")
-            macros.add(name.group(1))
-            out.append((kind, value))
+            macros.add(d.group(1))
+            if d.group(2) and not d.group(2).isdigit():
+                aliases.add(d.group(2))
+            out.append((kind, "#define " + " ".join(g for g in d.groups() if g)))
         elif word == "error":
             raise LoweringError(f"scene #error {rest}")
         elif word == "include":
@@ -141,13 +156,13 @@ def live(toks):
             raise LoweringError(f"unsupported directive {value.strip()}")
     if stack:
         raise LoweringError("unbalanced conditional")
-    return out
+    return out, aliases
 
 
 def lower(metal):
     if isinstance(metal, bytes):
         metal = metal.decode()
-    toks = live([t for t in tokens(metal) if t[0] != "comment"])
+    toks, aliases = live([t for t in tokens(metal) if t[0] != "comment"])
     code = " ".join(v for k, v in toks if k not in ("directive",))
     # A struct field spelled like a swizzle stays a field access; using it on
     # a vector then fails to compile instead of guessing.
@@ -186,7 +201,27 @@ def lower(metal):
             i = nxt.get(i)
         return False
 
-    out, scopes, start, parens = [], [], True, 0
+    # File-scope vector constants become device accessors returning the same
+    # FP32 expression: nvcc rejects __device__ globals with nonempty
+    # constructors. A local, parameter or field reusing the name is rejected.
+    vectors = {}
+    for n, i in enumerate(sig[:-3]):
+        if toks[i][1] == "constant" and toks[sig[n + 1]][1] in VECTORS:
+            name = toks[sig[n + 2]][1]
+            if toks[sig[n + 3]][1] != "=" or toks[sig[n + 2]][0] != "name":
+                raise LoweringError(f"unsupported vector constant {name}")
+            vectors[name] = (i, f"msl_constant_{name}")
+    for name, (decl, accessor) in vectors.items():
+        if accessor in values | called:
+            raise LoweringError(f"name collides with {accessor}")
+        for n, i in enumerate(sig):
+            if toks[i][1] == name and i != nxt[nxt[decl]]:
+                before = toks[sig[n - 1]]
+                typed = before[0] == "name" and before[1] not in KEYWORDS | {"else"}
+                if typed or before[1] in ("&", "."):
+                    raise LoweringError(f"{name} is redeclared or used as a field")
+
+    out, scopes, start, parens, closing = [], [], True, 0, False
     i = 0
     while i < len(toks):
         kind, value = toks[i]
@@ -194,9 +229,7 @@ def lower(metal):
         declaring = start and (not scopes or scopes[-1] == "struct")
         if kind == "name" and after(i) == "(" and (not scopes or scopes[-1] == "struct"):
             defined.add(value)
-        if kind == "directive":  # only live #define lines remain
-            value = re.sub(r"(?<![\w.])(?:\d+\.\d*|\.\d+)(?:[eE][-+]?\d+)?[fF]?(?![\w.])",
-                           lambda m: number(m.group()), value)
+        if kind == "directive":  # only live, canonical #define lines remain
             out.append(value + "\n")
             i += 1
             continue
@@ -236,8 +269,16 @@ def lower(metal):
                     else:
                         method = "ref" if after(i) in ASSIGN else "sw"
                         value = f"{method}<{','.join(map(str, lanes))}>()"
+            elif value == "constant" and i in {d for d, _ in vectors.values()}:
+                kind_, name = after(i), toks[nxt[nxt[i]]][1]
+                out.append(f"MSL_SCENE {kind_} {vectors[name][1]}() {{ return")
+                i = nxt[nxt[nxt[i]]] + 1  # past "constant TYPE NAME ="
+                start, closing = False, True
+                continue
             elif value == "constant":
                 value = "MSL_GLOBAL const" if depth == 0 and not parens else "const"
+            elif value in vectors and prev != "." and i > vectors[value][0]:
+                value = vectors[value][1] + "()"
             elif value in ("device", "thread"):
                 if after(i) not in TYPES | defined | {"const"}:
                     raise LoweringError(f"unexpected {value} qualifier")
@@ -259,6 +300,10 @@ def lower(metal):
                 i = j + 1
                 continue
             parens += (value == "(") - (value == ")")
+            if closing and not parens and value == ",":
+                raise LoweringError("one vector constant per declaration")
+            if closing and not parens and value == ";":
+                value, closing = "; }", False
             if value == "{":
                 n = rank[i]
                 struct = n >= 2 and toks[sig[n - 2]][1] == "struct"
@@ -267,11 +312,14 @@ def lower(metal):
                 if not scopes:
                     raise LoweringError("unbalanced braces")
                 scopes.pop()
-            start = value in (";", "}") or (value == "{" and scopes[-1] == "struct")
+            start = value in (";", "}", "; }") or (value == "{" and scopes[-1] == "struct")
         out.append(value)
         i += 1
     if scopes:
         raise LoweringError("unbalanced braces")
+    missing = aliases - defined - TYPES - BUILTINS
+    if missing:
+        raise LoweringError(f"macro aliases undefined names {sorted(missing)}")
     unknown = called - BUILTINS - TYPES - KEYWORDS - ATTRIBUTES - defined
     if unknown:
         raise LoweringError(f"unknown functions {sorted(unknown)}")
