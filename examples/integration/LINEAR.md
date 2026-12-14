@@ -41,6 +41,8 @@ These are relative scene values. Motion uses authored bead sections, a canopy pr
 
 ## Recovery and checks
 
+For a consecutive production range, [plan the cut and resume a verified render log](RECOVERY.md). The selected-frame commands above still emit individual receipts.
+
 - The resolved Director revision must match the 0.8 pin. The adapter reads the SHA-pinned tracked camera and regenerates the Motion shapes, World code and mipmapped 128³ weather volume. Generated preview shader hashes still match all three published receipts.
 - One writer per cache. Each stdout row names `cache/<key>/linear.exr`, its file and decoded pixel hashes, owner, ranges, revision and batch. A witness is the outgoing renderer evaluated at an incoming frame ID. Only the incoming image belongs in the cut. Both endpoints of each handle (432, 455, 1016 and 1031) matched byte for byte at production size. The [subsequent temporal experiment](TEMPORAL.md) checks all 36 interior pairs too.
 - [Core](../../engine/core.py) keys the consumed picture track, actual shader, volume and packed pose, frame, raster, sampler, seed, spp, host, driver, adapter, format, OS build and renderer. Batch and later viewing choices stay out. Core changes invalidate earlier Core caches. Preview take keys remain intact. An EXR is fsynced, decoded, checked against GPU bytes and atomically replaced before its sealed frame record. Reuse rechecks the record, exact key, EXR structure, finiteness and both digests. This guards against accidental damage. It assumes trusted local storage. A crash can leave ignored temporary files. Recovery restarts an unfinished frame from sample zero.
