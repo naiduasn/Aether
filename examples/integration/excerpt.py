@@ -2,7 +2,9 @@
 
 import argparse
 import json
+import os
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -83,6 +85,15 @@ def graded(path, exposure):
 
 
 def export(paths, output):
+    # FFmpeg can finalize a playable prefix when a later EXR read fails.
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        candidate = Path(tmp) / output.name
+        seconds = _encode(paths, candidate)
+        os.link(candidate, output)  # Publish atomically without replacing another cut.
+    return seconds
+
+
+def _encode(paths, output):
     poses = camera()["camera_knots"]
     start = time.monotonic()
     cmd = [
@@ -131,6 +142,8 @@ def main():
     p.add_argument("--spp", type=int, default=4)
     p.add_argument("--seed", type=int, default=15)
     a = p.parse_args()
+    if os.path.lexists(a.output):
+        p.error(f"output already exists: {a.output}")
     integer(a.first, 0, 1439)
     integer(a.stop, a.first + 1, 1440)
     rows = [json.loads(line) for line in a.log.read_text().splitlines()]

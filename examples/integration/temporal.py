@@ -3,8 +3,10 @@
 import csv
 import json
 import math
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -175,6 +177,15 @@ def compare(shots, writer, stream):
 
 
 def main(root, output):
+    if os.path.lexists(output):
+        raise FileExistsError(output)
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        staged = Path(tmp) / "view"
+        _build(root, staged)
+        staged.rename(output)
+
+
+def _build(root, output):
     output.mkdir()
     shots = verify(root, output)
     with (output / "process.csv").open("x", newline="") as file:

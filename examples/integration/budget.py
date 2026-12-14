@@ -6,6 +6,54 @@ import sys
 from pathlib import Path
 from statistics import mean
 
+from .measure import SHOTS
+from .measure import jobs as experiment
+
+
+def validate(rows, jobs, deltas):
+    # Check the fixed experiment schedule before extrapolating from the ledgers.
+    times = {r["job"]: float(r["wall_s"]) for r in jobs}
+    third = times.get("grid71", 0) + times.get("grid72", 0) < 1800
+    plan = {name: ids for name, ids, *_ in experiment() if name != "grid73" or third}
+    if [r["job"] for r in jobs] != [*plan, "grade4", "grade32"]:
+        raise ValueError("unexpected process schedule")
+    parts = (
+        ("motion", 0, 432, 456),
+        ("world", 432, 1016, 1032),
+        ("atmosphere", 1016, 1440, 1440),
+    )
+    expected = [
+        (name, f, part, int(f >= stop))
+        for name, ids in plan.items()
+        for f in ids
+        for part, start, stop, end in parts
+        if start <= f < end
+    ]
+    if [
+        (r["job"], int(r["frame"]), r["part"], int(r["witness"])) for r in rows
+    ] != expected:
+        raise ValueError("unexpected render schedule")
+    if len({r["key"] for r in rows}) != len(rows):
+        raise ValueError("duplicate render key")
+    if not all(math.isfinite(t) and t > 0 for t in times.values()) or not all(
+        math.isfinite(float(r[k])) and float(r[k]) > 0
+        for r in rows
+        for k in ("gpu_s", "wall_s", "warm_s")
+    ):
+        raise ValueError("invalid timing")
+    expected_changes = [
+        (shot, f, spp, region, f != frames.start)
+        for shot, frames in SHOTS.items()
+        for f in frames
+        for spp in (4, 32)
+        for region in ("full", "crop")
+    ]
+    if [
+        (r["shot"], int(r["frame"]), int(r["spp"]), r["region"], bool(r["noise_ms"]))
+        for r in deltas
+    ] != expected_changes:
+        raise ValueError("unexpected comparison schedule")
+
 
 def report(root):
     def load(name):
@@ -15,6 +63,8 @@ def report(root):
     rows = load("runs.csv")
     grid = [r for r in rows if r["job"].startswith("grid")]
     jobs = load("process.csv")
+    deltas = load("deltas.csv")
+    validate(rows, jobs, deltas)
     for job in jobs:
         items = [r for r in rows if r["job"] == job["job"]]
         if items:
@@ -75,7 +125,6 @@ def report(root):
         hours,
         hours * 1.2,
     )
-    deltas = load("deltas.csv")
     for shot in ("contact", "river", "storm"):
         for region in ("full", "crop"):
             for spp in ("4", "32"):
