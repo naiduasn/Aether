@@ -90,11 +90,13 @@ for s in cold warm repeat batch verify recover clips; do
 done
 ```
 
-**RTX 4000 Ada (CUDA).** Use the clean Linux setup from the [README](README.md#build), with the same commit. Run without other GPU work. Then copy `"$root/cuda"` next to the M2 `"$root/metal"`. The kit itself never uploads or downloads anything.
+**RTX 4000 Ada (CUDA).** Use the clean Linux setup from the [README](README.md#build), with the same commit. Set `digest` to the exact value printed by the M2 preflight on that commit. Use a fresh benchmark root on the Linux machine. Run without other GPU work. Then copy `"$root/cuda"` next to the M2 `"$root/metal"`. The kit itself never uploads or downloads anything.
 
 ```sh
+: "${digest:?Set digest to the M2 preflight hash}"
+root=$(mktemp -d "$work/match.XXXXXXXX")
 nvidia-smi --query-gpu=name,driver_version,compute_cap,temperature.gpu,clocks.sm --format=csv
-"$py" -m examples.integration.cuda.bench "$root" preflight --backend cuda --expect "$digest"
+"$py" -m examples.integration.cuda.bench "$root" preflight --backend cuda --expect "$digest" || exit 1
 for s in cold warm repeat batch verify recover clips; do
   AETHER_CUDA_ARCH=sm_89 "$py" -m examples.integration.cuda.bench "$root" "$s" --backend cuda || break
 done

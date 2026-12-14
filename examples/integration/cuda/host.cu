@@ -305,4 +305,3 @@ int main(int argc, char** argv) {
             init, t1 - t0, t2 - t1, upload, kernel, dispatches, readback, now() - w0, device_used,
             now() - t0);
 }
-

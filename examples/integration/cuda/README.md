@@ -26,7 +26,7 @@ Each frame key includes `namespace: aether-cuda-feasibility/1`, `backend`, the r
 ### FP32 and the sampler
 
 - **Arithmetic.** Both backends use FP32 without fast math or FMA contraction. CUDA uses `--fmad=false -prec-div=true -prec-sqrt=true -ftz=false`. The CPU uses `-ffp-contract=off -fno-fast-math`. Each scalar builtin calls the `f` C function. Transcendentals are not bit-exact with Apple's, so the comparisons use tolerances.
-- **`mix`.** It evaluates as `fma(t, y, fma(-t, x, x))`, which is exact at both endpoints. With the textbook `x + (y − x)·t`, the World witness and Atmosphere incoming frame at 1016 differed on the CPU. Metal matches them bit for bit. Both kit backends now match them too.
+- **`mix`.** It evaluates as `fma(t, y, fma(-t, x, x))`, which is exact at both endpoints. With the textbook `x + (y − x)·t`, the World witness and Atmosphere incoming frame at 1016 differed on the CPU. With the explicit FMA expression, the CPU and Metal each produce identical pixels on the two sides of the join. The same check on CUDA is still pending.
 - **Texture.** The `texture3d` sample is implemented in software for R8Unorm, normalized coordinates, repeat addressing, linear filtering and linear mip blending. This is the only sampler the scene declares. Any other sampler traps.
   - Coordinates wrap in normalized space before scaling.
   - Spatial and level fractions are rounded explicitly to 1/256, matching the D3D11 8-bit subtexel minimum. Apple does not publish its precision. On frame 998, 1/256 weights gave a 0.327% linear error ratio against Metal. Unrounded weights gave 0.338%.
@@ -60,10 +60,11 @@ Apple M2, 16 GB, macOS 26 (Darwin 27.2), Apple clang 21.0.0, Metal 3.2 safe math
 
 **macOS or Linux CPU smoke.** You need clang++ (or set `$CXX`) with C++17, plus Python 3.12 with NumPy 2.5.5, OpenEXR 3.5.5 and Pillow 13.0.0, as in [LINEAR.md](../LINEAR.md). Comparisons also need FFmpeg with 10-bit libx264. Metal references additionally need `make build/core`.
 
-**Clean Linux CUDA.** Use Ubuntu 22.04 or 24.04 x86-64 with an NVIDIA driver supporting CUDA 12.x. Install the CUDA toolkit 12.x (`nvcc`, CUDA 11.8 or newer for sm_89) and `g++` ≥ 11 as the host compiler. On Ubuntu 24.04, whose default is g++ 13, use CUDA 12.8. You also need `git`, `git`, `python3.12` with `uv`, and `ffmpeg` with libx264 only if you run `compare` there. Metal, Xcode and Objective-C are not needed. The build uses only host.cu, msl.h and the generated `scene.h`. `AETHER_CUDA_ARCH` defaults to `sm_89` for the RTX 4000 Ada. Set it to another architecture such as `sm_86` or `sm_90` for a different card. The value is part of the build spec and frame keys.
+**Clean Linux CUDA.** Use Ubuntu 22.04 or 24.04 x86-64 with an NVIDIA driver supporting CUDA 12.x. Install the CUDA toolkit 12.x (`nvcc`, CUDA 11.8 or newer for sm_89) and `g++` ≥ 11 as the host compiler. On Ubuntu 24.04, whose default is g++ 13, use CUDA 12.8. You also need `git`, `python3.12` with `uv`, and `ffmpeg` with libx264 only if you run `compare` there. Metal, Xcode and Objective-C are not needed. The build uses only host.cu, msl.h and the generated `scene.h`. `AETHER_CUDA_ARCH` defaults to `sm_89` for the RTX 4000 Ada. Set it to another architecture such as `sm_86` or `sm_90` for a different card. The value is part of the build spec and frame keys.
 
 ```sh
 git clone https://github.com/naiduasn/Aether.git && cd Aether
+mkdir -p build
 work=$(mktemp -d "$PWD/build/cuda.XXXXXXXX")
 export UV_CACHE_DIR="$work/uv"
 uv venv --python 3.12.9 "$work/env"
