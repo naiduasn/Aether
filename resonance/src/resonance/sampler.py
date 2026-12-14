@@ -1,5 +1,7 @@
 """Sample loading and pitch mapping for a folder of WAV multisamples."""
 
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import re
 
@@ -18,7 +20,8 @@ def pitch_of(stem):
 
 
 class Bank:
-    def __init__(self, folder):
+    def __init__(self, folder, *, sample_sha256=None):
+        self.sample_sha256 = sample_sha256
         self.folder = Path(folder)
         self.keys = {}
         self._cache = {}
@@ -26,7 +29,13 @@ class Bank:
     def load(self, name):
         """Up to 6 s of a sample, folded toward center, trimmed to its onset, normalized by peak frame RMS."""
         if name not in self._cache:
-            x, r = sf.read(self.folder / (name + ".wav"), always_2d=True)
+            source = self.folder / (name + ".wav")
+            if self.sample_sha256 is not None:
+                data = source.read_bytes()
+                if sha256(data).hexdigest() != self.sample_sha256.get(name):
+                    raise ValueError(f"{name}.wav does not match its pinned sample digest")
+                source = BytesIO(data)
+            x, r = sf.read(source, always_2d=True)
             # center the predominant energy while retaining the room and mic pair
             x = x[: 6 * r]
             if x.shape[1] not in (1, 2):

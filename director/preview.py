@@ -154,15 +154,47 @@ def in_range(schedule, first, end, fps, rate):
             for k, e in sorted(schedule.get("events", {}).items()) if "frame" in e and first <= e["frame"] < end}
 
 
+def verified_bank(plan, instruments):
+    """Check the pinned manifest and every selected sample, even on a score hit."""
+    from resonance import Bank
+
+    bank = manifest = None
+    verified = set()
+    for ev in plan:
+        if ev["call"] != "resonance.sampler":
+            continue
+        if manifest is None:
+            manifest = SAMPLES_JSON.read_bytes()
+            manifest_sha = sha256(manifest).hexdigest()
+        if ev["samples_sha256"] != manifest_sha:
+            raise ValueError(f"{ev['instance']}: samples.json does not match the component's pinned manifest")
+        if bank is None:
+            if not instruments:
+                raise ValueError("--instruments is required for sampled music")
+            files = sorted(json.loads(manifest)["files"], key=lambda e: Path(e["path"]).name)
+            pins = {Path(e["path"]).stem: e["sha256"] for e in files if "key" in e}
+            bank = Bank(instruments, sample_sha256=pins)
+            for e in files:
+                if "key" in e:  # unpitched percussion has none
+                    bank.keys.setdefault(e["key"], {})[e["pitch"]] = Path(e["path"]).stem
+        for note in ev["notes"]:
+            pitches = bank.keys[ev["instrument"]]
+            name = pitches[min(pitches, key=lambda p: abs(note["pitch"] - p))]
+            if name not in verified:
+                if sha(Path(instruments) / f"{name}.wav") != pins[name]:
+                    raise ValueError(f"{name}.wav does not match samples.json; run the Windward fetch")
+                verified.add(name)
+    return bank
+
+
 def score(plan, seconds, rate, instruments, folder):
     """Mix each stem separately, export the pre-master stems, master their sum. Returns (master, stem report)."""
     import numpy as np
-    from resonance import At, Bank, Mixer, foley, master, stream
+    from resonance import At, Mixer, foley, master, stream
     from resonance.studio import export
 
     mixers = {name: Mixer(seconds, rate) for name in STEMS}
-    bank = files = None
-    verified = set()
+    bank = verified_bank(plan, instruments)
     onsets = []
 
     def observe(bus, start, pair, send):
@@ -189,23 +221,7 @@ def score(plan, seconds, rate, instruments, folder):
             ramp[len(x) - fo:] *= np.linspace(1, 0, fo)
             mixer.add(At(ev["start_sample"]), x, gain * ramp, pan=pan, send=0)
         elif ev["call"] == "resonance.sampler":
-            if ev["samples_sha256"] != sha(SAMPLES_JSON):
-                raise ValueError(f"{ev['instance']}: samples.json does not match the component's pinned manifest")
-            if bank is None:
-                if not instruments:
-                    raise ValueError("--instruments is required for sampled music")
-                bank, files = Bank(instruments), {}
-                for e in sorted(json.loads(SAMPLES_JSON.read_text())["files"], key=lambda e: Path(e["path"]).name):
-                    if "key" in e:  # unpitched percussion has none
-                        bank.keys.setdefault(e["key"], {})[e["pitch"]] = Path(e["path"]).stem
-                        files[Path(e["path"]).stem] = e
             for note in ev["notes"]:
-                pitches = bank.keys[ev["instrument"]]
-                name = pitches[min(pitches, key=lambda p: abs(note["pitch"] - p))]
-                if name not in verified:
-                    if sha(Path(instruments) / f"{name}.wav") != files[name]["sha256"]:
-                        raise ValueError(f"{name}.wav does not match samples.json; run the Windward fetch")
-                    verified.add(name)
                 sample, ratio = bank.nearest(ev["instrument"], note["pitch"])
                 d = note["length_samples"] / rate
                 mixer.play(sample, At(note["start_sample"]), ratio, d, note["velocity"] * gain, pan, 0.01, min(0.3, d / 2), 0, None)
@@ -247,13 +263,17 @@ def frame_height(width, aspect):
     return 2 * ((width * ah + aw) // (2 * aw))
 
 
+def encoder_command(width, height, fps, ffmpeg_out):
+    return ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo",
+            "-pix_fmt", "rgba", "-s:v", f"{width}x{height}", "-r", str(fps),
+            "-i", "pipe:0", *ffmpeg_out]
+
+
 def render(scene, aspect, fps, width, first, end, samples, shutter, ffmpeg_out):
     height = frame_height(width, aspect)
     args = [*aspect, fps, width, first, end, samples, "-", shutter]
     renderer = [BINARY, scene.resolve(), *(str(n) for n in args if n is not None)]
-    encoder = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "rawvideo",
-               "-pix_fmt", "rgba", "-s:v", f"{width}x{height}", "-r", str(fps),
-               "-i", "pipe:0", *ffmpeg_out]
+    encoder = encoder_command(width, height, fps, ffmpeg_out)
     # Close our copy of the pipe even when the encoder fails to start.
     with subprocess.Popen(renderer, cwd=ROOT, stdout=subprocess.PIPE) as process:
         with process.stdout:
@@ -308,6 +328,7 @@ def main(argv=None):
     ap.add_argument("library", type=Path, help="installed Aether Library")
     ap.add_argument("project", type=Path, help="project JSON")
     ap.add_argument("out", type=Path, help="output folder for this project's preview")
+    ap.add_argument("--cache", type=Path, help="local reusable score and source frame directory")
     ap.add_argument("--instruments", type=Path, help="Windward instruments (VSCO samples from samples.json)")
     ap.add_argument("--width", type=int, default=960)
     ap.add_argument("--samples", type=int, default=2, help="samples per pixel")
@@ -385,22 +406,43 @@ def main(argv=None):
     t = time.monotonic()
     from resonance import pcm_sha256, write
 
-    mix, stems = score(result["sound"], seconds, rate, a.instruments and a.instruments.resolve(), a.out / "stems")
+    from .score_cache import ScoreCache
+
+    instruments = a.instruments and a.instruments.resolve()
+    if a.cache is None:
+        mix, stems = score(result["sound"], seconds, rate, instruments, a.out / "stems")
+        write(a.out / "score.wav", mix, rate)
+    else:
+        mix, stems, timing["score_cache"] = ScoreCache(a.cache).materialize(
+            result["sound"], seconds, rate, instruments, a.out)
     lo, hi = first * rate // fps, end * rate // fps
-    write(a.out / "score.wav", mix, rate)
     wav = a.out / "range.wav"
     write(wav, mix[lo:hi], rate)
     lap("score", t)
     t = time.monotonic()
     tag = f"{a.width}px-{a.samples}spp-{first}-{end}"
     mp4 = a.out / f"{a.project.stem}-{tag}.mp4"
-    height = render(scene, aspect, fps, a.width, first, end, a.samples, a.shutter, [
+    encode = [
         "-i", str(wav), "-map", "0:v:0", "-map", "1:a:0",
         "-c:a", "aac", "-b:a", "320k", "-c:v", "libx264",
         "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd,format=yuv420p",
         "-color_primaries", "bt709", "-colorspace", "bt709", "-color_trc", "bt709",
         "-preset", "fast", "-crf", "15", "-g", str(2 * fps), "-movflags", "+faststart", "-map_metadata", "-1",
-        "-metadata", f"title={project.get('title', '')}", str(mp4)])
+        "-metadata", f"title={project.get('title', '')}", str(mp4)]
+    if a.cache is None:
+        height = render(scene, aspect, fps, a.width, first, end, a.samples, a.shutter, encode)
+    else:
+        from tempfile import TemporaryDirectory
+        from . import picture_cache
+
+        height = frame_height(a.width, aspect)
+        settings = dict(width=a.width, height=height, aspect=aspect, samples=a.samples, shutter=a.shutter)
+        with TemporaryDirectory(dir=a.out) as tmp:
+            raw = Path(tmp) / "source.rgba"
+            timing["reused_frames"] = picture_cache.render(a.cache, scene, settings, fps, first, end, raw)
+            lap("source_frames", t)
+            with raw.open("rb") as stream:
+                subprocess.run(encoder_command(a.width, height, fps, encode), stdin=stream, check=True)
     lap("render_and_mux", t)
     t = time.monotonic()
     check = decoded(mp4, wav, end - first, fps, a.width, height, rate)

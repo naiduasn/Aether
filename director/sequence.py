@@ -118,6 +118,7 @@ def main(argv=None):
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--frames")
     parser.add_argument("--expect", type=Path)
+    parser.add_argument("--cache", type=Path, help="local reusable score and source frame directory")
     parser.add_argument("--instruments", type=Path)
     parser.add_argument("--width", type=int, default=960)
     parser.add_argument("--samples", type=int, default=2)
@@ -152,7 +153,7 @@ def main(argv=None):
     if a.check:
         return 0
     try:
-        receipt = export(shots, report, out, a.library, a.instruments, start)
+        receipt = export(shots, report, out, a.library, a.instruments, start, a.cache)
         if expected is not None and canonical(expected) != canonical(receipt):
             raise ValueError("receipt differs from expected export")
         write_json(out / "receipt.json", receipt)
