@@ -33,13 +33,16 @@ def check_package(root, extensions=()):
 LOCK = {"package": "fixture", "version": "0.0.1", "digest": "sha256:" + "0" * 64, "components": {}}
 
 
-def fake_prepare(project, lib, pkg, width, pinned=True):
+def fake_prepare(project, lib, pkg, width, pinned=True, **options):
     if pinned and project.get("library") != LOCK:
         raise lib.Invalid("library pin differs from the package")
     events = {k: {"seconds": [int(v * 2), 2], "frame": round(v * project["fps"]), "cue_sample": round(v * 48000)}
               for k, v in project.get("cues", {}).items()}
+    schedule = {"events": events, "width": width} if events else {}
+    if "camera" in project.get("connected", {}):
+        schedule["camera"] = dict(options, ranges=[])
     return {"metal": "// scene\n", "sound": [], "controls": {}, "lock": LOCK,
-            "schedule": {"events": events, "width": width} if events else {}}
+            "schedule": schedule}
 
 
 class Preview(unittest.TestCase):
@@ -103,6 +106,24 @@ class Preview(unittest.TestCase):
             self.assertEqual(self.run_main()[0], 0)
             self.assertNotEqual(original, preview.sha(self.project))
             self.assertEqual(json.loads(receipt.read_text())["project"]["sha256"], original)
+
+    @unittest.skipUnless(importlib.util.find_spec("numpy") and importlib.util.find_spec("resonance"), "needs Resonance")
+    def test_directed_receipt_tracks_the_requested_output(self):
+        data = dict(self.data, duration_s=1, cues={}, connected={"camera": {}})
+        self.project.write_text(json.dumps(data))
+
+        def fake_render(*args):
+            Path(args[-1][-1]).write_bytes(b"mock preview")
+            return 540
+
+        with mock.patch.object(preview, "metal_check"), mock.patch.object(preview, "build", return_value="build"), \
+                mock.patch.object(preview, "render", side_effect=fake_render), \
+                mock.patch.object(preview, "decoded", return_value={"failures": []}), \
+                mock.patch.object(preview.subprocess, "check_output", return_value="ffmpeg test"):
+            code, _, err = self.run_main("--aspect", "16:9", "--samples", "5", "--shutter", ".2", "--seeks")
+        self.assertEqual(code, 0, err)
+        receipt = json.loads((self.dir / "out/receipt.json").read_text())
+        self.assertEqual(receipt["camera"], dict(height=540, samples=5, shutter=.2, verify_seeks=True, ranges=[]))
 
     def test_check_writes_schedule_and_plan_without_rendering(self):
         with mock.patch.object(preview, "render") as render, mock.patch.object(preview, "build") as build:

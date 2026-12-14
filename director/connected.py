@@ -143,22 +143,11 @@ def select(value, choices):
     return value
 
 
-def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
-    """Preflight in memory. A connected shot must never silently lose its bindings."""
-    if "connected" not in project:
-        return dict(library.compose(project, pkg, pinned=pinned), schedule={})
-    if not callable(getattr(library, "sample_pose", None)):
-        raise ValueError("connected project needs a Library with connected pose support")
-    try:
-        signature(library.compose).bind(project, pkg, pinned=pinned, world={})
-        signature(library.resolve).bind(project, pkg, world={})
-    except (AttributeError, TypeError) as error:
-        raise ValueError("connected project requires a world-aware Library") from error
-    if not positive(width):
-        raise ValueError("expected positive render width")
+def bind_project(project, pkg):
+    """Bind controls and targets on a copy before any live pose query."""
     data = deepcopy(project)
     spec = data["connected"]
-    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans", "dynamics"}:
+    if not isinstance(spec, dict) or set(spec) - {"events", "tracks", "locks", "pans", "camera", "dynamics"}:
         raise ValueError("expected connected events, tracks and optional locks")
     choices = data.get("choices", {})
     raw = {}
@@ -175,6 +164,38 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
                 action["target"] = select(action["target"], choices)
     schedule = Schedule(data, spec)
     schedule.bind(data, pkg)
+    return data, raw, schedule
+
+
+def pose_sampler(project, library, pkg, world):
+    """Reopen a prepared shot for lens.evaluate at source-local seconds."""
+    data, raw, schedule = bind_project(project, pkg)
+    if build_world(data, raw, schedule, world["width"], library, pkg) != world:
+        raise ValueError("pose sampler needs this project's prepared world")
+
+    def sample(point, t):
+        return vector(library.sample_pose(data, pkg, world, **point, t=t)["pos"])
+
+    return sample
+
+
+def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False,
+            height=None, samples=2, shutter=.48):
+    """Preflight in memory. A connected shot must never silently lose its bindings."""
+    if "connected" not in project:
+        return dict(library.compose(project, pkg, pinned=pinned), schedule={})
+    if not callable(getattr(library, "sample_pose", None)):
+        raise ValueError("connected project needs a Library with connected pose support")
+    try:
+        signature(library.compose).bind(project, pkg, pinned=pinned, world={})
+        signature(library.resolve).bind(project, pkg, world={})
+    except (AttributeError, TypeError) as error:
+        raise ValueError("connected project requires a world-aware Library") from error
+    if not positive(width):
+        raise ValueError("expected positive render width")
+    data, raw, schedule = bind_project(project, pkg)
+    spec = data["connected"]
+    choices = data.get("choices", {})
     world = build_world(data, raw, schedule, width, library, pkg)
     instances = library.resolve(data, pkg, world=world)
     omissions = {}
@@ -230,6 +251,22 @@ def prepare(project, library, pkg, width, *, pinned=True, verify_seeks=False):
                     controls_sha256=digest(result["controls"]))
     if verify_seeks:
         resolved["seeks"] = seek_report(data, library, pkg, world)
+    if "camera" in spec:
+        from . import camera
+
+        cameras = [i for i, row in instances.items() if row["component"]["kind"] == "camera"]
+        if len(cameras) != 1 or cameras[0] in spec.get("locks", {}):
+            raise ValueError("direction requires one unlocked camera")
+
+        def pose(**kwargs):
+            return library.sample_pose(data, pkg, world, **kwargs)
+
+        if height is None:
+            height = 2 * ((width * 67 + 160) // 320)
+        result["metal"], resolved["camera"] = camera.direct(
+            spec["camera"], instances, pkg, result["metal"], pose, clock,
+            width, height, samples, shutter, verify_seeks,
+            (a[k] for track in world["tracks"].values() for a in track for k in ("start_s", "end_s")))
     return dict(result, schedule=resolved)
 
 

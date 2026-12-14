@@ -80,7 +80,7 @@ def library(root):
     return lib
 
 
-def prepare(root, project, width, pinned=True, verify_seeks=False):
+def prepare(root, project, width, pinned=True, verify_seeks=False, *, aspect=(160, 67), samples=2, shutter=None):
     """Check the package and compose through Director. Returns the package, compose result and warnings."""
     from . import connected
 
@@ -91,6 +91,8 @@ def prepare(root, project, width, pinned=True, verify_seeks=False):
         if "connected" not in project:
             raise ValueError("--seeks requires a connected project")
         kw["verify_seeks"] = True
+    if "camera" in project.get("connected", {}):
+        kw.update(height=frame_height(width, aspect), samples=samples, shutter=.48 if shutter is None else shutter)
     result = connected.prepare(project, lib, pkg, width, **kw)
     missing = {"metal", "sound", "controls", "lock", "schedule"} - set(result)
     if missing:
@@ -338,9 +340,6 @@ def main(argv=None):
         frames = int(duration * fps)
         if frames > 10_000_001 or fps > 2**32 - 1 or rate > 2**31 - 1 or duration * rate > sys.maxsize:
             raise ValueError("preview clock exceeds the renderer or audio sample range")
-        pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks)
-        if result["schedule"].get("frames", frames) != frames:
-            raise ValueError("schedule duration disagrees with project")
         first, end = frame_range(a.frames, frames, fps, rate)
         aspect = tuple(map(int, a.aspect.split(":")))
         if len(aspect) != 2 or min(aspect) <= 0:
@@ -349,6 +348,10 @@ def main(argv=None):
                 not 64 <= frame_height(a.width, aspect) <= 16384 or
                 not 1 <= a.samples <= 128 or a.shutter is not None and not 0 <= a.shutter <= 1):
             raise ValueError("invalid dimensions, sample count or shutter")
+        pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks,
+                                        aspect=aspect, samples=a.samples, shutter=a.shutter)
+        if result["schedule"].get("frames", frames) != frames:
+            raise ValueError("schedule duration disagrees with project")
         before = json.loads(a.expect.read_text()) if a.expect else None
         if a.expect and not isinstance(before, dict):
             raise ValueError("expected a receipt object")
@@ -366,6 +369,8 @@ def main(argv=None):
         (a.out / name).write_text(json.dumps(value, indent=1, sort_keys=True, ensure_ascii=False) + "\n")
     for w in warnings:
         print("warning:", w, file=sys.stderr)
+    for issue in result["schedule"].get("camera", {}).get("ranges", []):
+        print("{severity}: {subject} {reason} frames {start}:{end}".format(**issue), file=sys.stderr)
     events = in_range(result["schedule"], first, end, fps, rate)
     print(f"{project.get('title')}: frames {first}:{end} at {fps} fps, {len(result['sound'])} sound events, "
           f"{len(events)} scheduled events in range, library {result['lock']['digest']}")
@@ -418,6 +423,8 @@ def main(argv=None):
         "stem_sum_max_abs_error": stems["float32_max_abs_error"],
         "score_pcm_sha256": pcm_sha256(a.out / "score.wav")[0], "range_pcm_sha256": pcm_sha256(wav)[0],
         "mp4": {"name": mp4.name, "sha256": sha(mp4)}, "decoded": check, "warnings": warnings}
+    if "camera" in result["schedule"]:
+        receipt["camera"] = result["schedule"]["camera"]
     (a.out / "timing.json").write_text(json.dumps(timing, indent=1) + "\n")
     print(mp4)
     failed = list(check["failures"])
