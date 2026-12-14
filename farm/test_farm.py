@@ -177,6 +177,7 @@ class FarmTest(unittest.TestCase):
                     "Prepare-Aether-Worker.command",
                     "farm/__init__.py",
                     "farm/worker.py",
+                    "farm/upgrade.py",
                     "farm/probe.py",
                     "farm/probe.mm",
                     "farm/transfer.py",
@@ -188,3 +189,88 @@ class FarmTest(unittest.TestCase):
             )
             config = json.loads(archive.read("Aether-studio/worker.json"))
         self.assertEqual(self.beat(invitation=config["invitation"]).json()["name"], "studio")
+
+    def test_upgrade_request_is_local_and_acknowledged_by_target(self):
+        self.beat(invitation=self.invite)
+        target = "a" * 40
+        with self.assertRaises(ValueError):
+            self.registry.request_upgrade("test", target)
+        self.beat(tools={"worker_revision": "bundled"})
+        self.registry.request_upgrade("test", target)
+        pending = self.beat(tools={"worker_revision": "bundled"}).json()["upgrade"]
+        self.assertEqual(pending["revision"], target)
+        self.assertEqual(self.beat(tools={"worker_revision": "b" * 40}).json()["upgrade"], pending)
+        self.assertNotIn("upgrade", self.beat(tools={"worker_revision": target}).json())
+        self.assertEqual(self.client.post("/v1/upgrade").status_code, 404)
+
+    def test_stage_and_activate_preserve_registration(self):
+        from . import upgrade
+
+        root = self.root / "worker"
+        root.mkdir()
+        (root / "device.key").write_text("original")
+        engine = self.root / "engine"
+        engine.mkdir()
+        git = lambda *a: subprocess.check_output(["git", "-C", engine, *a], text=True).strip()
+        git("init", "-q", "-b", "main")
+        src = Path(__file__).resolve().parent
+        (engine / "farm").mkdir()
+        for name in (*upgrade.MODULES, "Prepare-Aether-Worker.command"):
+            (engine / "farm" / name).write_bytes((src / name).read_bytes())
+        git("add", "farm")
+        git(
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        )
+        revision = git("rev-parse", "HEAD")
+        git(
+            "config",
+            "url." + engine.as_uri() + ".insteadOf",
+            "https://github.com/naiduasn/Aether.git",
+        )
+        (engine / "farm/worker.py").write_text("invalid local copy")
+        with self.assertRaises(ValueError):
+            upgrade.stage(root, engine, "../bad")
+        with self.assertRaisesRegex(ValueError, "main moved"):
+            upgrade.stage(root, engine, "a" * 40)
+        staged = upgrade.stage(root, engine, revision)
+        self.assertFalse((root / upgrade.ACTIVE).exists())
+        self.assertEqual((staged / "farm/worker.py").read_bytes(), (src / "worker.py").read_bytes())
+        self.assertFalse((staged / "device.key").exists())
+        upgrade.activate(root, revision)
+        self.assertEqual((root / upgrade.ACTIVE).read_text(), revision)
+        self.assertEqual((root / "device.key").read_text(), "original")
+
+    def test_worker_waits_for_job_before_upgrade(self):
+        from unittest.mock import Mock
+
+        from . import worker
+
+        args = Mock(engine=self.root, scratch=self.root, registration=self.root, once=False)
+        static = {"tools": {"worker_revision": "bundled"}, "gpu": "test"}
+        status = {"name": "test", "state": "online", "blocked": {}}
+        newer = status | {"upgrade": {"revision": "a" * 40, "request_id": "test"}}
+        pool, call = Mock(), Mock(return_value={"id": "job"})
+        future = pool.submit.return_value
+        future.done.return_value = False
+        future.result.return_value = True
+
+        def stage(*_):
+            future.result.assert_called_once()
+            self.assertEqual(call.call_args.args, ("POST", "/v1/work/job/renew"))
+            raise SystemExit
+
+        with (
+            patch.object(worker, "report", return_value={}),
+            patch.object(worker, "send", side_effect=[status, newer, newer]),
+            patch.object(worker, "wait", side_effect=[Mock(done=False), Mock(done=True)]),
+            patch.object(worker.upgrade, "stage", side_effect=stage) as update,
+            self.assertRaises(SystemExit),
+        ):
+            worker.poll(args, {}, None, "test", static, call, pool)
+        update.assert_called_once_with(self.root, self.root, "a" * 40)

@@ -6,11 +6,13 @@ import json
 import os
 import secrets
 import ssl
+import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
 from pathlib import Path
 
+from . import upgrade
 from .probe import capabilities, report
 from .render import execute
 from .transfer import request
@@ -67,7 +69,8 @@ def main():
         args.preview_python = str(args.engine / args.preview_python)
         args.production_python = str(args.engine / args.production_python)
     os.umask(0o077)
-    root = Path(__file__).resolve().parent.parent
+    root, revision = upgrade.registration()
+    args.registration = root
     if not (root / "worker.json").is_file():
         raise SystemExit(
             f"Missing worker.json in {root}. Run Install-Worker-Update.command "
@@ -82,12 +85,17 @@ def main():
     if not args.once:
         print("Keep this window open to stay connected. Press Control-C to stop.", flush=True)
     static = capabilities(args.preview_python, args.production_python)
+    if args.engine:
+        static["tools"]["gpu_benchmark"] = "1"
+        if not args.once:
+            static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)
     with ThreadPoolExecutor(max_workers=1) as pool:
         poll(args, config, context, key, static, call, pool)
 
 
 def poll(args, config, context, key, static, call, pool):
+    attempted = None
     pending = None
     previous = None
     while True:
@@ -95,12 +103,29 @@ def poll(args, config, context, key, static, call, pool):
             payload = report(static, args.scratch, not args.allow_battery)
             status = send(config, context, key, payload)
             config.pop("invitation", None)
+            tools = static["tools"]
+            if "worker_revision" in tools:
+                upgrade.activate(args.registration, tools["worker_revision"])
+                update = status.get("upgrade")
+                if pending is None and update and update["request_id"] != attempted:
+                    attempted = update["request_id"]
+                    try:
+                        upgrade.stage(args.registration, args.engine, update["revision"])
+                        upgrade.launch(args.registration, update["revision"])
+                    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+                        tools["upgrade_error"] = " ".join(str(exc).split())[:240] or "update failed"
+                        print(tools["upgrade_error"], flush=True)
+
             message = [f"{status['name']} • {status['state']} • {static['gpu'] or 'no GPU'}"]
             for profile, reasons in status["blocked"].items():
                 message.append(f"{profile}: {', '.join(reasons) or 'ready'}")
             summary = "\n".join(message)
             if args.engine and pending is None:
-                claim = call("POST", "/v1/claim", headers={"Library": "1" if args.library else "0"})
+                claim = call(
+                    "POST",
+                    "/v1/claim",
+                    headers={"Library": "1" if args.library else "0", "GPU-Benchmark": "1"},
+                )
                 if claim:
                     pending = pool.submit(execute, args, claim, call)
             elif pending is not None and not pending.done():

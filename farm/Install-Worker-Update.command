@@ -35,7 +35,7 @@ fi
 stage=$(mktemp -d "$target/.update.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir "$stage/farm"
-for file in farm/{__init__.py,worker.py,probe.py,probe.mm,render.py,transfer.py} \
+for file in farm/{__init__.py,worker.py,probe.py,probe.mm,render.py,transfer.py,upgrade.py} \
     Start-Worker.command Start-Render-Worker.command Prepare-Aether-Worker.command; do
     cp "$file" "$stage/$file"
     if [[ $file == *.command ]]; then chmod 700 "$stage/$file"; fi
@@ -43,6 +43,7 @@ done
 for file in "$stage"/farm/* "$stage"/*.command; do
     mv -f "$file" "$target/${file#$stage/}"
 done
+rm -f -- "$target/.active-worker"
 echo "Worker code updated. Registration preserved."
 "$target/Prepare-Aether-Worker.command"
 exec "$target/Start-Render-Worker.command"

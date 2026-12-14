@@ -181,3 +181,59 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.upload("/v1/jobs", body, self.editor).status_code, 422)
         self.assertEqual(self.upload("/v1/jobs", self.source, self.worker).status_code, 403)
         self.assertEqual(len(self.api.get("/v1/jobs", headers=self.editor).json()), 1)
+
+    def test_fixed_benchmark_claim_and_result(self):
+        spec = dict(
+            self.spec,
+            worker="gpu",
+            operation="benchmark",
+            files={},
+            project=None,
+            frames=[],
+            width=1920,
+            samples=2,
+        )
+        worker = self.enroll("gpu")
+
+        def submit(**changes):
+            return self.upload("/v1/jobs", archive({"job.json": spec | changes}), self.editor)
+
+        self.assertEqual(submit().status_code, 409)
+        for changes in (
+            {"frames": [1, 3]},
+            {"samples": 1},
+            {"width": 320},
+            {"command": "anything"},
+        ):
+            self.assertEqual(submit(**changes).status_code, 422)
+        self.report["tools"] = {name: "ok" for name in TOOLS["production"]}
+        self.report["tools"]["gpu_benchmark"] = "1"
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        job = submit().json()["id"]
+        self.assertIsNone(self.api.post("/v1/claim", headers=worker).json())
+        headers = worker | {"GPU-Benchmark": "1"}
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report | {"free": GIB})
+        self.assertIsNone(self.api.post("/v1/claim", headers=headers).json())
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        self.assertEqual(self.api.post("/v1/claim", headers=headers).json()["id"], job)
+        path = f"/v1/work/{job}/result"
+        proof = (
+            Path(__file__).resolve().parents[1] / "examples/integration/proof/gpu/m2-confirm.json"
+        )
+        data = json.loads(proof.read_bytes())
+
+        def send(report):
+            body = archive(
+                {"farm.json": spec, "timing.json": {"total": 90}, "comparison.json": report}
+            )
+            return self.upload(path, body, worker).status_code
+
+        self.assertEqual(send(data | {"matched_serial": False}), 422)
+        self.assertEqual(send(data | {"summary": {}}), 422)
+        for field, wrong in (("pixels", "0" * 64), ("reused", True), ("gpu_s", -1), ("frame", 1)):
+            broken = json.loads(proof.read_bytes())
+            broken["trials"][2]["chunks"][0]["rows"][0][field] = wrong
+            self.assertEqual(send(broken), 422)
+        self.assertEqual(send(data), 200)
+        self.assertEqual(send(data), 409)
+        self.assertEqual(self.api.get("/v1/jobs/" + job, headers=self.editor).status_code, 200)

@@ -20,7 +20,7 @@ class Job(BaseModel):
     version: Literal[1]
     worker: str = Field(pattern=r"^[A-Za-z0-9_-]{1,63}$")
     engine: str = Field(pattern=r"^[0-9a-f]{40}$")
-    operation: Literal["preview", "sequence", "production"]
+    operation: Literal["preview", "sequence", "production", "benchmark"]
     project: str | None
     frames: list[int]
     width: int = Field(ge=160, le=16384, multiple_of=2)
@@ -34,6 +34,16 @@ class Job(BaseModel):
             if p.is_file() and p != folder / "job.json"
         }
         check(actual == self.files, "input hashes differ")
+        if self.operation == "benchmark":
+            check(
+                self.frames == []
+                and self.project is None
+                and not self.files
+                and self.width == 1920
+                and self.samples == 2,
+                "invalid fixed benchmark",
+            )
+            return
         check(len(self.frames) == 2 and 0 <= self.frames[0] < self.frames[1], "invalid range")
         if self.operation == "production":
             check(
@@ -59,11 +69,35 @@ class Job(BaseModel):
             check(project["library"]["digest"], "missing Library lock")
 
 
+def main_revision():
+    return subprocess.check_output(
+        [
+            "git",
+            "ls-remote",
+            "--exit-code",
+            "https://github.com/naiduasn/Aether.git",
+            "refs/heads/main",
+        ],
+        text=True,
+        timeout=60,
+    ).split()[0]
+
+
 def snapshot(args, archive):
     op = args.operation
     files = {}
     frames = [int(n) for n in args.frames.split(":")] if args.frames is not None else None
-    if op != "production":
+    if op == "benchmark":
+        check(
+            frames is None
+            and args.project is None
+            and args.instruments is None
+            and args.width is None
+            and args.samples == 2,
+            "benchmark takes only --worker",
+        )
+        frames = []
+    elif op != "production":
         check(args.project is not None, "provide a project JSON file")
         source = args.project.resolve(strict=True)
         files["project/" + source.name] = source
@@ -104,20 +138,12 @@ def snapshot(args, archive):
         version=1,
         operation=op,
         worker=args.worker,
-        engine=subprocess.check_output(
-            [
-                "git",
-                "ls-remote",
-                "--exit-code",
-                "https://github.com/naiduasn/Aether.git",
-                "refs/heads/main",
-            ],
-            text=True,
-            timeout=60,
-        ).split()[0],
+        engine=main_revision(),
         frames=frames,
-        project=source.name if op != "production" else None,
-        width=args.width if args.width is not None else (1920 if op == "production" else 960),
+        project=source.name if op in ("preview", "sequence") else None,
+        width=args.width
+        if args.width is not None
+        else (1920 if op in ("production", "benchmark") else 960),
         samples=args.samples,
         files={k: sha(v) for k, v in files.items()},
     )
@@ -130,6 +156,12 @@ def snapshot(args, archive):
 
 def verify(folder, spec):
     check(load(folder / "farm.json") == spec, "wrong job manifest")
+    if spec["operation"] == "benchmark":
+        from .benchmark import verify_report
+
+        verify_report(folder)
+        return
+    check(not (folder / "comparison.json").exists(), "unexpected benchmark report")
     receipt = load(folder / "receipt.json")
     check(load(folder / "timing.json")["total"] >= 0, "invalid timing")
     video = sha(folder / "movie.mp4")

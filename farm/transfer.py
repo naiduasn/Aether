@@ -52,6 +52,7 @@ def unpack(archive, folder, result=False):
                     str(path)
                     in {
                         "movie.mp4",
+                        "comparison.json",
                         "receipt.json",
                         "timing.json",
                         "frames.json",

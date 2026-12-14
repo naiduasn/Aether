@@ -17,7 +17,7 @@ def commands(parser, group):
     group.add_parser("editor").add_argument("output", type=Path)
     group.add_parser("jobs")
     submit = group.add_parser("submit")
-    submit.add_argument("operation", choices=("preview", "sequence", "production"))
+    submit.add_argument("operation", choices=("preview", "sequence", "production", "benchmark"))
     submit.add_argument("project", nargs="?", type=Path)
     submit.add_argument("--worker", required=True)
     submit.add_argument("--frames", help="absolute first:stop, exclusive stop")
@@ -66,4 +66,7 @@ def run(args):
             unpack(path, folder, result=True)
             verify(folder, load(folder / "farm.json"))
             folder.rename(args.output)
-        print(args.output / "movie.mp4")
+        print(
+            args.output
+            / ("comparison.json" if (args.output / "comparison.json").is_file() else "movie.mp4")
+        )

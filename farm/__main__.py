@@ -17,6 +17,7 @@ import uvicorn
 from . import editor
 from .model import GIB, TOOLS
 from .registry import Registry, app
+from .upgrade import MODULES
 
 
 def initialize(root, host, port):
@@ -120,14 +121,7 @@ authorityKeyIdentifier = keyid:always
 
 def worker_files(archive, base):
     src = Path(__file__).parent
-    for filename in (
-        "__init__.py",
-        "worker.py",
-        "probe.py",
-        "probe.mm",
-        "render.py",
-        "transfer.py",
-    ):
+    for filename in MODULES:
         archive.write(src / filename, base + "farm/" + filename)
     for launcher in (
         "Start-Worker.command",
@@ -179,6 +173,9 @@ def main():
     bundle = commands.add_parser("package")
     bundle.add_argument("name")
     bundle.add_argument("output", type=Path)
+    commands.add_parser(
+        "upgrade-worker", help="request an idle worker update to current main"
+    ).add_argument("name")
     commands.add_parser("revoke").add_argument("name")
     workers = commands.add_parser("workers")
     workers.add_argument("--json", action="store_true")
@@ -236,6 +233,14 @@ def main():
             if args.output.exists():
                 parser.error("choose a new zip path")
             package(root, registry, config, args.name, args.output)
+        elif args.action == "upgrade-worker":
+            from .bundle import main_revision
+
+            revision = main_revision()
+            registry.request_upgrade(args.name, revision)
+            print(
+                f"Requested {revision} for {args.name}. Check workers --json for worker_revision."
+            )
         elif args.action == "revoke":
             registry.revoke(args.name)
             print(f"Revoked {args.name}")

@@ -25,6 +25,19 @@ class Registry:
                 name TEXT PRIMARY KEY, invitation TEXT UNIQUE, credential TEXT UNIQUE,
                 seen REAL, report TEXT, revoked INTEGER NOT NULL DEFAULT 0)""")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS worker_upgrades(
+                name TEXT PRIMARY KEY, revision TEXT NOT NULL, request_id TEXT NOT NULL)""")
+
+    def request_upgrade(self, name, revision):
+        row = self.workers(name)[0]
+        if row["state"] != "online" or "worker_revision" not in row["report"]["tools"]:
+            raise ValueError("need an online render worker with the self-update installer")
+        with closing(self.connect()) as db:
+            db.execute(
+                "INSERT OR REPLACE INTO worker_upgrades VALUES(?,?,?)",
+                (name, revision, secrets.token_hex(16)),
+            )
+
     def connect(self):
         db = sqlite3.connect(self.path, isolation_level=None)
         db.row_factory = sqlite3.Row
@@ -68,12 +81,19 @@ class Registry:
             ).fetchone()
         if row is None:
             raise PermissionError("invalid, consumed or revoked worker identity")
+        if report.tools.get("worker_revision"):
+            with closing(self.connect()) as db:
+                db.execute(
+                    "DELETE FROM worker_upgrades WHERE name=? AND revision=?",
+                    (row["name"], report.tools["worker_revision"]),
+                )
         return row["name"]
 
     def workers(self, name=None, disk_bytes=GIB, memory_bytes=1):
         if disk_bytes <= 0 or memory_bytes <= 0:
             raise ValueError("requirements must be positive")
         with closing(self.connect()) as db:
+            upgrades = {r["name"]: dict(r) for r in db.execute("SELECT * FROM worker_upgrades")}
             rows = db.execute(
                 "SELECT name, seen, report, revoked FROM workers WHERE ? IS NULL OR name=? ORDER BY name",
                 (name, name),
@@ -99,6 +119,7 @@ class Registry:
             result.append(
                 {
                     "name": row["name"],
+                    **({"upgrade": upgrades[row["name"]]} if row["name"] in upgrades else {}),
                     "state": state,
                     "seen": row["seen"],
                     "report": report.model_dump() if report else None,

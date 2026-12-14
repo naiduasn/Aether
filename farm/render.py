@@ -105,6 +105,19 @@ def run_job(args, work, spec):
         files = ["receipt.json", "timing.json"]
         if op == "sequence":
             files.append("frames.json")
+    elif op == "benchmark":
+        check(
+            spec["frames"] == []
+            and spec["width"] == 1920
+            and spec["samples"] == 2
+            and spec["project"] is None
+            and spec["files"] == {},
+            "invalid benchmark",
+        )
+        run("make", "-B", "build/core")
+        run(args.production_python, "-m", "examples.integration.benchmark", out)
+        (out / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
+        files = ["comparison.json", "timing.json"]
     elif op == "production":
         # Keep the recoverable cache on this worker. Return the verified log and silent excerpt.
         first, stop = spec["frames"]
@@ -172,7 +185,8 @@ def run_job(args, work, spec):
     if args.library:
         check(head(args.library) == library_revision, "Library changed during render")
     with zipfile.ZipFile(work / "result.zip", "x") as archive:
-        archive.write(movie, "movie.mp4")
+        if op != "benchmark":
+            archive.write(movie, "movie.mp4")
         for name in files:
             archive.write(out / name, name)
         archive.writestr("farm.json", json.dumps(spec))

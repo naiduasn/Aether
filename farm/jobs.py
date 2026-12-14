@@ -48,7 +48,8 @@ def inspect(path, spec=None):
             job.validate_inputs(folder)
             return job
         verify(folder, spec)
-        decode(folder, spec)
+        if spec["operation"] != "benchmark":
+            decode(folder, spec)
     except (
         ValueError,
         TypeError,
@@ -61,6 +62,16 @@ def inspect(path, spec=None):
         subprocess.SubprocessError,
     ) as exc:
         raise HTTPException(422, f"invalid bundle: {str(exc)[:300]}") from None
+
+
+def benchmark_ready(status):
+    report = status["report"]
+    return (
+        not status["blocked"]["production"]
+        and report["power"] == "ac"
+        and report["free"] >= 2 * 1024**3
+        and report["tools"].get("gpu_benchmark") == "1"
+    )
 
 
 def install(api, registry):
@@ -126,6 +137,12 @@ def install(api, registry):
                     404,
                     "worker unavailable",
                 )
+                if spec.operation == "benchmark":
+                    require(
+                        benchmark_ready(registry.workers(spec.worker)[0]),
+                        409,
+                        "need an online benchmark worker on AC with 2 GiB free and production tools",
+                    )
                 db.execute(
                     "INSERT INTO jobs(id,worker,spec,state,input_hash) VALUES(?,?,?,'queued',?)",
                     (job, spec.worker, spec.model_dump_json(), checksum),
@@ -167,7 +184,13 @@ def install(api, registry):
                 "SELECT * FROM jobs WHERE worker=? AND state='queued' ORDER BY rowid", (name,)
             ):
                 spec = json.loads(row["spec"])
-                profile = "production" if spec["operation"] == "production" else "preview"
+                if spec["operation"] == "benchmark" and (
+                    request.headers.get("gpu-benchmark") != "1" or not benchmark_ready(status)
+                ):
+                    continue
+                profile = (
+                    "production" if spec["operation"] in ("production", "benchmark") else "preview"
+                )
                 if status["blocked"][profile] or (
                     profile == "preview" and request.headers.get("library") != "1"
                 ):
