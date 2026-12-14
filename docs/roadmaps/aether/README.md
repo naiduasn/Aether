@@ -135,6 +135,8 @@ Deliver the film, a 10-bit viewing copy, reproducible settings and a checker tha
 
 **Proof** — Complete the target cut unattended within ten hours. Demonstrate recovery from a separate forced interruption and verify frame cadence, audio sync and the final encoded image.
 
+[First contact in HEVC Main 10](../../../examples/integration/DELIVERY.md) checks twelve consecutive graded EXRs against the decoded picture and exact stereo interval. The full delivery proof remains open. Deferred work continues in [#28](https://github.com/naiduasn/Aether/issues/28), [#29](https://github.com/naiduasn/Aether/issues/29), [#30](https://github.com/naiduasn/Aether/issues/30) and [#31](https://github.com/naiduasn/Aether/issues/31).
+
 ## Deferred
 
 Treat the waterfall as a separate feasibility study. Keep the underwater passage brief for the first cut. Revisit native 4K path tracing after the measured budget supports it. General physics, mesh import, a scene graph and a custom denoiser need a demonstrated production use before entering the schedule.
