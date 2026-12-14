@@ -174,14 +174,58 @@ def publish_frame(path, pixels, w, h, channels=linear.RGB):
 def cached(path, record, key, w, h):
     try:
         saved = json.loads(record.read_bytes())
-        if saved["key"] != key:
+        seal = saved.pop("seal")
+        if seal != digest(encode(saved)) or encode(saved["key"]) != encode(key):
             return None
         pixels, checksum = linear.read(path, w, h, key["channels"])
         if saved["sha256"] == checksum and saved["pixels"] == digest(pixels):
             return saved
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError):
         pass
     return None
+
+
+def recover(output, inputs, provenance, identity, layout, payload, *, ramp=(0, 1), volume=False):
+    """Commit one immutable frame, or verify its complete EXR before reuse."""
+    frame, w, h = inputs["frame"], inputs["width"], inputs["height"]
+    folder = output / digest(encode(inputs))
+    folder.mkdir(parents=True, exist_ok=True)
+    path, record = folder / "linear.exr", folder / "frame.json"
+    saved = cached(path, record, inputs, w, h)
+    reused = saved is not None
+    if not reused:
+        fps = pair(inputs["fps"])
+        header = struct.pack(
+            "<12I4d2I",
+            w, h, frame, inputs["seed"], inputs["spp"], provenance["batch"],
+            fps.numerator, fps.denominator, *layout,
+            float(Fraction(inputs["shutter"])), inputs.get("camera", 0), *ramp,
+            len(inputs["channels"]), inputs.get("bounces", 0),
+        )
+        command = [HOST, "--volume"] if volume else [HOST]
+        result = subprocess.check_output(command, input=b"".join((header, *payload)))
+        if not result.startswith(identity) or digest(HOST.read_bytes()) != inputs["host"]:
+            raise ValueError("renderer changed during render")
+        pixels = memoryview(result)[len(identity) :]
+
+        checksum = publish_frame(path, pixels, w, h, inputs["channels"])
+        saved = {
+            "key": inputs,
+            "sha256": checksum,
+            "pixels": digest(pixels),
+            "created": provenance,
+        }
+        publish_json(record, dict(saved, seal=digest(encode(saved))))
+    receipt = {
+        "frame": frame,
+        "key": folder.name,
+        "reused": reused,
+        "pixels": saved["pixels"],
+        "sha256": saved["sha256"],
+        "provenance": provenance,
+    }
+    publish_json(folder / (digest(encode(provenance)) + ".json"), receipt)
+    return receipt
 
 
 def run(args):
@@ -205,56 +249,12 @@ def run(args):
         "range": [args.start, args.end],
     }
     encode(provenance)
-    w, h = args.width, args.height
     for frame in range(args.start, args.end):
         state, ramp = visual(frame, fps, args.shutter, a, b, doc["cues"][name])
         limit = next((s["bounces"] for s in segments if frame < s["end"]), 0)
         inputs = dict(key, frame=frame, visual=state, bounces=limit)
-        folder = args.output / digest(encode(inputs))
-        folder.mkdir(parents=True, exist_ok=True)
-        path, record = folder / "linear.exr", folder / "frame.json"
-        saved = cached(path, record, inputs, w, h)
-        reused = saved is not None
-        if not reused:
-            request = struct.pack(
-                "<12I4d2I",
-                w,
-                h,
-                frame,
-                args.seed,
-                args.spp,
-                args.batch,
-                fps.numerator,
-                fps.denominator,
-                *layout,
-                float(args.shutter),
-                args.camera,
-                *ramp,
-                len(key["channels"]),
-                limit,
-            )
-            result = subprocess.check_output([HOST], input=request + payload)
-            if not result.startswith(identity) or digest(HOST.read_bytes()) != key["host"]:
-                raise ValueError("renderer changed during render")
-            pixels = memoryview(result)[len(identity) :]
 
-            checksum = publish_frame(path, pixels, w, h, key["channels"])
-            saved = {
-                "key": inputs,
-                "sha256": checksum,
-                "pixels": digest(pixels),
-                "created": provenance,
-            }
-            publish_json(record, saved)
-        receipt = {
-            "frame": frame,
-            "key": folder.name,
-            "reused": reused,
-            "pixels": saved["pixels"],
-            "sha256": saved["sha256"],
-            "provenance": provenance,
-        }
-        publish_json(folder / (digest(encode(provenance)) + ".json"), receipt)
+        receipt = recover(args.output, inputs, provenance, identity, layout, (payload,), ramp=ramp)
         print(json.dumps(receipt), flush=True)
 
 

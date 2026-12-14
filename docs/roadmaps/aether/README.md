@@ -127,7 +127,7 @@ Assemble the continuous journey using Director's frame ranges. Report the frame 
 **Carry forward in 0.8**
 - Review the three cloud brightness surges at 988–994, 999–1004 and 1007–1010 around thunder. Listening and artistic approval remain open.
 - Reduce I/O variance on verified reuse and measure more picture edits against 20 s.
-- Move the preview segments onto Core’s float32, EXR and resume path and measure production costs before committing to the overnight budget.
+- [Core now renders selected frames of all three segments](../../../examples/integration/LINEAR.md) into recoverable float32 EXRs. Check temporal quality, the full overlaps and sustained throughput before choosing a sample count or committing to the overnight budget.
 
 ### 1.0 · Production
 

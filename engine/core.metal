@@ -41,7 +41,11 @@ float3 shade(Sample s, texture2d<float> texture, device const float* data, uint 
 #endif
 
 kernel void render(device float* out [[buffer(0)]], constant Pass& p [[buffer(1)]],
+#ifdef CORE_VOLUME
+                   constant CORE_PARAMS& data [[buffer(2)]], texture3d<float> tex [[texture(0)]],
+#else
                    device const float* data [[buffer(2)]], texture2d<float> tex [[texture(0)]],
+#endif
                    uint2 pos [[thread_position_in_grid]]) {
     uint pixel = pos.y*p.width + pos.x;
     // Planar B,G,R within each scanline, matching the lossless file layout.
@@ -67,6 +71,8 @@ kernel void render(device float* out [[buffer(0)]], constant Pass& p [[buffer(1)
         normal += hit.normal;
         albedo += hit.albedo;
         sum += hit.rgb;
+#elif defined(CORE_VOLUME)
+        sum += shadeVolume(data, tex, s.uv * (float(p.height) / p.width));
 #else
         sum += shade(s,tex,data,p.floats);
 #endif

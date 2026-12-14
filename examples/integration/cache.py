@@ -59,6 +59,11 @@ def host_sources():
     return [checksum(CINEMA / p) for p in shlex.split(deps.replace("\\\n", " "))[1:]]
 
 
+def scene(name, model):
+    extra = source(model) if name == "motion" else shader() if name == "world" else ""
+    return "#define REFLECTION_STEPS 600\n" + extra
+
+
 def inputs(stage, cut):
     """Materialize exactly what Metal will read in a fresh scratch directory."""
     plan = ranges(cut)
@@ -79,10 +84,7 @@ def inputs(stage, cut):
     result = {}
     for name, (first, stop, end) in plan.items():
         folder = stage / name
-        extra = (
-            source(model) if name == "motion" else shader() if name == "world" else ""
-        )
-        prepare(folder, "#define REFLECTION_STEPS 600\n" + extra)
+        prepare(folder, scene(name, model))
         result[name] = dict(
             shared,
             part=name,
