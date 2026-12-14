@@ -1,6 +1,7 @@
 """The Last Drop opening without music: a quiet leaf, the falling bead and its stream impact, on the Cinema clock.
 
-Cues come from the bead's path in the Cinema export (`python3 -S run.py export DIR`), checked against its sidecar:
+For Motion, pass trajectory.json to render from the checked centroid path and its first-touch marker.
+For the original clay proof, cues come from the bead's path in the Cinema export (`python3 -S run.py export DIR`), checked against its sidecar:
   leaf.release  sample 384,000  last knot before the bead starts to fall (knot 384, 8 s)
   bead.contact  sample 518,000  first knot with the bead's underside at or below the water (knot 518)
   centre        sample 528,000  drop.impact marker, the centre reaching the water: the music's landing, no Foley
@@ -14,6 +15,7 @@ import hashlib
 import io
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -42,9 +44,17 @@ PARAMS = {
 
 
 def cues(motion):
-    """Release, contact and centre samples and per-sample slide and fall speeds (m/s) from motion.json."""
+    """Release, contact and centre samples and per-sample slide and fall speeds (m/s) from Cinema or Motion."""
+    if Path(motion).name == "trajectory.json":
+        # Opt-in Motion take. Keep the original Cinema proof independent.
+        sys.path.insert(0, str(HERE.parents[1]))
+        try:
+            from examples.motion.trajectory import foley_cues
+        finally:
+            sys.path.pop(0)
+        return foley_cues(Path(motion).parent, SECONDS)
     if Path(motion).name != "motion.json":
-        raise ValueError("expected the Cinema export motion.json")
+        raise ValueError("expected Cinema motion.json or Motion trajectory.json")
     m = checked_motion(Path(motion).parent)
     iv = m["paths"]["drop"]["intervals"]
     knots = np.array([iv[0][2]] + [i[3] for i in iv])
@@ -328,7 +338,7 @@ def prove(motion, clips=None, music=True):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("motion", type=Path, help="motion.json from `python3 -S run.py export DIR`")
+    ap.add_argument("motion", type=Path, help="Cinema motion.json or Motion trajectory.json")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", type=Path, help="write the mix and float32 stems with this prefix")
     ap.add_argument("--prove", type=Path, help="write the report's clips here and print the report")
@@ -341,6 +351,8 @@ def main():
 
 def render(args):
     if args.prove:
+        if args.motion.name != "motion.json":
+            raise ValueError("--prove compares the original Cinema take only")
         print(json.dumps(prove(args.motion, args.prove), indent=1))
         return
     stems = build(cues(args.motion), args.seed)
