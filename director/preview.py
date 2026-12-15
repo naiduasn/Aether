@@ -407,6 +407,9 @@ def main(argv=None):
             raise ValueError("invalid dimensions, sample count or shutter")
         if a.backend is not None and "cartoon" not in project:
             raise ValueError("--backend applies to cartoon projects")
+        if "cartoon" in project and not a.check and not a.lock:  # a missing backend fails before any output
+            from . import cartoon_backend
+            backend_id = cartoon_backend.identity(a.backend or cartoon_backend.DEFAULT)
         pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks,
                                         aspect=aspect, samples=a.samples, shutter=a.shutter)
         if result["schedule"].get("frames", frames) != frames:
@@ -443,12 +446,7 @@ def main(argv=None):
         metal_check(scene)
         engine = build()
     else:
-        from . import cartoon_backend
-        try:
-            engine = cartoon_backend.identity(a.backend or cartoon_backend.DEFAULT)
-        except ValueError as e:
-            print(f"invalid: {e}", file=sys.stderr)
-            return 2
+        engine = backend_id
     lap("metal_and_build", t)
     t = time.monotonic()
     from resonance import pcm_sha256, write
