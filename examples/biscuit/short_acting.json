@@ -1,0 +1,655 @@
+{
+ "actions": [
+  {
+   "actor": "juniper",
+   "at": "spot_j",
+   "drawings": {
+    "eyes": "eyes_down"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 38,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 3,
+    "frames": 8
+   },
+   "until": 64
+  },
+  {
+   "actor": "milo",
+   "at": "spot_m",
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 48
+  },
+  {
+   "actor": "milo",
+   "at": 48,
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 62
+  },
+  {
+   "actor": "milo",
+   "at": 62,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 104
+  },
+  {
+   "actor": "milo",
+   "at": 64,
+   "joints": {
+    "body": {
+     "angle": 4
+    },
+    "brow": {
+     "y": -3
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 106,
+   "joints": {
+    "body": {
+     "angle": 0
+    },
+    "brow": {
+     "y": 0
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 66,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 124
+  },
+  {
+   "actor": "juniper",
+   "at": 80,
+   "joints": {
+    "brow": {
+     "y": -3
+    },
+    "ear_l": {
+     "angle": -8,
+     "y": 2
+    },
+    "ear_r": {
+     "angle": 8,
+     "y": 2
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 128,
+   "joints": {
+    "body": {
+     "angle": 4
+    },
+    "head": {
+     "angle": 4
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 134,
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 150,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 4,
+    "frames": 8
+   },
+   "until": 236
+  },
+  {
+   "actor": "juniper",
+   "at": 170,
+   "joints": {
+    "body": {
+     "angle": 0
+    },
+    "brow": {
+     "y": 0
+    },
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 126,
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 182
+  },
+  {
+   "actor": "milo",
+   "at": "shrug",
+   "beat": "nod",
+   "intensity": 0.7,
+   "drop": [
+    "head",
+    "eyes"
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 168,
+   "joints": {
+    "ear_l": {
+     "angle": -10,
+     "y": -2
+    },
+    "ear_r": {
+     "angle": -6,
+     "y": -2
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 182,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 240
+  },
+  {
+   "actor": "milo",
+   "at": 210,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 190,
+   "joints": {
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": "eyes_shut",
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 248,
+   "drawings": {
+    "eyes": "eyes_closed"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 246,
+   "joints": {
+    "head": {
+     "angle": -6
+    },
+    "brow": {
+     "y": -4
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 290,
+   "joints": {
+    "head": {
+     "angle": -3
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 300,
+   "joints": {
+    "head": {
+     "angle": -7
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 244,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 270
+  },
+  {
+   "actor": "juniper",
+   "at": 256,
+   "beat": "listen",
+   "intensity": 1.0,
+   "drop": [
+    "head",
+    "eyes"
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 300,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 404
+  },
+  {
+   "actor": "juniper",
+   "at": 316,
+   "joints": {
+    "body": {
+     "angle": -7
+    },
+    "tail": {
+     "angle": -8
+    }
+   },
+   "frames": 24,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 344,
+   "joints": {
+    "brow": {
+     "y": -4,
+     "angle": -8
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 330,
+   "joints": {
+    "brow": {
+     "y": -2
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 316,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 398,
+   "joints": {
+    "brow": {
+     "y": 0,
+     "angle": 0
+    },
+    "tail": {
+     "angle": 6
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 406,
+   "joints": {
+    "head": {
+     "angle": -4
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 420,
+   "joints": {
+    "head": {
+     "angle": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 418,
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 446,
+   "drawings": {
+    "eyes": "eyes_front"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 446,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 460,
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": "eyes_open",
+   "drawings": {
+    "eyes": "eyes_front"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 460,
+   "joints": {
+    "brow": {
+     "y": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 464,
+   "drawings": {
+    "mouth": "mouth_rest"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": "look_paw",
+   "gaze": {
+    "target": {
+     "part": "milo.paw_l"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 486
+  },
+  {
+   "actor": "milo",
+   "at": 494,
+   "gaze": {
+    "target": {
+     "part": "milo.paw_l"
+    },
+    "lead": 1,
+    "frames": 3
+   },
+   "until": "take"
+  },
+  {
+   "actor": "milo",
+   "at": "take",
+   "beat": "surprise",
+   "intensity": 1.2
+  },
+  {
+   "actor": "milo",
+   "at": "to_her",
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 4,
+    "frames": 14
+   },
+   "until": 620
+  },
+  {
+   "actor": "milo",
+   "at": 536,
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 536,
+   "joints": {
+    "ear_l": {
+     "angle": -14,
+     "y": 3
+    },
+    "ear_r": {
+     "angle": -10,
+     "y": 3
+    },
+    "brow": {
+     "y": 1,
+     "angle": 10
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 560,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 719
+  },
+  {
+   "actor": "juniper",
+   "at": 622,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 640,
+   "joints": {
+    "brow": {
+     "y": -3
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": "sigh",
+   "beat": "sigh",
+   "intensity": 1.0,
+   "drop": [
+    "head",
+    "eyes"
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 680,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 666,
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 676,
+   "drawings": {
+    "eyes": "eyes_front"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": "smile",
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 680,
+   "joints": {
+    "brow": {
+     "y": -5
+    },
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 6,
+   "ease": "back_out"
+  },
+  {
+   "actor": "milo",
+   "at": 700,
+   "joints": {
+    "head": {
+     "angle": 2
+    }
+   },
+   "frames": 4,
+   "ease": "sine_in_out"
+  }
+ ]
+}

@@ -1,0 +1,522 @@
+{
+ "cartoon": 1,
+ "title": "Quite calmly",
+ "fps": 24,
+ "sample_rate": 48000,
+ "duration_s": 30,
+ "time_unit": "source_frame",
+ "description": "1.4E. A 30-second park scene: Milo lectures Juniper about eating muffins calmly, eyes shut, and she takes the muffin from his paw. Shared blocking only; short_acting.json adds the directed acting.",
+ "canvas": {
+  "width": 960,
+  "height": 540,
+  "background": "#cde8f2"
+ },
+ "refs": {
+  "room": "sets/park_tea@1",
+  "milo": "cast/milo_listener@1",
+  "juniper": "cast/juniper_listener@1",
+  "muffin_left": "props/muffin_left@1",
+  "muffin_right": "props/muffin_right@1",
+  "muffin_left_bite_1": "props/muffin_left_bite_1@1",
+  "muffin_left_bite_2": "props/muffin_left_bite_2@1",
+  "muffin_right_bite_1": "props/muffin_right_bite_1@1",
+  "muffin_right_bite_2": "props/muffin_right_bite_2@1",
+  "milo_one_left": "dialogue/milo_one_left@1",
+  "juniper_couldnt": "dialogue/juniper_couldnt@1",
+  "milo_calmly": "dialogue/milo_calmly@1",
+  "juniper_so_glad": "dialogue/juniper_so_glad@1",
+  "juniper_look_happy": "dialogue/juniper_look_happy@1"
+ },
+ "props": {
+  "muffin_left": "room.stand_top",
+  "muffin_right": "room.stand_top",
+  "muffin_left_bite_1": "room.stand_top",
+  "muffin_left_bite_2": "room.stand_top",
+  "muffin_right_bite_1": "room.stand_top",
+  "muffin_right_bite_2": "room.stand_top"
+ },
+ "cues": {
+  "m_1": 9,
+  "m_2": 17,
+  "m_stop": 25,
+  "j_1": 11,
+  "j_2": 21,
+  "j_3": 31,
+  "j_stop": 41,
+  "spot_j": 32,
+  "spot_m": 28,
+  "one_left": 70,
+  "cut_two": 120,
+  "couldnt": 132,
+  "shrug": 166,
+  "pickup": 198,
+  "lift": 206,
+  "cut_lecture": 240,
+  "eyes_shut": 246,
+  "calmly": 252,
+  "cut_steal": 372,
+  "reach_j": 378,
+  "steal": 392,
+  "bite": 414,
+  "swallow": 450,
+  "cut_empty": 456,
+  "eyes_open": 462,
+  "look_paw": 470,
+  "take": 500,
+  "to_her": 530,
+  "cut_payoff": 576,
+  "so_glad": 586,
+  "sigh": 624,
+  "look_happy": 652,
+  "smile": 682,
+  "button": 690
+ },
+ "camera": [
+  {
+   "at": 0,
+   "center": [
+    496,
+    330
+   ],
+   "zoom": 1.6
+  }
+ ],
+ "attachments": [
+  {
+   "prop": "muffin_left",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_right",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_left_bite_1",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_left_bite_2",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_right_bite_1",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_right_bite_2",
+   "from": "room.stand_top",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  },
+  {
+   "prop": "muffin_left",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_right",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_left_bite_1",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_left_bite_2",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_right_bite_1",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_right_bite_2",
+   "from": "milo.paw_l",
+   "to": "juniper.paw_l",
+   "at": "steal"
+  },
+  {
+   "prop": "muffin_right_bite_1",
+   "from": "juniper.paw_l",
+   "to": "juniper.cheek",
+   "at": "bite"
+  }
+ ],
+ "actions": [
+  {
+   "actor": "milo",
+   "at": 0,
+   "pose": "stand",
+   "joints": {
+    "root": {
+     "x": 396,
+     "y": 470
+    }
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 0,
+   "breath": {
+    "angle": 0.5,
+    "every": 60
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 1,
+   "walk": {
+    "to_x": 444,
+    "every": 8,
+    "sync": [
+     "m_1",
+     "m_2",
+     "m_stop"
+    ]
+   },
+   "until": "m_stop"
+  },
+  {
+   "actor": "juniper",
+   "at": 0,
+   "pose": "stand",
+   "joints": {
+    "root": {
+     "x": 648,
+     "y": 470
+    }
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 0,
+   "breath": {
+    "angle": 0.6,
+    "every": 52
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 1,
+   "walk": {
+    "to_x": 552,
+    "every": 10,
+    "sync": [
+     "j_1",
+     "j_2",
+     "j_3",
+     "j_stop"
+    ]
+   },
+   "until": "j_stop"
+  },
+  {
+   "actor": "milo",
+   "at": 66,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     474,
+     386
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 104,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     458,
+     404
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 128,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     544,
+     380
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 172,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     548,
+     404
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 186,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "room.stand_top",
+     "offset": [
+      0,
+      -5
+     ]
+    }
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": "lift",
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     486,
+     350
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": "reach_j",
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "milo.paw_l",
+     "at": "steal",
+     "offset": [
+      5,
+      -1
+     ]
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 376,
+   "joints": {
+    "body": {
+     "angle": -12
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 400,
+   "joints": {
+    "body": {
+     "angle": 0
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 396,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     528,
+     332
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": "bite",
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 420,
+   "drawings": {
+    "mouth": "mouth_b"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 424,
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 428,
+   "drawings": {
+    "mouth": "mouth_b"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 432,
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 436,
+   "drawings": {
+    "mouth": "mouth_b"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 440,
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 420,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     538,
+     372
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 246,
+   "joints": {
+    "body": {
+     "angle": -3
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 330,
+   "joints": {
+    "head": {
+     "angle": -5
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 460,
+   "joints": {
+    "head": {
+     "angle": 0
+    },
+    "body": {
+     "angle": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 540,
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     458,
+     400
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 40,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 140,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 230,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 600,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 60,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 196,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 360,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 470,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 640,
+   "blink": 3
+  }
+ ]
+}
