@@ -214,5 +214,22 @@ class Runtime(unittest.TestCase):
                 self.assertIn(b"invalid", out.stderr)
 
 
+@unittest.skipIf(MISSING, f"no ThorVG runtime: {MISSING}")
+class MidStream(unittest.TestCase):
+    def test_scene_error_after_first_frame_is_not_a_short_success(self):
+        pic, real = picture(), cartoon.evaluate
+
+        def evaluate(p, frame):
+            if frame == 1:
+                raise ValueError("boom")
+            return real(p, frame)
+
+        with mock.patch.object(cartoon, "evaluate", evaluate):
+            with self.assertRaisesRegex(ValueError, "boom"):
+                list(tv.rgba_frames(pic, 96, 54, [0, 1, 2]))
+            with tempfile.TemporaryFile() as out, self.assertRaisesRegex(ValueError, "boom"):
+                tv.render(pic, 96, 54, [0, 1, 2], out)
+
+
 if __name__ == "__main__":
     unittest.main()

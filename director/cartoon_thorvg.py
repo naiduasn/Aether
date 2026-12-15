@@ -182,21 +182,28 @@ def frames_of(picture, first, end):
     return range(first, end)
 
 
-def feed(proc, chunks):
+def feed(proc, chunks, errors):
+    """Write the scene; a scene error kills the adapter so no partial stream can pass as complete."""
     try:
         for chunk in chunks:
             proc.stdin.write(chunk)
         proc.stdin.close()
-    except (BrokenPipeError, ValueError):  # the adapter refused the scene; its exit status says why
+    except BrokenPipeError:  # the adapter refused the scene; its exit status says why
         pass
+    except Exception as e:  # noqa: BLE001 - re-raised by the caller
+        errors.append(e)
+        proc.kill()
 
 
 def render(picture, width, height, frames, stdout):
     """Stream the scene into the adapter, whose RGBA8 goes straight to the stdout file."""
     binary, _ = runtime()
     chunks = scene(picture, width, height, list(frames))
+    errors = []
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=stdout) as proc:
-        feed(proc, chunks)
+        feed(proc, chunks, errors)
+    if errors:
+        raise errors[0]
     if proc.returncode:
         raise ValueError(f"ThorVG adapter exited {proc.returncode}")
 
@@ -209,7 +216,8 @@ def rgba_frames(picture, width, height, frames):
     next(chunks)  # validate the picture and size before starting the adapter
     chunks = scene(picture, width, height, frames)
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-        writer = threading.Thread(target=feed, args=(proc, chunks), daemon=True)
+        errors = []
+        writer = threading.Thread(target=feed, args=(proc, chunks, errors), daemon=True)
         writer.start()
         for _ in frames:
             data = proc.stdout.read(size)
@@ -218,6 +226,8 @@ def rgba_frames(picture, width, height, frames):
             yield data
         rest = proc.stdout.read()
         writer.join()
+    if errors:
+        raise errors[0]
     if proc.returncode or len(data) != size or rest:
         raise ValueError(f"ThorVG adapter exited {proc.returncode} with a short or long frame stream")
 
