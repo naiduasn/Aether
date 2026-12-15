@@ -1,0 +1,71 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "John Fricker (as Algernon), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 3, catalog 6346, 2012), Act II, https://archive.org/download/importanceofbeingearnest_1205_librivox/importanceofbeingearnest_2_wilde.mp3 (sha256 5cecaf649393883c72cc9e03ffcb45abab889c3fb971ac529c68350b1e159a47). Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 52:42.145-52:44.080, 48 kHz samples 151782960-151875840 (Algernon)."
+ },
+ "speaker": "milo",
+ "script": "There is still one muffin left.",
+ "audio": "1.wav",
+ "audio_sha256": "1477b053d91980e2457aa5f88029ee83437806471828843a717e250a92dee012",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [
+    0,
+    "X"
+   ],
+   [
+    1440,
+    "B"
+   ],
+   [
+    3840,
+    "C"
+   ],
+   [
+    9600,
+    "B"
+   ],
+   [
+    29760,
+    "F"
+   ],
+   [
+    39840,
+    "C"
+   ],
+   [
+    46560,
+    "A"
+   ],
+   [
+    53280,
+    "C"
+   ],
+   [
+    55200,
+    "A"
+   ],
+   [
+    59040,
+    "C"
+   ],
+   [
+    72000,
+    "A"
+   ],
+   [
+    75840,
+    "B"
+   ],
+   [
+    82080,
+    "X"
+   ]
+  ]
+ }
+}

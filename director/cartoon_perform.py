@@ -1,6 +1,6 @@
 """Opt-in Godot-solved performances for cartoon projects. See director/cartoon_perform.md.
 
-A performance file is a cartoon project whose `actions` may also hold high-level solver actions (walk, ik,
+A performance file is a cartoon project whose `actions` may also hold high-level solver actions (walk, ik, gaze,
 blink, breath) and Godot easing names. `bake` runs the pinned Godot 4.7.1 headless, with no drawing, on a
 data-only request. Godot solves the rig with Skeleton2D, TwoBoneIK, Jiggle, Tween easing and Curve2D paths.
 The solved joints become ordinary F0 actions, one per frame that changes, so every renderer and the Farm
@@ -31,7 +31,7 @@ FALL_SCRIPT = SCRIPT.with_name("fall.gd")
 SUBSTEPS = 10  # physics steps per film frame
 PASSES = 8  # contact solves stop when no request changes; refuse after this many
 PLACES = 2  # rounding of solved values: 0.01 degree or stage unit, so settled motion holds exactly
-SOLVER = ("walk", "ik", "blink", "breath")
+SOLVER = ("walk", "ik", "blink", "breath", "gaze")
 EASES = {"in", "out", "in_out", "out_in"}
 TRANS = {"linear", "sine", "quad", "cubic", "back", "elastic", "expo", "circ"}
 # Default spring tuning for the shared biped rig. Follow-through springs for Godot's SkeletonModification2DJiggle, tips in the parent's units.
@@ -45,6 +45,7 @@ BREATH = dict(angle=0.5, every=60)
 PREROLL = 48
 SETTLE = 0.3  # degrees (under 0.1 stage unit at an ear tip): a jiggle chain this close to its authored pose, with the root at rest, is settled
 INERTIA = 60.0  # Jiggle gravity per unit of root acceleration (stage units per frame squared)
+GAZE = dict(limit=20.0, lead=2, frames=4, amount=0.7)  # the head turns 70% of the way, clamped; the eyes lead it
 
 
 def ease(name, label):
@@ -199,7 +200,7 @@ def request(root, perf, actor=None, where=None):
     jiggle = [dict(j, tip=[j["tip"][0] * facing, j["tip"][1]]) for j in JIGGLE]
     arm["flip"] = ARM["flip"] == (facing > 0)
     locate = where and (lambda spec: where(spec, when({"at": spec["at"]}, cues, frames, f"{actor} path target")))
-    fk, steps, walk, ik, blinks, breath = {}, {}, None, [], [], None
+    fk, steps, walk, ik, blinks, breath, gazes = {}, {}, None, [], [], None, []
     for i, a in enumerate(perf["actions"]):
         label = f"actions[{i}]"
         if a["actor"] != actor:
@@ -274,6 +275,17 @@ def request(root, perf, actor=None, where=None):
             if not cartoon.positive(a["blink"]) or a["blink"] < 2 or at + a["blink"] > frames:
                 raise ValueError(f"{label}: a blink lasts at least two frames inside the shot")
             blinks.append([at, a["blink"]])
+        elif kind == ["gaze"]:
+            cartoon.keys(a, {"actor", "gaze", "until"}, {"at", "after", "offset_frames"}, label=label)
+            g = dict(GAZE, **cartoon.keys(a["gaze"], {"target"}, {"limit", "lead", "frames"}, label=f"{label} gaze"))
+            end = when({"at": a["until"]}, cues, frames, label)
+            if where is None:
+                raise ValueError(f"{label}: gaze tracks its target from the scene's solve, so it needs a contact scene")
+            if not (cartoon.finite(g["limit"], label) > 0 and type(g["lead"]) is int and g["lead"] >= 0
+                    and cartoon.positive(g["frames"]) and at + g["lead"] + g["frames"] <= end):
+                raise ValueError(f"{label}: gaze needs a positive limit and frames, and a lead and ease that fit before until")
+            gazes.append(dict(g, at=at, end=end, label=label,
+                              target=gaze_target(g["target"], figures, f"{label} gaze.target")))
         else:
             cartoon.keys(a, {"actor", "breath"}, {"at"}, label=label)
             if at != 0 or breath is not None:
@@ -284,6 +296,8 @@ def request(root, perf, actor=None, where=None):
                 raise ValueError(f"{label}: breath period must be positive")
     if walk is None:
         raise ValueError("a performance needs a walk action")
+    for g in sorted(gazes, key=lambda g: g["at"]):
+        gaze(g, actor, rig, facing, fk, steps, where)
     for rows in (*fk.values(), *steps.values()):
         rows.sort(key=lambda r: r[0])
     root_x = [r for r in fk.get("root.x", []) if r[0] <= walk["start"] - 1]
@@ -315,6 +329,60 @@ def request(root, perf, actor=None, where=None):
     return dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
                 fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=jiggle, blinks=sorted(blinks), eyes="eyes", facing=facing,
                 breath=breath or dict(angle=0, every=60), held=held, preroll=PREROLL, inertia=INERTIA, settle=SETTLE)
+
+
+def gaze_target(spec, figures, label):
+    """A fixed point, a set socket, or something that moves: another rig's joint or socket, or a prop."""
+    if not isinstance(spec, (dict, list)):
+        raise ValueError(f"{label}: expected a point or a target object")
+    if isinstance(spec, dict) and any(not isinstance(spec.get(k, ""), str) for k in ("part", "prop", "socket")):
+        raise ValueError(f"{label}: target names are strings")
+    if isinstance(spec, dict) and ("part" in spec or "prop" in spec or
+                                   figures.get(spec.get("socket", "").partition(".")[0], {}).get("kind") == "rig"):
+        key = "part" if "part" in spec else "prop" if "prop" in spec else "socket"
+        cartoon.keys(spec, {key}, {"offset"}, label=label)
+        iid, dot, name = spec[key].partition(".")
+        item = figures.get(iid, {})
+        if not ({"part": item.get("kind") == "rig" and name in item.get("parts", {}),
+                 "prop": item.get("kind") == "prop" and not dot,
+                 "socket": name in item.get("sockets", {})}[key]):
+            raise ValueError(f"{label}: unknown {key} {spec[key]!r}")
+        return dict(spec, offset=cartoon.point(spec.get("offset", [0, 0]), label))
+    return point(spec, figures, label)
+
+
+def gaze(g, actor, rig, facing, fk, steps, where):
+    """Track a target with the head, frame by frame, from where the previous scene pass placed it. The eyes find the
+    target `lead` frames before the head starts to turn, and look down while it is well below. Keys go in as FK."""
+    parts, parent = rig["parts"], rig["parts"]["head"]["parent"]
+    for c in ("head.angle", "eyes.drawing"):
+        if any(g["at"] <= r[0] < g["end"] for r in (fk if c == "head.angle" else steps).get(c, [])):
+            raise ValueError(f"{g['label']}: {c} is keyed inside the gaze")
+    eyes, first = None, True
+    for f in range(g["at"], g["end"]):
+        if isinstance(g["target"], dict):
+            x, y = where(dict(g["target"], at=f), f)[:2]
+            x, y = x + g["target"]["offset"][0], y + g["target"]["offset"][1]
+        else:
+            x, y = g["target"]
+        hx, hy, _ = where({"part": f"{actor}.head"}, f)
+        body = where({"part": f"{actor}.{parent}"}, f)[2]
+        dx, dy = x - hx, y - hy
+        look = (dy > 0.5 * math.hypot(dx, dy)) and "eyes_down" in rig["drawings"]
+        drawing = "eyes_down" if look else "eyes_front"
+        if drawing != eyes and drawing in rig["drawings"]:
+            steps.setdefault("eyes.drawing", []).append([f, drawing])
+            eyes = drawing
+        if f < g["at"] + g["lead"]:
+            continue
+        turn = (math.degrees(math.atan2(facing * dy, facing * dx)) - body + 180) % 360 - 180
+        angle = round(max(-g["limit"], min(g["limit"], g["amount"] * turn)), PLACES) + 0.0
+        rows = fk.setdefault("head.angle", [])
+        if first:
+            rows.append([f, g["frames"], angle, "sine", "in_out"])
+            first = False
+        elif f >= rows[-1][0] + rows[-1][1]:  # after the ease-in, follow every frame
+            rows.append([f, 1, angle, "linear", "in"])
 
 
 def solve(req, script=SCRIPT):
@@ -529,7 +597,10 @@ def fall_actions(spec, solved):
 def locator(picture, items):
     def where(spec, frame):
         if picture is None:  # the first pass: a placeholder, replaced once the scene has been solved
-            return [0.0, 0.0]
+            return [0.0, 0.0, 0.0] if "part" in spec else [0.0, 0.0]
+        if "part" in spec:  # a rig joint's pivot and world angle, for gaze
+            m = cartoon.worlds(picture, frame)[spec["part"].replace(".", "/", 1)]["world"]
+            return [round(m[4], 3), round(m[5], 3), round(angle_of(m), 3)]
         if "prop" in spec:
             m = cartoon.worlds(picture, frame)[f"{spec['prop']}/{prop_part(items, spec['prop'])}"]["world"]
         else:

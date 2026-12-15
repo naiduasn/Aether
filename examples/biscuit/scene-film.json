@@ -1,0 +1,16 @@
+{
+ "sequence": 1,
+ "clips": [
+  {"id": "wide", "project": "scene.json", "first": 0, "end": 142},
+  {"id": "medium", "project": "scene.json", "first": 142, "end": 304,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "floor", "project": "scene.json", "first": 304, "end": 396,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "share", "project": "scene.json", "first": 396, "end": 502,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "close", "project": "scene.json", "first": 502, "end": 612,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "end", "project": "scene.json", "first": 612, "end": 720,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}}
+ ]
+}
