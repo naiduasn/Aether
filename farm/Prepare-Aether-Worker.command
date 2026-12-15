@@ -15,9 +15,9 @@ stop_setup() {
 }
 case "${1:-}" in
     --check) check_only=1 ;;
-    --refresh|--refresh-engine) ;;
+    --refresh|--refresh-engine|--cartoon) ;;
     "") ;;
-    *) stop_setup "Usage: $0 [--check]" ;;
+    *) stop_setup "Usage: $0 [--check | --cartoon]" ;;
 esac
 [[ $(uname -sm) == "Darwin arm64" ]] || stop_setup "Run on an Apple silicon Mac in native mode."
 
@@ -26,7 +26,7 @@ trap 'if [[ -n $stage && -d $stage ]]; then rm -rf -- "$stage"; fi' EXIT
 prepare_checkout() {
     local target=$1 repo=$2 url="https://github.com/naiduasn/$2.git" current branch latest
     if [[ ! -e $target && ! -L $target ]]; then
-        [[ -z $mode ]] || stop_setup "Missing $target. Run Prepare-Aether-Worker.command."
+        [[ -z $mode || $mode == --cartoon ]] || stop_setup "Missing $target. Run Prepare-Aether-Worker.command."
         mkdir -p "${target:h}"
         stage=$(mktemp -d "${target:h}/.aether-install.XXXXXXXX")
         git clone --branch main --single-branch --depth=1 --no-tags "$url" "$stage"
@@ -142,6 +142,63 @@ stage=$(mktemp -d "${TMPDIR:-/tmp}/aether-check.XXXXXXXX")
 "$preview/bin/python" -B -m director.preview "$library" "$library/fixtures/after-the-rain.json" \
     "$stage" --check
 "$linear/bin/python" -B -m examples.integration.recovery --plan >/dev/null
+rm -rf -- "$stage"
+stage=""
+
+if [[ $mode == --cartoon ]]; then
+    # Opt-in cartoon tools: pinned Godot and ThorVG outside Git. A valid install makes no network call.
+    cartoon_py() {
+        PYTHONPATH="$engine:$engine/resonance/src" PYTHONNOUSERSITE=1 "$preview/bin/python" -B -m "$@"
+    }
+    godot_pin=$(sed -n 's/^GODOT_SHA256 = "\([0-9a-f]\{64\}\)".*/\1/p' director/cartoon_godot.py)
+    [[ ${#godot_pin} == 64 ]] || stop_setup "Cannot read the Godot pin from $engine."
+    godot_ok() {
+        [[ -f $1/Contents/MacOS/Godot && ! -L $1 ]] &&
+            [[ $(shasum -a 256 "$1/Contents/MacOS/Godot") == "$godot_pin "* ]] &&
+            codesign --verify --deep --strict "$1" 2>/dev/null
+    }
+    app="$HOME/Applications/aether/Godot-4.7.1.app"
+    if [[ -n ${AETHER_GODOT:-} ]]; then
+        print "Using AETHER_GODOT=$AETHER_GODOT; the probe below verifies it."
+    elif godot_ok "$app"; then
+        print "Godot 4.7.1 verified at $app"
+    else
+        print "Installing Godot 4.7.1 into $app…"
+        mkdir -p "${app:h}"
+        stage=$(mktemp -d "${app:h}/.godot-install.XXXXXXXX")
+        archive=${AETHER_GODOT_ZIP:-$stage/godot.zip}
+        if [[ -z ${AETHER_GODOT_ZIP:-} ]]; then
+            curl -fL --retry 2 --connect-timeout 30 -o "$archive" \
+                https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip ||
+                stop_setup "Could not download Godot. Check the network and retry; $app was not changed."
+        fi
+        ditto -xk --noqtn "$archive" "$stage/unpacked" || stop_setup "Could not unpack $archive."
+        godot_ok "$stage/unpacked/Godot.app" ||
+            stop_setup "The Godot archive does not match the pinned binary or its signature; $app was not changed."
+        if [[ -e $app || -L $app ]]; then
+            broken="$app.broken-$(date +%Y%m%d%H%M%S)"
+            mv "$app" "$broken"
+            print "Moved the damaged copy aside to $broken"
+        fi
+        mv "$stage/unpacked/Godot.app" "$app"
+        rm -rf -- "$stage"
+        stage=""
+        godot_ok "$app" || stop_setup "Godot changed after installation at $app."
+    fi
+    print "Checking ThorVG ${AETHER_THORVG_TARBALL:+from $AETHER_THORVG_TARBALL }(builds once, then reuses the verified build)…"
+    cartoon_py director.cartoon_thorvg install ${AETHER_THORVG_TARBALL:+"$AETHER_THORVG_TARBALL"} ||
+        stop_setup "ThorVG did not build. Read the compiler output above."
+    cartoon_py director.cartoon_thorvg probe >/dev/null || stop_setup "ThorVG probe failed."
+    print "Probing Godot drawing (a small window opens briefly)…"
+    cartoon_py director.cartoon_godot probe >/dev/null || stop_setup "Godot could not draw. Run this from Terminal \
+in a logged-in, unlocked session with a display (or dummy plug) attached and awake, not over SSH. Then retry."
+    found=$(cartoon_py director.cartoon_backend available) || stop_setup "Cartoon backend discovery failed."
+    for b in synthetic godot thorvg; do
+        [[ $found == *"\"$b\": \""* ]] || stop_setup "Cartoon backend $b is not available: $found"
+    done
+    print "Cartoon backends ready: $found"
+    print "Keep the display awake while the worker runs (for example: caffeinate -dis in another Terminal)."
+fi
 print "Prerequisites verified. Stop the old worker with Control-C."
 if [[ -z ${AETHER_ENGINE:-} && -z ${AETHER_LIBRARY:-} ]]; then
     print "Open Start-Render-Worker.command in your worker folder."

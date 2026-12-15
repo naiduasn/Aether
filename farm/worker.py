@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import upgrade
 from .probe import capabilities, report
-from .render import LogStream, backends, clean_benchmark, execute, workspace
+from .render import LogStream, backends, clean_benchmark, execute, refresh_engine, workspace
 from .transfer import Refused, request
 
 
@@ -95,6 +95,10 @@ def main():
             gpu_benchmark_film_8="1",
             benchmark_cleanup="1",
         )
+        # Advertise what current main can run, not what the checkout had at the last job.
+        failed = refresh_engine(args.engine)
+        if failed:
+            print(f"Engine refresh failed, advertising the current checkout: {failed}", flush=True)
         # Only backends whose trusted adapter reports a pinned identity. Sampled at startup.
         static["tools"].update(backends(args.preview_python, args.engine))
         if not args.once:

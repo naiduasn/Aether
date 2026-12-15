@@ -31,9 +31,16 @@ SCENE = 1
 TIMEOUT_S = 600
 
 
+def app():
+    """The managed install that farm/Prepare-Aether-Worker.command --cartoon maintains."""
+    return Path.home() / "Applications/aether/Godot-4.7.1.app"
+
+
 def runtime():
-    """The pinned Godot binary, or ValueError. AETHER_GODOT overrides the godot on PATH."""
-    path = os.environ.get("AETHER_GODOT") or shutil.which("godot")
+    """The pinned Godot binary, or ValueError. AETHER_GODOT wins, then the managed app, then godot on PATH.
+    A managed app that exists but fails the pin is refused rather than skipped."""
+    managed = app() / "Contents/MacOS/Godot"
+    path = os.environ.get("AETHER_GODOT") or (str(managed) if managed.exists() else shutil.which("godot"))
     if not path:
         raise ValueError("Godot is not installed; see director/cartoon_godot.md (set AETHER_GODOT)")
     real = Path(path).resolve()
