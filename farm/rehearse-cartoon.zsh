@@ -73,16 +73,16 @@ lib=examples/biscuit/library
 submit() { farmctl submit "$@" 2>>"$work/transfers.jsonl"; }
 
 note "--- refusals at the editor and the coordinator"
-refused "does not advertise the godot backend" submit sequence examples/biscuit/film.json --library $lib --backend godot --worker a
-refused "needs --library" submit preview examples/biscuit/biscuit.json --worker a
-refused "not --instruments" submit preview examples/biscuit/biscuit.json --library $lib --instruments "$work" --worker a
+refused "does not advertise the godot backend" farmctl submit sequence examples/biscuit/film.json --library $lib --backend godot --worker a
+refused "needs --library" farmctl submit preview examples/biscuit/biscuit.json --worker a
+refused "not --instruments" farmctl submit preview examples/biscuit/biscuit.json --library $lib --instruments "$work" --worker a
 mkdir "$work/bad"
 ditto $lib "$work/bad/damaged"
 "$fp" -c 'import sys; p=sys.argv[1]; b=bytearray(open(p,"rb").read()); b[-1]^=1; open(p,"wb").write(b)' "$work/bad/damaged/dialogue/mum_call_01/1.wav"
-refused "damaged or substituted" submit preview examples/biscuit/biscuit.json --library "$work/bad/damaged" --worker a
+refused "damaged or substituted" farmctl submit preview examples/biscuit/biscuit.json --library "$work/bad/damaged" --worker a
 ditto $lib "$work/bad/linked"
 mv "$work/bad/linked/sets" "$work/bad/sets-elsewhere" && ln -s "$work/bad/sets-elsewhere" "$work/bad/linked/sets"
-refused "link in the Library" submit preview examples/biscuit/biscuit.json --library "$work/bad/linked" --worker a
+refused "link in the Library" farmctl submit preview examples/biscuit/biscuit.json --library "$work/bad/linked" --worker a
 # Crafted specs the editor never builds: the coordinator checks every file itself.
 "$fp" - "$work" <<'PY' | tee -a "$work/evidence.log"
 import argparse, hashlib, json, ssl, sys
