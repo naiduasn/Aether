@@ -9,10 +9,11 @@ from . import preview
 from .revision import digest
 
 
-def renderer_identity(scene=None):
-    if scene is not None and Path(scene).suffix == ".json":  # a cartoon picture: the synthetic adapter
-        from . import cartoon
-        return dict(cartoon=cartoon.identity(), files={p.name: preview.sha(p) for p in (Path(preview.__file__), Path(__file__))},
+def renderer_identity(scene=None, backend=None):
+    if scene is not None and Path(scene).suffix == ".json":  # a cartoon picture: the selected adapter
+        from . import cartoon_backend
+        # Each identity binds its backend name, so synthetic keys are unchanged and backends never share frames.
+        return dict(cartoon=cartoon_backend.identity(backend or cartoon_backend.DEFAULT), files={p.name: preview.sha(p) for p in (Path(preview.__file__), Path(__file__))},
                     host=platform.uname(), system=platform.mac_ver())
     files = [preview.BINARY, Path(preview.__file__), Path(__file__), *preview.SOURCES]
     files.extend(preview.ROOT / "engine" / name for name in ("base.metal", "sample.metal", "finish.metal"))
@@ -53,14 +54,14 @@ def publish(path, data):
         pass  # The cache is optional. Output and renderer errors still propagate.
 
 
-def render(cache, scene, settings, fps, first, end, raw):
+def render(cache, scene, settings, fps, first, end, raw, backend=None):
     """Write an independent source stream, coalescing adjacent misses into one render."""
     size = settings["width"] * settings["height"] * 4
 
     def generate(a, b, path):
         preview.render(scene, settings["aspect"], fps, settings["width"], a, b,
                        settings["samples"], settings["shutter"],
-                       ["-c:v", "copy", "-f", "rawvideo", str(path)])
+                       ["-c:v", "copy", "-f", "rawvideo", str(path)], **({"backend": backend} if backend else {}))
         if path.stat().st_size != (b - a) * size:
             raise ValueError("wrong rendered byte count")
 
@@ -69,7 +70,7 @@ def render(cache, scene, settings, fps, first, end, raw):
         return 0
 
     def identity():
-        return digest([preview.sha(scene), renderer_identity(scene), settings, fps])
+        return digest([preview.sha(scene), renderer_identity(scene, backend), settings, fps])
 
     source = identity()
 

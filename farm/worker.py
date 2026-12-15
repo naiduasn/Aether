@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import upgrade
 from .probe import capabilities, report
-from .render import LogStream, clean_benchmark, execute, workspace
+from .render import LogStream, backends, clean_benchmark, execute, workspace
 from .transfer import Refused, request
 
 
@@ -94,6 +94,8 @@ def main():
             gpu_benchmark_film="1",
             benchmark_cleanup="1",
         )
+        # Only backends whose trusted adapter reports a pinned identity. Sampled at startup.
+        static["tools"].update(backends(args.preview_python, args.engine))
         if not args.once:
             static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)

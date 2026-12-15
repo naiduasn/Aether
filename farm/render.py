@@ -3,13 +3,16 @@
 import fcntl
 import hashlib
 import http.client
+import io
 import json
 import os
+import re
 import signal
 import stat
 import subprocess
 import threading
 import time
+import wave
 from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
 
@@ -57,6 +60,174 @@ def engine_revision(root):
 
 def load(path):
     return json.loads(path.read_bytes())
+
+
+# Cartoon asset bundles. Standard library only: the coordinator, editor and portable worker share it.
+# ponytail: lives in render.py because older workers self-update a fixed module list.
+BACKENDS = ("synthetic", "godot", "thorvg")
+CARTOON = 1  # cartoon project, Library and lock format
+LIBRARY_PATH = re.compile(
+    r"library\.json|(cast|sets|props|dialogue)/[a-z][a-z0-9_]*(/[a-z0-9][a-z0-9_-]*)*"
+    r"/[a-z0-9][a-z0-9_-]*\.(json|wav|svg)"
+)
+
+
+def strict_json(data, label):
+    """One JSON object, without duplicate keys or non-finite numbers."""
+
+    def unique(pairs):
+        out = dict(pairs)
+        check(len(out) == len(pairs), f"{label}: duplicate key")
+        return out
+
+    def constant(name):
+        raise ValueError(f"{label}: non-finite number {name}")
+
+    try:
+        value = json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=constant)
+    except UnicodeDecodeError as exc:
+        raise ValueError(f"{label}: not UTF-8") from exc
+    check(isinstance(value, dict), f"{label}: expected a JSON object")
+    return value
+
+
+def digest(value):
+    """Same canonical digest as director.revision, which workers and the coordinator cannot import."""
+    text = json.dumps(
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    )
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def check_wav(data, label):
+    """A complete 16-bit PCM WAV whose header agrees with its bytes."""
+    try:
+        with wave.open(io.BytesIO(data)) as clip:
+            width, channels, count = clip.getsampwidth(), clip.getnchannels(), clip.getnframes()
+            check(
+                clip.getcomptype() == "NONE" and width == 2 and 1 <= channels <= 2,
+                f"{label}: expected 16-bit PCM",
+            )
+            check(
+                len(clip.readframes(count + 1)) == count * width * channels, f"{label}: truncated"
+            )
+    except (wave.Error, EOFError) as exc:
+        raise ValueError(f"{label}: damaged WAV ({exc})") from None
+
+
+SVG = "{http://www.w3.org/2000/svg}"
+EXTERNAL = re.compile(r"url\(\s*(?!['\"]?\s*#)|@import|javascript:", re.IGNORECASE)
+
+
+def check_svg(data, label):
+    """Static, self-contained SVG: no DTD, entities, scripts, events or references outside the file."""
+    import xml.etree.ElementTree as ET
+
+    head = data.lstrip()
+    lowered = data.lower()
+    check(b"<!doctype" not in lowered and b"<!entity" not in lowered, f"{label}: DTD or entity")
+    check(
+        lowered.count(b"<?") == (1 if head.lower().startswith(b"<?xml ") else 0),
+        f"{label}: processing instruction",
+    )
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise ValueError(f"{label}: damaged SVG ({exc})") from None
+    check(root.tag == SVG + "svg", f"{label}: expected an svg root")
+    for node in root.iter():
+        tag = node.tag.rsplit("}", 1)[-1] if isinstance(node.tag, str) else ""
+        check(
+            isinstance(node.tag, str) and node.tag.startswith(SVG),
+            f"{label}: element outside the SVG namespace",
+        )
+        check(
+            tag not in ("script", "foreignObject", "iframe", "embed", "object"),
+            f"{label}: <{tag}> not allowed",
+        )
+        check(not EXTERNAL.search(node.text or ""), f"{label}: external reference in <{tag}>")
+        for key, value in node.attrib.items():
+            local = key.rsplit("}", 1)[-1]
+            check(not local.lower().startswith("on"), f"{label}: event handler {local}")
+            check(local != "base", f"{label}: xml:base")
+            check(
+                local not in ("href", "src") or value.strip().startswith("#"),
+                f"{label}: external reference {value[:80]!r}",
+            )
+            check(not EXTERNAL.search(value), f"{label}: external reference in {local}")
+
+
+def library_pins(projects):
+    """Union of the exact pins of every cartoon project. Two locks cannot pin one file differently."""
+    pins = {}
+    for name, project in projects.items():
+        check(
+            type(project.get("cartoon")) is int and project["cartoon"] == CARTOON,
+            f"{name}: cartoon version",
+        )
+        lock = project.get("library")
+        check(
+            isinstance(lock, dict)
+            and set(lock) == {"cartoon_lock", "files", "digest"}
+            and type(lock["cartoon_lock"]) is int
+            and lock["cartoon_lock"] == CARTOON
+            and isinstance(lock["files"], dict)
+            and lock["files"],
+            f"{name}: missing or unknown cartoon Library lock",
+        )
+        check(digest(lock["files"]) == lock["digest"], f"{name}: tampered Library lock")
+        for rel, h in lock["files"].items():
+            check(
+                isinstance(rel, str) and LIBRARY_PATH.fullmatch(rel),
+                f"{name}: unsafe Library path {rel!r}",
+            )
+            digest_name(h)
+            check(pins.setdefault(rel, h) == h, f"{rel}: pinned differently by two projects")
+    check("library.json" in pins, "lock does not pin library.json")
+    return pins
+
+
+def check_library(folder, pins):
+    """folder holds exactly the pinned files, each intact and of an allowed, inert kind."""
+    actual = {}
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(folder).as_posix()
+        check(not path.is_symlink(), f"link in Library: {rel}")
+        if path.is_dir():
+            continue
+        check(path.is_file(), f"not a regular file: {rel}")
+        actual[rel] = path
+    check(
+        set(actual) == set(pins),
+        f"Library differs from its lock: extra {sorted(set(actual) - set(pins))[:5]}, "
+        f"missing {sorted(set(pins) - set(actual))[:5]}",
+    )
+    for rel, path in actual.items():
+        check_asset(rel, path.read_bytes(), pins[rel])
+
+
+def check_asset(rel, data, pin):
+    """One pinned Library file: its exact bytes and an inert, well-formed kind."""
+    check(hashlib.sha256(data).hexdigest() == pin, f"{rel}: damaged or substituted")
+    if rel.endswith(".json"):
+        item = strict_json(data, rel)
+        if rel == "library.json":
+            check(
+                type(item.get("cartoon_library")) is int and item["cartoon_library"] == CARTOON,
+                "library.json: unknown cartoon Library version",
+            )
+    elif rel.endswith(".wav"):
+        check(rel.startswith("dialogue/"), f"{rel}: audio outside dialogue")
+        check_wav(data, rel)
+    else:
+        check(not rel.startswith("dialogue/"), f"{rel}: artwork inside dialogue")
+        check_svg(data, rel)
+
+
+def frame_height(width, aspect):
+    """director.preview.frame_height: the nearest even height."""
+    aw, ah = aspect
+    return 2 * ((width * ah + aw) // (2 * aw))
 
 
 class LogStream:
@@ -122,6 +293,54 @@ def build(run, engine, spec, record, python):
         "hit": hit,
         "toolchain": tool,
         "seconds": round(time.monotonic() - start, 3),
+    }
+
+
+def backend_identity(python, engine, env, backend):
+    """Ask the trusted checkout's dispatcher. A missing or broken backend fails the attempt."""
+    check(backend in BACKENDS, "unknown cartoon backend")
+    shown = subprocess.run(
+        [python, "-B", "-m", "director.cartoon_backend", "identity", backend],
+        cwd=engine,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+    value = shown.stdout.strip()
+    check(
+        shown.returncode == 0 and re.fullmatch("[0-9a-f]{64}", value),
+        f"cartoon backend {backend} unavailable: {shown.stderr.strip()[-300:]}",
+    )
+    return value
+
+
+def backends(python, engine):
+    """Advertised capabilities: {cartoon_NAME: identity} for each backend this checkout can run."""
+    env = {
+        **os.environ,
+        "PYTHONPATH": str(engine) + os.pathsep + str(engine / "resonance/src"),
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    try:
+        shown = subprocess.run(
+            [python, "-B", "-m", "director.cartoon_backend", "available"],
+            cwd=engine,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            check=True,
+        )
+        found = json.loads(shown.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return {}
+    return {
+        "cartoon_" + k: v
+        for k, v in found.items()
+        if k in BACKENDS and isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v)
     }
 
 
@@ -234,17 +453,34 @@ def run_job(args, work, spec, cache, stop, record):
     library_revision = head(args.library) if args.library else None
     check(load(inputs / "job.json") == spec, "job manifest differs")
     python = args.production_python if op in ("production", *GPU_DISK) else args.preview_python
-    build(run, engine, spec, record, python)
+    cartoon = spec.get("cartoon")
+    if cartoon:
+        # No Metal build. Recheck the shipped bytes here, then pin the backend that will draw them.
+        projects = {}
+        for name in spec["files"]:
+            if name.startswith("project/") and name != "project/" + spec["project"]:
+                projects[name] = load(inputs / relative(name))
+        if op == "preview":
+            projects = {spec["project"]: load(inputs / "project" / relative(spec["project"]))}
+        check_library(inputs / "library", library_pins(projects))
+        identity = backend_identity(python, engine, env, cartoon["backend"])
+        check(
+            cartoon["identity"] in (None, identity), "backend identity differs from the job's pin"
+        )
+        record["cartoon"] = {"backend": cartoon["backend"], "identity": identity}
+        record["build"] = {"target": None, "hit": None, "seconds": 0}
+    else:
+        build(run, engine, spec, record, python)
     record["seconds"]["build"] = record["build"]["seconds"]
     returned = {}
     if op in ("preview", "sequence"):
         project = inputs / "project" / relative(spec["project"])
-        check(args.library is not None, "worker needs --library")
+        check(cartoon or args.library is not None, "worker needs --library")
         cmd = [
             args.preview_python,
             "-m",
             "director." + op,
-            args.library,
+            inputs / "library" if cartoon else args.library,
             project,
             out,
             "--width",
@@ -256,11 +492,16 @@ def run_job(args, work, spec, cache, stop, record):
         ]
         if spec["frames"]:
             cmd += ["--frames", ":".join(map(str, spec["frames"]))]
+        if cartoon:
+            cmd += ["--aspect", "{}:{}".format(*cartoon["aspect"]), "--backend", cartoon["backend"]]
         if (inputs / "instruments").is_dir():
             cmd += ["--instruments", inputs / "instruments"]
         run(*cmd)
         receipt = load(out / "receipt.json")
         check(receipt["decoded"]["failures"] == [], "decoded media failed")
+        if cartoon:
+            shown = receipt["engine"]["build_sha256"] if op == "preview" else receipt["cartoon"]
+            check(shown == record["cartoon"]["identity"], "backend changed during render")
         movie = next(out.glob("*.mp4"))
         files = ["receipt.json", "timing.json"]
         if op == "sequence":

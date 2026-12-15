@@ -122,6 +122,12 @@ def benchmark_ready(status, operation):
     )
 
 
+def cartoon_ready(status, cartoon):
+    """The worker advertises this backend, and the pinned identity when the job names one."""
+    shown = ((status.get("report") or {}).get("tools") or {}).get("cartoon_" + cartoon["backend"])
+    return shown is not None and cartoon.get("identity") in (None, shown)
+
+
 def install(api, registry):
     root = registry.path.parent
     blobs = root / "blobs"
@@ -366,6 +372,13 @@ def install(api, registry):
                         409,
                         "need a published scaling or same-revision long benchmark on this worker",
                     )
+                if spec.cartoon:
+                    require(
+                        cartoon_ready(registry.workers(spec.worker)[0], spec.cartoon.model_dump()),
+                        409,
+                        f"{spec.worker} does not advertise the {spec.cartoon.backend} backend"
+                        + (" with that identity" if spec.cartoon.identity else ""),
+                    )
                 if spec.operation in GPU_DISK:
                     require(
                         benchmark_ready(registry.workers(spec.worker)[0], spec.operation),
@@ -516,9 +529,12 @@ def install(api, registry):
                 profile = (
                     "production" if spec["operation"] in ("production", *GPU_DISK) else "preview"
                 )
+                cartoon = spec.get("cartoon")
                 if status["blocked"][profile] or (
-                    profile == "preview" and request.headers.get("library") != "1"
+                    profile == "preview" and not cartoon and request.headers.get("library") != "1"
                 ):
+                    continue
+                if cartoon and not cartoon_ready(status, cartoon):
                     continue
                 attempt = secrets.token_hex(16)
                 now = time.time()
