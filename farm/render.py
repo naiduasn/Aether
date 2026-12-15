@@ -382,7 +382,6 @@ def backends(python, engine):
     if "cartoon_godot" in found:
         # The identity pins the binary but cannot prove a window draws: SSH, a locked screen or
         # no display would claim jobs and burn retries. Probe once; drop only godot on failure.
-        # ponytail: startup-only probe. Re-probe after each job refresh if display sleep bites.
         try:
             subprocess.run(
                 [python, "-B", "-m", "director.cartoon_godot", "probe"],
@@ -405,8 +404,7 @@ def refresh_engine(engine):
     """Fast-forward the trusted engine checkout before startup discovery. Errors are returned, never raised."""
     try:
         subprocess.run(
-            ["/bin/zsh", Path(__file__).resolve().parents[1] / "Prepare-Aether-Worker.command",
-             "--refresh-engine"],
+            ["/bin/zsh", Path(__file__).resolve().parents[1] / "Prepare-Aether-Worker.command", "--refresh-engine"],
             env={**os.environ, "AETHER_ENGINE": str(engine)},
             stdin=subprocess.DEVNULL,
             capture_output=True,

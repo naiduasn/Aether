@@ -39,13 +39,19 @@ def app():
 def runtime():
     """The pinned Godot binary, or ValueError. AETHER_GODOT wins, then the managed app, then godot on PATH.
     A managed app that exists but fails the pin is refused rather than skipped."""
-    managed = app() / "Contents/MacOS/Godot"
-    path = os.environ.get("AETHER_GODOT") or (str(managed) if managed.exists() else shutil.which("godot"))
+    path = os.environ.get("AETHER_GODOT")
+    if not path:
+        bundle = app()
+        if bundle.is_symlink():
+            raise ValueError(f"{bundle} is a symlink; rerun worker setup")
+        path = bundle / "Contents/MacOS/Godot" if bundle.exists() else shutil.which("godot")
     if not path:
         raise ValueError("Godot is not installed; see director/cartoon_godot.md (set AETHER_GODOT)")
     real = Path(path).resolve()
     if not real.is_file():
         raise ValueError(f"{path} is not a Godot binary")
+    if not os.access(real, os.X_OK):
+        raise ValueError(f"{path} is not executable")
     h = sha256(real.read_bytes()).hexdigest()
     if h != GODOT_SHA256:
         raise ValueError(f"{real} is not the pinned Godot {GODOT_VERSION} (sha256 {h})")

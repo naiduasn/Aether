@@ -155,7 +155,7 @@ if [[ $mode == --cartoon ]]; then
     godot_pin=$(sed -n 's/^GODOT_SHA256 = "\([0-9a-f]\{64\}\)".*/\1/p' director/cartoon_godot.py)
     [[ ${#godot_pin} == 64 ]] || stop_setup "Cannot read the Godot pin from $engine."
     godot_ok() {
-        [[ -f $1/Contents/MacOS/Godot && ! -L $1 ]] &&
+        [[ -f $1/Contents/MacOS/Godot && -x $1/Contents/MacOS/Godot && ! -L $1 ]] &&
             [[ $(shasum -a 256 "$1/Contents/MacOS/Godot") == "$godot_pin "* ]] &&
             codesign --verify --deep --strict "$1" 2>/dev/null
     }
@@ -174,11 +174,11 @@ if [[ $mode == --cartoon ]]; then
                 https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip ||
                 stop_setup "Could not download Godot. Check the network and retry; $app was not changed."
         fi
-        ditto -xk --noqtn "$archive" "$stage/unpacked" || stop_setup "Could not unpack $archive."
+        ditto -xk "$archive" "$stage/unpacked" || stop_setup "Could not unpack $archive."
         godot_ok "$stage/unpacked/Godot.app" ||
             stop_setup "The Godot archive does not match the pinned binary or its signature; $app was not changed."
         if [[ -e $app || -L $app ]]; then
-            broken="$app.broken-$(date +%Y%m%d%H%M%S)"
+            broken="$app.broken-$(date +%Y%m%d%H%M%S)-$$"
             mv "$app" "$broken"
             print "Moved the damaged copy aside to $broken"
         fi

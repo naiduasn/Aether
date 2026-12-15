@@ -270,7 +270,25 @@ class RuntimeSelection(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "is not the pinned Godot"):
             cartoon_godot.runtime()
 
-    def test_missing_managed_binary_falls_back_to_path(self):
+    def test_incomplete_managed_bundle_blocks_path_fallback(self):
+        self.write_binary(self.on_path)
+        self.managed.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "not a Godot binary"):
+            cartoon_godot.runtime()
+        self.write_binary(self.managed)
+        self.managed.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "not executable"):
+            cartoon_godot.runtime()
+
+    def test_broken_bundle_link_blocks_path_fallback(self):
+        self.write_binary(self.on_path)
+        bundle = cartoon_godot.app()
+        bundle.parent.mkdir(parents=True)
+        bundle.symlink_to("missing.app")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            cartoon_godot.runtime()
+
+    def test_absent_managed_bundle_falls_back_to_path(self):
         self.write_binary(self.on_path)
         self.assertEqual(cartoon_godot.runtime(), self.on_path)
 
