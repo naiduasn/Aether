@@ -26,6 +26,7 @@ FORMAT = 1
 KINDS = {"cast": "rig", "sets": "set", "props": "prop", "dialogue": "dialogue"}
 BLENDED = ("angle", "x", "y")  # linear between keys; z and drawing step
 GENERATORS = {"impact", "rustle", "flow", "wind", "rain"}  # resonance.foley calls a cartoon may schedule
+STEMS = ("effects", "music", "ambience")  # Foley stems; dialogue has its own
 CLIPS = {}  # sha256 -> verified WAV bytes, filled by prepare, read by preview.score
 
 
@@ -140,6 +141,8 @@ def shapes(value, label):
         raise ValueError(f"{label}: expected a nonempty list of shapes")
     for i, s in enumerate(value):
         where = f"{label}[{i}]"
+        if not isinstance(s, dict):
+            raise ValueError(f"{where}: expected a shape object")
         if "ellipse" in s:
             keys(s, {"ellipse", "fill"}, label=where)
             if not isinstance(s["ellipse"], list) or len(s["ellipse"]) != 4:
@@ -216,10 +219,13 @@ def clip(data, label):
     try:
         with wave.open(io.BytesIO(data)) as w:
             facts = dict(channels=w.getnchannels(), width=w.getsampwidth(), rate=w.getframerate(), samples=w.getnframes())
+            pcm = w.readframes(facts["samples"])
     except (wave.Error, EOFError) as e:
         raise ValueError(f"{label}: unreadable WAV ({e})") from None
     if facts["width"] != 2 or facts["channels"] not in (1, 2) or not facts["samples"]:
         raise ValueError(f"{label}: expected nonempty 16-bit mono or stereo PCM")
+    if len(pcm) != facts["samples"] * 2 * facts["channels"]:
+        raise ValueError(f"{label}: truncated WAV, header promises {facts['samples']} samples")
     return facts
 
 
@@ -254,7 +260,7 @@ def prepare(root, project, width, height, pinned=True):
     keys(project, {"cartoon", "title", "fps", "sample_rate", "duration_s", "time_unit", "canvas", "refs", "props",
                    "cues", "camera", "actions", "attachments", "dialogue", "sounds"}, {"library", "description"},
          label="cartoon project")
-    if project["cartoon"] != FORMAT or project["time_unit"] != "source_frame":
+    if type(project["cartoon"]) is not int or project["cartoon"] != FORMAT or project["time_unit"] != "source_frame":
         raise ValueError(f"expected cartoon {FORMAT} with time_unit source_frame")
     fps, rate = project["fps"], project["sample_rate"]
     seconds = project["duration_s"]
@@ -283,7 +289,8 @@ def prepare(root, project, width, height, pinned=True):
                 raise ValueError(f"{label}: expected a known cue and integer offset_frames")
             f = cues[spec["after"]] + spec["offset_frames"]
         else:
-            f = cues.get(spec["at"], spec["at"])
+            f = spec["at"]
+            f = cues.get(f, f) if isinstance(f, str) else f
         if type(f) is not int or not 0 <= f < frames:
             raise ValueError(f"{label}: frame {f!r} lies outside [0, {frames})")
         return f
@@ -355,7 +362,7 @@ def prepare(root, project, width, height, pinned=True):
         if facts["rate"] != rate:
             raise ValueError(f"{label}: {facts['rate']} Hz clip in a {rate} Hz project")
         start = when(d, label)
-        end = cues.get(d["end"], d["end"])
+        end = cues.get(d["end"], d["end"]) if isinstance(d["end"], str) else d["end"]
         if type(end) is not int or not start < end <= frames:
             raise ValueError(f"{label}: span end {d['end']!r} must follow the line inside the shot")
         if start * step + facts["samples"] > end * step:
@@ -383,8 +390,10 @@ def prepare(root, project, width, height, pinned=True):
     for i, s in enumerate(project["sounds"]):
         label = f"sounds[{i}]"
         keys(s, {"id", "generator", "at", "frames", "seed", "args"}, {"gain_db", "pan", "stem"}, label=label)
-        if s["generator"] not in GENERATORS or not positive(s["frames"]) or type(s["seed"]) is not int:
-            raise ValueError(f"{label}: expected a Foley generator {sorted(GENERATORS)}, frames and seed")
+        if (s["generator"] not in GENERATORS or not positive(s["frames"]) or type(s["seed"]) is not int or
+                s["seed"] < 0 or not isinstance(s["args"], dict) or s.get("stem", "effects") not in STEMS):
+            raise ValueError(f"{label}: expected a Foley generator {sorted(GENERATORS)}, frames, a seed, "
+                             f"an args object and a stem in {STEMS}")
         start = when(s, label)
         if start + s["frames"] > frames:
             raise ValueError(f"{label}: overruns the shot")

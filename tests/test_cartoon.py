@@ -197,6 +197,10 @@ class Contract(unittest.TestCase):
         self.refused(edit(lambda q: q["library"].update(digest="0" * 64)), "tampered pin")
         self.refused(p, "does not match the 960:540 canvas", aspect="160:67")
         self.refused(edit(lambda q: q.update(cartoon=2)), "expected cartoon 1")
+        self.refused(edit(lambda q: q.update(cartoon=True)), "expected cartoon 1")
+        self.refused(edit(lambda q: q["sounds"][0].update(stem="bogus")), "a stem in")
+        self.refused(edit(lambda q: q["sounds"][0].update(args=[])), "an args object")
+        self.refused(edit(lambda q: q["actions"][0].update(at=[])), "lies outside")
 
         lib = self.tmp / "lib"
         shutil.copytree(LIB, lib)
@@ -207,6 +211,14 @@ class Contract(unittest.TestCase):
         self.refused(p, "dialogue/mum_call_01/1.wav does not match the project's pin", library=lib)
         # Relocking cannot launder damaged audio: the item records its clip hash.
         with self.assertRaisesRegex(ValueError, "does not match its recorded clip hash"):
+            cartoon.prepare(lib, p, W, H, pinned=False)
+        # A truncated body under an intact header is refused even when its hashes are recorded.
+        wav.write_bytes(bytes(data[:-4000]))
+        item = lib / "dialogue/mum_call_01/1.json"
+        meta = load(item)
+        meta["audio_sha256"] = cartoon.sha256(wav.read_bytes()).hexdigest()
+        item.write_text(json.dumps(meta))
+        with self.assertRaisesRegex(ValueError, "truncated WAV"):
             cartoon.prepare(lib, p, W, H, pinned=False)
 
     def test_rig_refusals_unpinned(self):

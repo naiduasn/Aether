@@ -123,10 +123,11 @@ def git(cwd, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def lock(root, path, width, aspect=(160, 67)):
+def lock(root, path, width, aspect="160:67"):
     """Write the installed library's lock into the project, keeping every other field. Returns the digest."""
     project = load_project(path)
-    kw = {"aspect": aspect} if "cartoon" in project else {}  # legacy locks keep their default preflight
+    # Legacy locks keep their default preflight and never parse --aspect.
+    kw = {"aspect": tuple(map(int, aspect.split(":")))} if "cartoon" in project else {}
     _, result, _ = prepare(root, project, width, pinned=False, **kw)
     project["library"] = result["lock"]
     tmp = Path(path).with_suffix(".lock-tmp")
@@ -382,7 +383,7 @@ def main(argv=None):
 
     try:
         if a.lock:
-            print(lock(a.library, a.project, a.width, tuple(map(int, a.aspect.split(":")))))
+            print(lock(a.library, a.project, a.width, a.aspect))
             return 0
         source = a.project.read_bytes()
         project = _parse_project(source)
