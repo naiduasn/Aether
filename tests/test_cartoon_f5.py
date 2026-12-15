@@ -229,6 +229,27 @@ class ReportTests(unittest.TestCase):
                          dict(n=2, median=1, min=1, max=1))
         self.assertEqual(report["timings"]["thorvg resume base"]["reused_frames"], [120])
 
+    def test_recovery_matches_the_submitted_performance_except_for_titles(self):
+        def stage(folder, name, title):
+            folder.mkdir(parents=True, exist_ok=True)
+            write_json(folder / "film.json", {"source": "speech.json"})
+            write_json(folder / "speech.json", {"title": title, "pose": "reach"})
+            files = {"project/" + f: hashlib.sha256((folder / f).read_bytes()).hexdigest()
+                     for f in ("film.json", "speech.json")}
+            write_json(name, {"spec": {"files": files}})
+
+        stage(self.root / "variants/f5-full/base", self.root / "full-thorvg-base.state", "original")
+        root = self.root / "recovery"
+        for job in f5.recovery_plan():
+            folder = root / f5.slug(job["title"]) / "base"
+            stage(folder, root / (job["key"] + ".state"), job["title"])
+        f5.recovery_inputs(self.root, submitted=True)
+        write_json(folder / "speech.json", {"title": "control", "pose": "other"})
+        with self.assertRaisesRegex(ValueError, "same film and performance"):
+            f5.recovery_inputs(self.root)
+        with self.assertRaisesRegex(ValueError, "differs from the submitted"):
+            f5.recovery_inputs(self.root, submitted=True)
+
     def test_recovery_needs_a_partial_hit_and_an_independent_cold_control(self):
         pins = f5.read(self.root / "tools.json")
         for job in f5.recovery_plan():

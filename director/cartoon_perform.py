@@ -54,6 +54,8 @@ def ease(name, label):
 
 def when(spec, cues, frames, label):
     """Director's rule for at, a cue name, or after with offset_frames."""
+    if ("at" in spec) == ("after" in spec) or ("offset_frames" in spec) != ("after" in spec):
+        raise ValueError(f"{label}: give at, or after with offset_frames")
     if "after" in spec:
         if spec["after"] not in cues or type(spec.get("offset_frames")) is not int:
             raise ValueError(f"{label}: expected a known cue and integer offset_frames")
@@ -136,6 +138,7 @@ def request(root, perf):
             for part, channels in spec["joints"].items():
                 if part not in parts:
                     raise ValueError(f"{label}: unknown joint {part!r}")
+                cartoon.keys(channels, set(), {"x", "y", "z", "angle"}, label=label)
                 for c, v in channels.items():
                     cartoon.finite(v, label)
                     rows = (steps if c == "z" else fk).setdefault(f"{part}.{c}", [])
@@ -189,7 +192,12 @@ def request(root, perf):
             blinks.append([at, a["blink"]])
         else:
             cartoon.keys(a, {"actor", "breath"}, {"at"}, label=label)
-            breath = dict(BREATH, **{k: cartoon.finite(v, label) for k, v in a["breath"].items()})
+            if at != 0 or breath is not None:
+                raise ValueError(f"{label}: set breath once at frame 0")
+            settings = cartoon.keys(a["breath"], set(), {"angle", "every"}, label=label)
+            breath = dict(BREATH, **{k: cartoon.finite(v, label) for k, v in settings.items()})
+            if breath["every"] <= 0:
+                raise ValueError(f"{label}: breath period must be positive")
     if walk is None:
         raise ValueError("a performance needs a walk action")
     root_x = [r for r in fk.get("root.x", []) if r[0] <= walk["start"] - 1]

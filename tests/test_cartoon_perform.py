@@ -73,6 +73,17 @@ class BakeTests(unittest.TestCase):
         for part in ("ear_l", "tail", "body", "arm_l"):
             self.assertEqual(joint(project, part, "angle")[:first], joint(BASE[0], part, "angle")[:first], part)
 
+    def test_rejects_ambiguous_timing_and_invalid_breath(self):
+        for action in ({"blink": 3, "at": 1, "after": "spot", "offset_frames": 1},
+                       {"blink": 3, "at": 1, "offset_frames": 1},
+                       {"breath": {"every": 0}, "at": 0},
+                       {"breath": {"every": 60}, "at": 2},
+                       {"joints": {"head": {"rotation": 1}}, "at": 2}):
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                project = copy.deepcopy(PERF)
+                project["actions"][1] = dict(actor="milo", **action)
+                cp.request(LIBRARY, project)
+
     def test_footfall_cues_must_land_on_contacts(self):
         moved = copy.deepcopy(PERF)
         moved["cues"]["step_1"] = 41

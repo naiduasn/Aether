@@ -209,6 +209,28 @@ def engine(out, pins):
     return read(path)["head"] if path.is_file() else pins["worker_revision"]
 
 
+def recovery_inputs(out, submitted=False):
+    """Match the recovery performances to the actual baseline. Only the nondrawn title may differ."""
+    def inputs(folder, state=None):
+        film = (folder / "film.json").read_bytes()
+        project = (folder / "speech.json").read_bytes()
+        if state is not None:
+            files = read(state)["spec"]["files"]
+            for name, data in (("film.json", film), ("speech.json", project)):
+                if hashlib.sha256(data).hexdigest() != files["project/" + name]:
+                    raise ValueError(f"{state.name}: {name} differs from the submitted file")
+        data = json.loads(project)
+        data.pop("title", None)
+        return film, data
+
+    base = inputs(out / "variants" / slug("F5 full") / "base", out / "full-thorvg-base.state")
+    root = out / "recovery"
+    for job in recovery_plan():
+        state = root / (job["key"] + ".state") if submitted else None
+        if inputs(root / slug(job["title"]) / "base", state) != base:
+            raise ValueError("recovery must use the same film and performance as the main trials; check --perform")
+
+
 def recovered(out, pins, head=None):
     """Check the cancelled attempt, partial cache reuse and an independent cold export."""
     head = head or pins["worker_revision"]
@@ -363,6 +385,7 @@ def report(out, changes, library):
         resumed = jobs[f"resume-{b}-base"]["reused_frames"]
         if b == "thorvg" and (out / "recovery").is_dir():
             root = out / "recovery"
+            recovery_inputs(out, submitted=True)
             check("thorvg: 1440p partial recovery equals an independent cold film",
                   recovered(root, pins, head) and read(root / "resume/receipt.json")["range_pcm_sha256"]
                   == receipt("full-thorvg-base")["range_pcm_sha256"],
@@ -514,7 +537,9 @@ def main(argv=None):
             if not (root / "runs.jsonl").exists():
                 variants(a.source, a.library, root, {j["title"] for j in jobs}, suffix=f" {time.time_ns()}",
                          perform=a.perform)
+            recovery_inputs(out)
             Farm(a.release, a.library, root, root).run(jobs, interrupt_after=5.0, expected_pins=pins)
+            recovery_inputs(out, submitted=True)
             if not recovered(root, pins, engine(out, pins)):
                 sys.exit("ThorVG partial recovery not verified")
     else:
