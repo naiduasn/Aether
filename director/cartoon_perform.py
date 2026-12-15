@@ -331,11 +331,13 @@ def metrics(root, project, req, solved, swap):
     surface = at(cartoon.socket_world(picture, ownership[prop][0]["owner"], pickup), 0, 0)
     path, clearance = {}, []
     top_y, left_x = table_top(picture)
+    rx = max(s["ellipse"][0] + s["ellipse"][2] for s in req["held"] if "ellipse" in s)
+    ry = max(s["ellipse"][1] + s["ellipse"][3] for s in req["held"] if "ellipse" in s)
     for f in range(pickup, frames):
         c = at(cartoon.socket_world(picture, paw, f), 0, 0)
         path[f] = [round(c[0], 2), round(c[1], 2)]
-        if c[0] + 9 >= left_x:  # any part of the biscuit over the table: its bottom must stay above the top
-            clearance.append(round(top_y - (c[1] + 6), 2))
+        if c[0] + rx >= left_x:  # any part of the prop over the table: its bottom must stay above the top
+            clearance.append(round(top_y - (c[1] + ry), 2))
     states = [json.dumps({k: v for k, v in cartoon.evaluate(picture, f).items() if k != "frame"}, sort_keys=True)
               for f in range(frames)]
     held = [f for f in range(1, frames) if states[f] == states[f - 1]]
@@ -349,7 +351,11 @@ def metrics(root, project, req, solved, swap):
         feet=feet, contacts=steps, footfall_cues={k: cues[k] for k in ("step_1", "step_2") if k in cues},
         pickup=dict(frame=pickup, paw_to_prop=round(contact, 3), surface=surface),
         carry=dict(path=path, min_table_clearance=min(clearance) if clearance else None, over_table_frames=len(clearance)),
-        arm_ik_max_error=round(ik_err, 4), occlusion=dict(swap, visible_after=visible) if swap else None,
+        arm_ik_max_error=round(ik_err, 4), ik_refine_max_deg=round(solved["diagnostics"]["ik_refine_max_deg"], 4),
+        solver=dict(godot=cartoon_godot.GODOT_VERSION, binary=cartoon_godot.GODOT_SHA256, headless=True,
+                    nodes=["Skeleton2D", "Bone2D", "SkeletonModification2DTwoBoneIK", "SkeletonModification2DJiggle",
+                           "Tween.interpolate_value", "Curve2D"]),
+        occlusion=dict(swap, visible_after=visible) if swap else None,
         held_frames=len(held))
 
 
