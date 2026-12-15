@@ -80,6 +80,22 @@ class Preflight(unittest.TestCase):
                 kit.write(root, ref, dict(item, rights=dict(item["rights"], note="changed")))
             self.assertEqual(dest.read_bytes(), original)
 
+    def test_concurrent_publication_keeps_first_version(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "library.json").write_text("{}")
+            dest = item_file(root, REF)
+
+            def publish_first(source, target):
+                Path(target).write_bytes(kit.dumps({"version": "first"}))
+                raise FileExistsError(target)
+
+            with patch.object(kit.os, "link", side_effect=publish_first):
+                with self.assertRaisesRegex(ValueError, "versions are immutable"):
+                    kit.write(root, REF, {"version": "second"})
+            self.assertEqual(read_json(dest), {"version": "first"})
+            self.assertEqual(list(dest.parent.iterdir()), [dest])
+
     def test_original_library_assets_match_head(self):
         repo = Path(__file__).resolve().parents[1]
         library = kit_art.HERE / "library"

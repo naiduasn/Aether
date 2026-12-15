@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import sys
+from tempfile import NamedTemporaryFile
 
 from . import cartoon, cartoon_art
 
@@ -54,9 +55,15 @@ def write(root, ref, item):
             raise ValueError(f"{ref} already exists with different bytes; versions are immutable, bump the version")
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, dest)  # an interrupted run never leaves a partial version behind
+    # Publish only a complete file and never replace a concurrent writer's version.
+    with NamedTemporaryFile(dir=dest.parent, prefix=f".{dest.name}.", suffix=".tmp") as tmp:
+        tmp.write(data)
+        tmp.flush()
+        try:
+            os.link(tmp.name, dest)
+        except FileExistsError:
+            if dest.read_bytes() != data:
+                raise ValueError(f"{ref} already exists with different bytes; versions are immutable, bump the version")
     return dest
 
 
