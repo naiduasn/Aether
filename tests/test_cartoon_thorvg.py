@@ -277,6 +277,10 @@ class Runtime(unittest.TestCase):
     def image(self, data, w=W, h=H):
         return np.frombuffer(data, np.uint8).reshape(h, w, 4).astype(int)
 
+    def test_empty_frame_stream_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "at least one frame"):
+            self.frames([])
+
     def test_cli_bytes_identity_and_fresh_seeks(self):
         out = self.cli("render", self.path, W, H, 166, 170)
         self.assertEqual(out.returncode, 0, out.stderr)
@@ -462,6 +466,8 @@ class SvgLimits(unittest.TestCase):
         for data, why in [
             ((head + '<rect x="0" y="0" width="-1" height="1" fill="#000"/></svg>').encode(), "positive"),
             ((head + '<rect x="0" y="0" width="0" height="1" fill="#000"/></svg>').encode(), "positive"),
+            ((head + '<path d="M999999 0 h10 v10 Z" fill="#000"/></svg>').encode(), "1e6"),
+            ((head + '<rect x="0" y="999999" width="1" height="2" fill="#000"/></svg>').encode(), "1e6"),
             ((head + '<circle cx="1e300" cy="0" r="1" fill="#000"/></svg>').encode(), "1e6"),
             ((head + '<path d="M0 0 L1 0 L1 1 H" fill="#000"/></svg>').encode(), "coordinates"),
             ((head + '<path d="M0 0 L\u0663 0 L1 1 Z" fill="#000"/></svg>').encode(), "unreadable"),

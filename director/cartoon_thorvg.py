@@ -145,6 +145,8 @@ def rgba(fill):
 
 def scene(picture, width, height, frames):
     """The adapter's text scene: every drawing once, then one posed draw list per frame, in the order given."""
+    if not frames:
+        raise ValueError("expected at least one frame")
     canvas = picture["canvas"]
     if type(width) is not int or type(height) is not int or width < 1 or height < 1:
         raise ValueError("output size must be positive integers")
@@ -376,6 +378,9 @@ def svg(data, label="svg"):
             shape = {"poly": svg_path(el.get("d", ""), where)}
         if shape is None:
             raise ValueError(f"{where}: missing geometry attributes")
+        # Relative commands and rectangle corners can exceed the bound after conversion.
+        if any(abs(coord) > 1e6 for point in shape.get("poly", ()) for coord in point):
+            raise ValueError(f"{where}: resolved coordinate exceeds 1e6 units")
         shape["fill"] = svg_fill(el, where)
         shapes.append(shape)
 
