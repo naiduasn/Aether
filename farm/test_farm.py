@@ -29,7 +29,7 @@ class FarmTest(unittest.TestCase):
         self.invite = self.registry.invite("test")
         self.key = secrets.token_urlsafe(32)
         self.report = {
-            "version": 1,
+            "version": 2,
             "gpu": "test GPU",
             "arch": "arm64",
             "os_build": "test",
@@ -79,7 +79,7 @@ class FarmTest(unittest.TestCase):
         self.assertEqual(self.beat(secrets.token_urlsafe(32), second).json()["name"], "second")
 
     def test_invalid_report_does_not_consume_invitation(self):
-        for override in ({"free": -1}, {"version": 2}, {"state": "online"}, {"memory": "16"}):
+        for override in ({"free": -1}, {"version": 3}, {"state": "online"}, {"memory": "16"}):
             self.assertEqual(self.beat(invitation=self.invite, **override).status_code, 422)
         self.assertEqual(self.registry.workers()[0]["state"], "invited")
         self.registry.revoke("test")
@@ -255,14 +255,14 @@ class FarmTest(unittest.TestCase):
         static = {"tools": {"worker_revision": "bundled"}, "gpu": "test"}
         status = {"name": "test", "state": "online", "blocked": {}}
         newer = status | {"upgrade": {"revision": "a" * 40, "request_id": "test"}}
-        pool, call = Mock(), Mock(return_value={"id": "job"})
+        pool, call = Mock(), Mock(return_value={"attempt": "a" * 32})
         future = pool.submit.return_value
         future.done.return_value = False
         future.result.return_value = True
 
         def stage(*_):
             future.result.assert_called_once()
-            self.assertEqual(call.call_args.args, ("POST", "/v1/work/job/renew"))
+            self.assertEqual(call.call_args.args, ("POST", "/v1/work/" + "a" * 32 + "/renew"))
             raise SystemExit
 
         with (

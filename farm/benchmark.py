@@ -29,8 +29,11 @@ def verify_report(folder, *, long=False):
     names = list(modes)
     order = names + names[2:] + names[:2] + names[4:] + names[:4] if long else names
     times = {name: [] for name in modes}
+    expected = {"comparison.json", "timing.json", "farm.json"}
+    if (folder / "attempt.json").is_file():
+        expected.add("attempt.json")
     check(
-        {p.name for p in folder.iterdir()} == {"comparison.json", "timing.json", "farm.json"},
+        {p.name for p in folder.iterdir()} == expected,
         "unexpected benchmark files",
     )
     path = folder / "comparison.json"

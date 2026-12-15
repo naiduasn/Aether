@@ -96,5 +96,5 @@ def report(static, scratch, ac_only):
         "ac" if "'AC Power'" in power else "battery" if "'Battery Power'" in power else "unknown"
     )
     return dict(
-        version=1, **static, free=shutil.disk_usage(scratch).free, power=source, ac_only=ac_only
+        version=2, **static, free=shutil.disk_usage(scratch).free, power=source, ac_only=ac_only
     )

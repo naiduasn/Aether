@@ -1,8 +1,8 @@
-# Aether Render Farm · W0.2
+# Aether Render Farm · W0.4
 
 [Roadmap](../docs/roadmaps/farm/README.md) · [Local Director preview](../director/preview.md)
 
-One Mac runs the coordinator. Send a small, single-use ZIP to each other Mac on the same LAN. The worker connects back over HTTPS, checks Metal and reports its tools and resources. There is no SSH, VPN, shared drive or incoming worker port. Use the [render launcher](#render-on-another-mac) to accept scored previews, sequence edits and *The Last Drop* production ranges. The original discovery launcher only reports eligibility.
+One Mac runs the coordinator. Send a small, single-use ZIP to each other Mac on the same LAN. The worker connects back over HTTPS, checks Metal and reports its tools and resources. There is no SSH, VPN, shared drive or incoming worker port. Use the [render launcher](#render-on-another-mac) to accept scored previews, sequence edits and *The Last Drop* production ranges. The original discovery launcher only reports eligibility. Unchanged inputs and builds are reused, transfers resume and queued or interrupted work [recovers](#queue-retries-and-recovery).
 
 ## On the coordinator Mac
 
@@ -88,39 +88,73 @@ Submission reads the latest Aether `main` from GitHub. Before rendering, the wor
 
 The coordinator can also act as editor. For a separate editing Mac, privately transfer the editor profile and use `python -m farm --editor /path/to/editor.json` under the same uv project. The profile authorizes submission and reading **all jobs**. Keep one trusted editor profile per farm. Issuing a new profile at a fresh path invalidates the previous one. On an existing W0.1 coordinator, run the editor command once and restart the coordinator using the updated checkout.
 
-From the editing Mac's Aether root, use the name from the worker ZIP. This example assumes a local editor profile at the default path and the [Windward instruments](../examples/windward/music/README.md) already downloaded.
+From the editing Mac's Aether root, use the name from the worker ZIP or omit `--worker` to let any eligible worker take the job. This example assumes a local editor profile at the default path and the [Windward instruments](../examples/windward/music/README.md) already downloaded.
 
 ```sh
 farmctl() { uv run --frozen --project farm python -m farm "$@"; }
 ins="$PWD/examples/windward/music/instruments"
 job=$(farmctl submit preview ../aether-library/fixtures/after-the-rain.json \
     --frames 24:48 --width 320 --samples 1 --instruments "$ins" --worker studio-01)
-echo "$job"
-farmctl jobs
+farmctl logs "$job" --follow
 # After publication, use a fresh destination. The editor can disconnect after submission.
 farmctl fetch "$job" "./take-$job"
 open "./take-$job/movie.mp4"
 ```
 
-For a [sequence](../director/sequence.md), keep referenced JSON projects beneath the edit directory. Omit `--instruments` for projects without sampled music. If supplied, the entire manifest bank travels with the job, about 200 MiB. Frames are absolute and stop-exclusive. Omit the range for a full shot or edit.
+For a [sequence](../director/sequence.md), keep referenced JSON projects beneath the edit directory. Omit `--instruments` for projects without sampled music. Frames are absolute and stop-exclusive. Omit the range for a full shot or edit.
 
 ```sh
-farmctl submit sequence edit.json --frames 192:264 --instruments "$ins" --worker studio-01
-farmctl submit production --frames 431:434 --samples 1 --worker studio-01
+farmctl submit sequence edit.json --frames 192:264 --instruments "$ins"
+farmctl submit production --frames 431:434 --samples 1 --outputs exr
+farmctl jobs                      # queue, attempts and results as JSON
+farmctl status "$job"             # one job, including its frozen spec
 ```
 
-The production operation wraps [range recovery](../examples/integration/RECOVERY.md), read-only verification and silent 10-bit excerpt export. It requires a range. The worker retains the EXRs under `<scratch>/aether-<job-id>/output`. The editor gets a review movie, render manifest, ordered log, timing and receipt. This path does not produce the final scored HEVC master.
+The production operation wraps [range recovery](../examples/integration/RECOVERY.md), read-only verification and silent 10-bit excerpt export. It requires a range. The editor gets a review movie, render manifest, ordered log, timing, receipt and `attempt.json`. This path does not produce the final scored HEVC master.
+
+### Reuse inputs and resume transfers
+
+- **Content reuse.** Every input and result travels as a file named by its SHA-256. Submission hashes the selected project files and instruments, asks the coordinator which are missing and uploads only those. The 200 MiB instrument bank crosses the network once per coordinator. Each worker keeps verified inputs under `<scratch>/aether-cache/blobs` and downloads only files it lacks. Submit and fetch print transfer statistics as JSON on stderr. Each attempt records input reuse, build reuse and phase times in `attempt.json`.
+- **Immutable snapshots.** Bytes are hashed once on the editor and checked again by the coordinator. Editing or replacing a project after acknowledgement cannot change the job. A file that changes between hashing and upload fails the submission. Resubmit.
+- **Resumable transfers.** An interrupted upload keeps its received bytes. The next submit or result upload continues from the coordinator's offset. Downloads continue with HTTP ranges into `.<destination>.<job>.partial` beside the destination. Rerun the same fetch command. The coordinator hashes each upload when complete and discards a mismatch. Fetch and the worker hash each download. A damaged partial file restarts once from zero. Nothing reaches publication or the destination until every hash and receipt check passes.
+- **Build cache.** The worker reuses `build/core` when `engine/core.mm`, the Makefile, the compiler, the Metal toolchain and the macOS build are unchanged. Director keys `build/preview` by its sources and flags. The worker adds the toolchain to that key. Previews and sequences also use Director's score and source-frame cache under `<scratch>/aether-cache/director`. A shader edit invalidates affected frames without rebuilding unchanged binaries.
+- **Logs.** The worker streams its render log every 10 seconds while the lease is renewed. `farmctl logs JOB` prints the latest attempt. Add `--follow` to wait until the job finishes, or `--attempt ID` for an earlier attempt. The full log stays in the attempt workspace.
+- **Explicit heavy artifacts.** A default fetch returns compact review files. Submit with `--outputs exr` for production EXRs or `--outputs stems` for preview and sequence stems. Fetch them with `--exr` or `--stems`. Sequence stems retain their shot directory under `stems/`. Each returned EXR must match its row in `ready.jsonl`. Otherwise EXRs stay in the worker's production cache.
+
+### Queue, retries and recovery
+
+- **Priority and assignment.** Jobs run in priority order (`--priority -100` to `100`, default 0), then in submission order. Change a queued job with `farmctl priority JOB N`. `--worker` pins a job to one Mac. Without it the first eligible worker claims the job. One Mac runs one job at a time. The queue, priorities, retries and attempts persist in SQLite and survive a coordinator restart. A restart also gives running attempts a fresh lease.
+- **Attempts and fencing.** Each claim creates an attempt with its own ID, lease and workspace `<scratch>/aether-attempt-<id>`. Only the current attempt can read inputs, renew, stream its log or publish. Expiry, revocation, cancellation, a battery drain or a newer attempt fences the old ID. A late result receives HTTP 409. A job publishes at most once.
+- **Retries.** `--retries N` (0–5, default 1) bounds automatic retries. A lost lease, worker crash, revocation or transient process or network failure spends one retry. A changed `main` fails immediately. A Director subprocess failure, including a stale Library lock, spends a retry. When a worker restarts and claims again, its previous attempt is marked abandoned and retried. A W0.2 worker cannot claim jobs. Its status says to install the update.
+- **Cancellation.** `farmctl cancel JOB` cancels a queued or running job. The worker sees the fenced lease within about 10 seconds and terminates the render's process group. Nothing from that job can be published or fetched.
+- **Battery drain.** A worker that requires AC power and reports battery or unknown power is drained. The coordinator withdraws its running attempt and requeues the job without spending a retry. The worker stops rendering. Another eligible Mac, or the same Mac back on AC power, picks it up.
+- **Production recovery.** A production attempt renders into `<scratch>/aether-cache/production/<job>-<renderer>`. The renderer key hashes the output of `build/core --identity` and the binary itself. A retry on the same Mac with the same renderer reuses that cache. The range driver's lock keeps one writer. Core reuses sealed EXRs, rebuilds damaged or missing ones and verifies the joins before the excerpt. Any other renderer or Mac starts a fresh cache. `attempt.json` reports `resumed` or `fresh` and the reused and rendered rows.
+- **Fresh previews.** Previews and sequences always restart in a new attempt workspace. Only Director's verified score and frame cache carries over.
 
 ### Acceptance and limits
 
-- Each submission is an uncompressed ZIP of data files and a hash manifest. Each transfer is limited to 1 GiB. The coordinator acknowledges after checking the archive, storing it and committing the job in SQLite. Reusing a filename on the editor does not change an accepted job.
-- Only the named, eligible worker may claim the job. The worker checks its engine revision, renders and verifies locally, and renews a 120-second lease while busy. The coordinator checks the receipt against the job, independently probes and decodes the movie, then publishes the result once. Fetch checks the transfer digest and receipts before renaming a fresh folder into place. Original Director receipts retain the worker's movie filename. The transported movie is always named `movie.mp4`.
-- An engine mismatch, failed decode, revoked identity or expired attempt cannot publish. Inspect `farmctl jobs` for errors and the worker's `render.log` for details. A blocked job stays queued. A failed attempt requires a new submission. W0.2 has no automatic reassignment, resume, pruning or cancellation. Allow room for the entire input archive, its extracted files, raw sequence frames and output. The basic disk screen is not a per-job capacity estimate.
-- Keep the coordinator and worker awake. No third-party relay is involved. The service runs only while its launcher remains open.
+- Each file is limited to 1 GiB and logs to 64 MiB per attempt. The coordinator acknowledges after every input is stored, hashed and checked and the job is committed in SQLite.
+- The worker checks its engine revision, renders and verifies locally and renews a 120-second lease while busy. The coordinator checks the receipt against the job, independently probes and decodes the movie, then publishes. Fetch checks every downloaded hash and the receipts before renaming the staging folder into place. Original Director receipts retain the worker's movie filename. The transported movie is always named `movie.mp4`.
+- An engine mismatch, failed decode, revoked identity or fenced attempt cannot publish. Use `farmctl status JOB` for attempt history and errors, and `farmctl logs JOB` for details.
+- No pruning. The coordinator keeps blobs under `~/.aether/farm/blobs`, partial uploads under `blobs/partial` and logs under `logs`. Workers keep attempt workspaces, input blobs, Director's cache and production caches under the scratch volume. Remove old folders manually while no job is running. Allow room for inputs, raw sequence frames, outputs and any requested EXRs.
+- Keep the coordinator and worker awake. A worker killed without its render processes can leave a range driver running. A retry waits up to five minutes for the previous range driver to release its lock. If a previous driver remains stuck, inspect it before retrying. No third-party relay is involved. The service runs only while its launcher remains open.
 
-### Reproduce W0.2
+### Upgrade a W0.2 farm
 
-Run `uv run --frozen --project farm python -m unittest farm.test_farm farm.test_jobs`. The [Metal rehearsal](rehearse.zsh) uses temporary loopback HTTPS state, a real packaged worker, the installed Library fixtures and the instrument bank. It leaves private evidence under ignored `build/`. Run sequentially from Aether with a combined test environment.
+The coordinator upgrades its state in place at startup and never deletes W0.2 archives.
+
+1. Stop the coordinator with Control-C. Let running jobs finish first if possible. Back up the state folder with `ditto ~/.aether/farm ~/.aether/farm-w02-backup`.
+2. Update the coordinator checkout to `main` and start it again. Published W0.2 results become fetchable files. Queued W0.2 jobs keep their place. A job that was running has no fencing ID, so it is requeued. Its old worker can no longer publish.
+3. After merging, use [idle self-update](worker-updates.md) for workers that advertise `worker_revision`. For older workers export `farmctl worker-update` and [install it](#one-time-prerequisites). A W0.2 worker stays online but blocked with the reason *install the W0.4 worker update*.
+4. Update every editing Mac. Earlier editor CLIs cannot submit or fetch from a W0.4 coordinator.
+
+To roll back, stop the coordinator, restore the backup folder and run the W0.2 checkout. Jobs submitted after the upgrade are not visible to W0.2.
+
+### Reproduce W0.2–W0.4
+
+Run `uv run --frozen --project farm python -m unittest farm.test_farm farm.test_jobs`. The job tests cover resumable and corrupted transfers, content reuse, the worker's blob cache, log streaming, priority, retries, late-result fencing, cancellation, battery drain, coordinator and worker restarts, process-group cancellation, renderer-keyed production caches and the W0.2 state upgrade. They need no GPU.
+
+The [Metal rehearsal](rehearse.zsh) runs the real coordinator and two packaged workers on one Mac over loopback HTTPS. It uses a new state folder under ignored `build/` and local bare copies of this checkout's `HEAD` and the Library as GitHub `main`, so it can commit a shader edit without touching GitHub, `~/.aether/farm` or registered workers. Run it sequentially from Aether with a combined test environment.
 
 ```sh
 uv venv --python 3.12.9 build/farm-test
@@ -128,4 +162,10 @@ uv pip install --python build/farm-test/bin/python ./resonance numpy==2.5.5 Open
 zsh farm/rehearse.zsh ../aether-library build/farm-test/bin/python
 ```
 
-The script moves the editor project away after submission, compares the fetched receipt with a direct `--expect` run, checks both sides of a dissolve, counts five EXRs at the Motion–World join and confirms that a stale lock yields no fetchable result. For two-Mac acceptance, repeat with the two physical hosts and close the editing Mac between submission and fetch.
+The script records `evidence.log`, `transfers.jsonl` and each fetched `attempt.json`.
+
+- **W0.2.** A direct `--expect` replay of the fetched preview, both sides of a dissolve and a stale lock that yields no fetchable result.
+- **W0.3.** A cold submission killed after about 60 MB with one partial blob corrupted on the coordinator, then resumed. A warm resubmission and a one-shader commit to the local `main`. The project file is edited while its job renders. An EXR fetch is killed, one partial file corrupted, then resumed.
+- **W0.4.** A coordinator restart during a production render. A worker crash at the Motion–World join, one damaged EXR and a late result from the crashed attempt. Cancellation of a running preview and a queued production job. A preview crash followed by a fresh workspace, priority order and a revoked worker whose production job moves to a second worker with its own cache.
+
+For two-Mac acceptance, repeat with the physical hosts and close the editing Mac between submission and fetch. Unplug a laptop worker during a render to confirm the drain.

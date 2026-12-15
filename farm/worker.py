@@ -7,6 +7,7 @@ import os
 import secrets
 import ssl
 import subprocess
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from functools import partial
@@ -14,8 +15,8 @@ from pathlib import Path
 
 from . import upgrade
 from .probe import capabilities, report
-from .render import execute
-from .transfer import request
+from .render import LogStream, execute, workspace
+from .transfer import Refused, request
 
 
 def device_key(folder):
@@ -91,13 +92,18 @@ def main():
             static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        poll(args, config, context, key, static, call, pool)
+        stop = threading.Event()
+        try:
+            poll(args, config, context, key, static, call, pool, stop)
+        finally:
+            # Stop the isolated renderer group before waiting for the pool on Control-C.
+            stop.set()
 
 
-def poll(args, config, context, key, static, call, pool):
+def poll(args, config, context, key, static, call, pool, stop=None):
+    stop = stop or threading.Event()
+    pending = claim = log = None
     attempted = None
-    claim = None
-    pending = None
     previous = None
     while True:
         try:
@@ -106,7 +112,7 @@ def poll(args, config, context, key, static, call, pool):
                 "benchmark-long",
                 "benchmark-film",
             ):
-                output = args.scratch / ("aether-" + claim["id"]) / "output"
+                output = workspace(args, claim) / "output"
                 if claim["spec"]["operation"] == "benchmark-long":
                     progress = f"{sum(1 for _ in output.glob('trial-*/result.json'))}/18 trials"
                 else:
@@ -143,15 +149,25 @@ def poll(args, config, context, key, static, call, pool):
                     },
                 )
                 if claim:
-                    pending = pool.submit(execute, args, claim, call)
+                    stop.clear()
+                    base = "/v1/work/" + claim["attempt"]
+                    log = LogStream(call, base, workspace(args, claim) / "render.log")
+                    pending = pool.submit(execute, args, claim, call, stop, log)
             elif pending is not None and not pending.done():
-                call("POST", "/v1/work/" + claim["id"] + "/renew")
+                try:
+                    call("POST", "/v1/work/" + claim["attempt"] + "/renew")
+                    log.flush()
+                except Refused as exc:
+                    # Cancelled, drained to battery, expired or superseded. Stop rendering now.
+                    if exc.status == 409:
+                        stop.set()
+                    summary = f"Attempt withdrawn: {exc}"
         except ssl.SSLCertVerificationError:
             raise SystemExit(
                 "Coordinator certificate mismatch. Check the host and package."
             ) from None
         except (OSError, http.client.HTTPException, RuntimeError) as exc:
-            if args.once:
+            if args.once and pending is None:
                 raise SystemExit(str(exc)) from None
             summary = f"Disconnected: {exc}. Retrying in 10 seconds."
         if summary != previous:
