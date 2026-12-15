@@ -62,6 +62,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 | `attachments` | `{prop, from, to, at}` ownership changes |
 | `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
 | `sounds` | Foley `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}` |
+| `mouth_overrides` | Optional. Corrections to generated mouth cues, by clip. See [Dialogue and lip-sync](#dialogue-and-lip-sync-f3). |
 
 `at` accepts a frame or a cue name. Director resolves `after` and offsets before an adapter runs.
 
