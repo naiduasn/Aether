@@ -27,6 +27,7 @@ from .registry import digest
 from .render import BENCHMARKS, GPU_DISK
 from .transfer import LIMIT, check, digest_name, relative, sha
 
+PENDING = json.dumps({"state": "pending"})
 LEASE = 120
 LOG_LIMIT = 64 * 1024**2
 COLUMNS = {
@@ -35,6 +36,7 @@ COLUMNS = {
     "attempt": "TEXT",
     "result": "TEXT",
     "submitted": "REAL",
+    "cleanup": "TEXT",
 }
 
 
@@ -404,6 +406,7 @@ def install(api, registry):
         } | {
             "operation": json.loads(row["spec"])["operation"],
             "attempts": attempts,
+            "cleanup": json.loads(row["cleanup"]) if row["cleanup"] else None,
             "result": json.loads(row["result"]) if row["result"] else None,
         }
 
@@ -530,7 +533,52 @@ def install(api, registry):
                     "spec": spec,
                     "reference": reference(db, spec),
                 }
+            # Give renders priority. A lost response leaves this idempotent task pending.
+            if (
+                request.headers.get("benchmark-cleanup") == "1"
+                and status["report"]["power"] == "ac"
+            ):
+                item = db.execute(
+                    """SELECT a.id,j.id AS job,j.result,j.spec FROM jobs j
+                       JOIN attempts a ON j.id=a.job WHERE j.cleanup=?
+                       AND j.state='published' AND a.state='published' AND a.worker=?
+                       ORDER BY j.rowid LIMIT 1""",
+                    (PENDING, name),
+                ).fetchone()
+                if item:
+                    h = digest_name(json.loads(item["result"])["comparison.json"]["sha256"])
+                    if (blobs / h).is_file() and sha(blobs / h) == h:
+                        return {
+                            "cleanup": h,
+                            "attempt": item["id"],
+                            "job": item["job"],
+                            "worker": name,
+                            "operation": json.loads(item["spec"])["operation"],
+                        }
+                    db.execute(
+                        "UPDATE jobs SET cleanup=? WHERE id=?",
+                        (json.dumps({"state": "report unavailable"}), item["job"]),
+                    )
         return None
+
+    @api.post("/v1/cleanup/{attempt}")
+    def cleaned(attempt: str, request: Request, data: dict):
+        require(
+            set(data) == {"removed", "bytes", "missing", "skipped"}
+            and all(type(n) is int and 0 <= n <= 2**50 for n in data.values()),
+            422,
+            "invalid cleanup receipt",
+        )
+        with transaction() as db:
+            name = worker(db, request)
+            receipt = dict(data, state="partial" if data["skipped"] else "complete")
+            changed = db.execute(
+                """UPDATE jobs SET cleanup=? WHERE state='published' AND cleanup=?
+                   AND id IN (SELECT job FROM attempts WHERE id=? AND worker=? AND state='published')""",
+                (json.dumps(receipt), PENDING, attempt, name),
+            )
+            require(changed.rowcount, 409, "no pending cleanup for this worker")
+        return True
 
     @api.get("/v1/work/{attempt}/blobs/{h}")
     def inputs(attempt: str, h: str, request: Request):
@@ -645,6 +693,8 @@ def install(api, registry):
                     row["id"],
                 ),
             )
+            if spec["operation"] in BENCHMARKS:
+                db.execute("UPDATE jobs SET cleanup=? WHERE id=?", (PENDING, row["id"]))
             db.execute(
                 "UPDATE attempts SET state='published',ended=? WHERE id=?", (time.time(), attempt)
             )

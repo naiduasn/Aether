@@ -661,6 +661,22 @@ class Jobs(unittest.TestCase):
         self.assertEqual(send(data), 409)
         self.assertEqual(self.api.get("/v1/jobs/" + job, headers=self.editor).status_code, 200)
 
+        self.assertEqual(self.state(job)["cleanup"], {"state": "pending"})
+        self.assertIsNone(self.claim(headers))
+        cleanup = headers | {"Benchmark-Cleanup": "1"}
+        task = self.claim(cleanup)
+        self.assertEqual(task["cleanup"], sha(json.dumps(data).encode()))
+        self.assertEqual(task["attempt"], attempt)
+        self.assertEqual(self.claim(cleanup), task)
+        url = "/v1/cleanup/" + attempt
+        receipt = {"removed": 36, "bytes": 100, "missing": 0, "skipped": 0}
+        self.assertEqual(self.api.post(url, headers=self.worker, json=receipt).status_code, 409)
+        self.assertEqual(self.api.post(url, headers=headers, json={}).status_code, 422)
+        self.assertEqual(self.api.post(url, headers=headers, json=receipt).status_code, 200)
+        self.assertIsNone(self.claim(cleanup))
+        self.assertEqual(self.state(job)["cleanup"], receipt | {"state": "complete"})
+        self.assertEqual(self.state(job)["state"], "published")
+
     def test_long_benchmark_and_full_film_gates(self):
         worker = self.enroll("long")
         spec = dict(

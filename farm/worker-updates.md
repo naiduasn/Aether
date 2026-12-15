@@ -41,13 +41,13 @@ farmctl fetch "$job" "./benchmark-$job"
 
 Use an otherwise idle worker on AC power with production tools and at least 2 GiB free. The coordinator checks the advertised capability at submission and claim. A worker also has to request benchmark assignments explicitly. W0.2 workers must upgrade before taking jobs on a W0.4 coordinator.
 
-The short preset runs 1, 2 and 4 processes once each over [430, 434) and [1014, 1018) at 1920 × 804, 2 spp, batch 1 and seed 15. No custom ranges, project assets or arbitrary arguments are accepted. The worker refreshes the engine from main, prebuilds Core once and retains the individual EXRs and logs in its job scratch directory. Budget about 640 MiB per job there.
+The short preset runs 1, 2 and 4 processes once each over [430, 434) and [1014, 1018) at 1920 × 804, 2 spp, batch 1 and seed 15. No custom ranges, project assets or arbitrary arguments are accepted. The worker refreshes the engine from main, prebuilds Core once and writes individual EXRs and logs to its attempt workspace. Budget about 640 MiB during the run.
 
 New attempts return `attempt.json`, `farm.json`, `timing.json` and `comparison.json`. Worker total includes refresh and build. Use the comparison's per-trial elapsed times for speedup. The coordinator and editor verify the fixed settings, schedule, timings, summaries and reported join and serial hashes. The worker alone rereads the EXRs. GPU utilization and overlap remain unavailable. Render operations that produce movies retain their normal decoder checks.
 
 ## Long comparison and full film
 
-Use a worker reporting `gpu_benchmark_long` and `gpu_benchmark_film` after the idle update. Keep main fixed until both jobs finish. The coordinator supplies the published comparison by hash. Allow at least 80 GiB free for both jobs together. Each job is checked independently at submission and claim (50 GiB for the comparison, 32 GiB for the film). The worker retains the EXRs and logs.
+Use a worker reporting `gpu_benchmark_long` and `gpu_benchmark_film` after the idle update. Keep main fixed until both jobs finish. The coordinator supplies the published comparison by hash. Allow at least 80 GiB free for both jobs together. Each job is checked independently at submission and claim (50 GiB for the comparison, 32 GiB for the film). The worker retains the film EXRs and all logs.
 
 ```sh
 job=$(farmctl submit benchmark-long --worker worker-03)
@@ -61,3 +61,10 @@ farmctl fetch "$film" "./film-$film"
 ```
 
 The long preset measures both complete joins in [420,468) and [1004,1052), with 96 incoming frames and 40 witnesses per trial. Each of three rounds rotates the starting position by two. Modes p1, p2 and p4 use one-shot rendering in one, two and four processes. Modes f1, f2 and f3 use one resident process with one, two and three lanes. All 18 trials must match the first serial control. The film job requires the published comparison from the same worker and revision. It uses the lowest median elapsed time, verifies the 1,480 rows in chunk order, checks the sampled rows against serial and exports 1,440 graded silent frames. This does not change production defaults. Worker heartbeat progress is under `report.tools.benchmark_progress`.
+
+
+### Benchmark cleanup
+
+New `benchmark` and `benchmark-long` publications queue cleanup in the same transaction. After eligible renders, the original continuous worker on AC claims the task. A disconnected worker can resume on its next idle poll. The worker checks the attempt identity and published comparison hash, locks each range and removes only matching `linear.exr` files from that attempt. It keeps the comparison used for film selection, frame metadata, logs and movies. It never scans old workspaces or prunes failed attempts, production caches or film renders. Upgrading either side does not schedule past jobs.
+
+Use `farmctl status JOB` to inspect `cleanup`. A null value means no cleanup was scheduled. A pending task needs an updated worker running continuously. A complete or partial receipt counts removed files, logical bytes removed, files already missing and skipped entries. Missing files can reflect a replay after a lost reply. Locked ranges, modified files and unsafe links are left for manual inspection. A missing or corrupt coordinator report blocks deletion. Cleanup does not change publication status or reduce the space needed during a comparison.

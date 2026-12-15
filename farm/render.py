@@ -6,10 +6,11 @@ import http.client
 import json
 import os
 import signal
+import stat
 import subprocess
 import threading
 import time
-from contextlib import suppress
+from contextlib import ExitStack, contextmanager, suppress
 from pathlib import Path
 
 from .probe import output
@@ -478,3 +479,111 @@ def report_failure(call, base, work, exc, retry, stream):
         call("POST", base + "/failure", data={"error": error[-2000:], "retry": retry})
     except (Refused, OSError, http.client.HTTPException) as again:
         print(f"Could not report the failure: {again}", flush=True)
+
+
+@contextmanager
+def directory(parent, name):
+    """Anchor each descent to its open parent, never following cache symlinks."""
+    fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def regular(parent, name):
+    fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    stream = os.fdopen(fd, "rb")
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        stream.close()
+        raise ValueError("expected regular file")
+    return stream
+
+
+def remove_frame(cache, row, counts):
+    with directory(cache, digest_name(row["key"])) as folder:
+        try:
+            stream = regular(folder, "linear.exr")
+        except FileNotFoundError:
+            counts["missing"] += 1  # Replay after a lost acknowledgement.
+            return
+        with stream:
+            before = os.fstat(stream.fileno())
+            h = hashlib.sha256()
+            for block in iter(lambda: stream.read(1024 * 1024), b""):
+                h.update(block)
+            current = os.stat("linear.exr", dir_fd=folder, follow_symlinks=False)
+            check(
+                current.st_nlink == 1
+                and os.path.samestat(before, current)
+                and before.st_ctime_ns == current.st_ctime_ns
+                and h.hexdigest() == row["sha256"],
+                "changed EXR",
+            )
+            os.unlink("linear.exr", dir_fd=folder)
+            counts["removed"] += 1
+            counts["bytes"] += before.st_size
+
+
+def benchmark_chunks(report, op):
+    for i, trial in enumerate(report["trials"], 1):
+        if op == "benchmark-long":
+            mode = trial["mode"]
+            check(mode in ("p1", "p2", "p4", "f1", "f2", "f3"), "unknown mode")
+            name = f"trial-{i:02d}-{mode}"
+        else:
+            name = f"trial-1-p{int(trial['processes'])}"
+        for chunk in trial["chunks"]:
+            a, b = chunk["spec"]["range"]
+            yield name, f"{int(a)}-{int(b)}", chunk["rows"]
+
+
+@contextmanager
+def locked_cache(out, name, span):
+    with ExitStack() as stack:
+        root = stack.enter_context(directory(out, name))
+        chunk = stack.enter_context(directory(root, span))
+        cache = stack.enter_context(directory(chunk, "cache"))
+        lock = stack.enter_context(regular(cache, ".lock"))
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield cache
+
+
+def clean_benchmark(args, claim, call, stop):
+    """Only the published attempt's verified scratch EXRs are disposable."""
+    counts = {"removed": 0, "bytes": 0, "missing": 0, "skipped": 0}
+    try:
+        op = claim["operation"]
+        check(op in BENCHMARKS, "not a benchmark")
+        with directory(None, workspace(args, claim)) as work, directory(work, "output") as out:
+            with regular(work, "attempt.json") as f:
+                record = json.load(f)
+                check(
+                    all(record[k] == claim[k] for k in ("worker", "job", "attempt")),
+                    "wrong attempt",
+                )
+            with regular(work, "farm.json") as f:
+                check(json.load(f)["operation"] == op, "wrong operation")
+            with regular(out, "comparison.json") as f:
+                raw = f.read()
+                check(hashlib.sha256(raw).hexdigest() == claim["cleanup"], "wrong report")
+            report = json.loads(raw)
+            check(report["matched_serial"] is True, "unverified benchmark")
+            for name, span, rows in benchmark_chunks(report, op):
+                try:
+                    with locked_cache(out, name, span) as cache:
+                        for row in rows:
+                            if stop.is_set():
+                                return False
+                            try:
+                                remove_frame(cache, row, counts)
+                            except (OSError, ValueError):
+                                counts["skipped"] += 1
+                except (OSError, ValueError):
+                    counts["skipped"] += len(rows)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        print(f"Cleanup stopped: {exc}", flush=True)
+        counts["skipped"] += 1
+    print(f"Benchmark cleanup {claim['job']}: {counts}", flush=True)
+    call("POST", "/v1/cleanup/" + claim["attempt"], data=counts)
+    return True

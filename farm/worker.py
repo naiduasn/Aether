@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import upgrade
 from .probe import capabilities, report
-from .render import LogStream, execute, workspace
+from .render import LogStream, clean_benchmark, execute, workspace
 from .transfer import Refused, request
 
 
@@ -87,7 +87,9 @@ def main():
         print("Keep this window open to stay connected. Press Control-C to stop.", flush=True)
     static = capabilities(args.preview_python, args.production_python)
     if args.engine:
-        static["tools"].update(gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1")
+        static["tools"].update(
+            gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1", benchmark_cleanup="1"
+        )
         if not args.once:
             static["tools"]["worker_revision"] = revision
     call = partial(request, config, context, key)
@@ -143,17 +145,21 @@ def poll(args, config, context, key, static, call, pool, stop=None):
                     "/v1/claim",
                     headers={
                         "Library": "1" if args.library else "0",
+                        "Benchmark-Cleanup": "0" if args.once else "1",
                         "GPU-Benchmark": "1",
                         "GPU-Benchmark-Long": "1",
                         "GPU-Benchmark-Film": "1",
                     },
                 )
-                if claim:
+                if claim and "cleanup" in claim:
+                    stop.clear()
+                    pending = pool.submit(clean_benchmark, args, claim, call, stop)
+                elif claim:
                     stop.clear()
                     base = "/v1/work/" + claim["attempt"]
                     log = LogStream(call, base, workspace(args, claim) / "render.log")
                     pending = pool.submit(execute, args, claim, call, stop, log)
-            elif pending is not None and not pending.done():
+            elif pending is not None and "cleanup" not in claim and not pending.done():
                 try:
                     call("POST", "/v1/work/" + claim["attempt"] + "/renew")
                     log.flush()
