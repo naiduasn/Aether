@@ -224,6 +224,39 @@ func paw_path(action, start):
 		c.add_point(pts[i], tin, tout)
 	return c
 
+func refine_arm(pose, target, godot_upper, godot_fore):
+	# Godot's TwoBoneIK runs in float32 and its answer drifts by ~1e-4 degree with the skeleton's history. Re-derive
+	# the same two-bone solution in double precision on the configuration Godot chose, so an edit to one beat
+	# cannot flip a rounded angle in another. Returns [upper, fore, paw] local degrees and the correction.
+	var arm = req["arm"]
+	var lengths = [bones[arm["upper"]].get_length(), bones[arm["fore"]].get_length()]
+	var body_rot = deg_to_rad(pose["body"][0])
+	var body_at = v2(req_bone("body")["at"]) + Vector2(pose["body"][1], pose["body"][2])
+	var sh = v2(req_bone(arm["upper"])["at"]) + Vector2(pose[arm["upper"]][1], pose[arm["upper"]][2])
+	var s = Vector2(body_at.x + sh.x * cos(body_rot) - sh.y * sin(body_rot), body_at.y + sh.x * sin(body_rot) + sh.y * cos(body_rot))
+	var dx = target.x - s.x
+	var dy = target.y - s.y
+	var d = clamp(sqrt(dx * dx + dy * dy), abs(lengths[0] - lengths[1]) + 1e-9, lengths[0] + lengths[1])
+	var base = atan2(dy, dx)
+	var a = acos(clamp((lengths[0] * lengths[0] + d * d - lengths[1] * lengths[1]) / (2.0 * lengths[0] * d), -1.0, 1.0))
+	var best = null
+	for sign in [-1.0, 1.0]:
+		var up = base + sign * a
+		var ex = s.x + lengths[0] * cos(up)
+		var ey = s.y + lengths[0] * sin(up)
+		var fore_dir = atan2(target.y - ey, target.x - ex) if d < lengths[0] + lengths[1] else up
+		var upper = rad_to_deg(up - PI / 2.0 - body_rot)
+		var fore = rad_to_deg(fore_dir - up)
+		var err = max(abs(rad_to_deg(angle_difference(deg_to_rad(upper), godot_upper))), abs(rad_to_deg(angle_difference(deg_to_rad(fore), godot_fore))))
+		if best == null or err < best[3]:
+			best = [upper, fore, -(rad_to_deg(body_rot) + upper + fore), err]
+	return best
+
+func req_bone(name):
+	for b in req["bones"]:
+		if b["name"] == name:
+			return b
+
 func shape_has(shape, p):
 	if shape.has("ellipse"):
 		var e = shape["ellipse"]
@@ -308,7 +341,7 @@ func solve():
 			n += 1
 		bob.append(s / n)
 	var out_frames = []
-	var diag = {"ik_arm_error": [], "foot": {}, "overlap": {}, "visible": {}, "bob": bob}
+	var diag = {"ik_arm_error": [], "foot": {}, "overlap": {}, "visible": {}, "bob": bob, "ik_refine_max_deg": 0.0}
 	var active_ik = null
 	var ik_index = -1
 	var path = null
@@ -366,7 +399,9 @@ func solve():
 		while ik_index + 1 < req["ik"].size() and req["ik"][ik_index + 1]["at"] <= f and step >= 0:
 			ik_index += 1
 			active_ik = req["ik"][ik_index]
-			path = paw_path(active_ik, last_socket)
+			# A path continues from the previous path's last authored point, so float error in a solve never
+			# carries forward; the first starts where forward kinematics left the paw.
+			path = paw_path(active_ik, last_socket if ik_index == 0 else v2(req["ik"][ik_index - 1]["points"][-1]))
 			arm_ik.flip_bend_direction = active_ik["flip"]
 		var weight = 0.0
 		var goal = null
@@ -381,6 +416,7 @@ func solve():
 			var tip = first.position + v2(j["tip"]).rotated(first.rotation)
 			targets["aim_" + j["chain"][0]].position = tip
 		var fk_arm = [bones[arm["upper"]].rotation, bones[arm["fore"]].rotation]
+		var refined = null
 		# 4. Godot solves: two-bone IK for both legs and the arm, then jiggle follow-through.
 		sk.execute_modifications(dt, 0)
 		# A spring that has settled on its authored pose is re-seeded there, so it holds exactly and carries no
@@ -401,6 +437,8 @@ func solve():
 			bones[arm["fore"]].rotation = fk_arm[1]
 		else:
 			bones[arm["paw"]].global_rotation = 0.0
+			refined = refine_arm(pose, targets["ik_" + arm["upper"]].position, bones[arm["upper"]].rotation, bones[arm["fore"]].rotation)
+			diag["ik_refine_max_deg"] = max(diag["ik_refine_max_deg"], refined[3])
 		for leg in w["legs"]:
 			var foot = bones[leg["foot"]]
 			var fa = feet[leg["thigh"]]
@@ -428,6 +466,10 @@ func solve():
 			var at = v2(defaults[name]["at"])
 			row[name] = [rad_to_deg(b.rotation), b.position.x - at.x, b.position.y - at.y]
 		row["root"] = [0.0, r.x, r.y]
+		if refined != null:
+			for i in 3:
+				var name = [arm["upper"], arm["fore"], arm["paw"]][i]
+				row[name][0] = refined[i]
 		out_frames.append({"joints": row, "drawing": drawing.duplicate(), "z": z.duplicate(), "socket": [socket.x, socket.y]})
 		# Occlusion: how much of the forearm, paw and held prop a depth swap would cover at this frame.
 		if active_ik != null and active_ik.get("behind") != null:
