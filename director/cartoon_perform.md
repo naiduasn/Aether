@@ -161,3 +161,127 @@ The solver accepts the shared biped hierarchy with a root at the origin, level h
 - The 120-frame cuts reused 120 and zero frames respectively. Both matched the full Juniper frame hashes at [144, 264) and produced the same MP4 (`4abe6c35…`). Preparing Juniper from the restored Library reproduced the original preparation.
 - Two independent edits used restored inputs on fresh full exports with zero frame reuse. Adding `{"actor":"milo","at":0,"drawings":{"scarf":null}}` to the source actions removed the scarf across all 360 frames with identical joint keys. Separately, changing `cues.spot` from 60 to 72 affected only frames [60, 99), exactly the predicted interval. Both retained the full score PCM.
 - Before rendering, Director measured a maximum planted ankle drift of 0.012 stage units across 12 stances. The grip came within 0.004 units of the biscuit at frame 168. The biscuit cleared the table by at least three units. Decoded stills showed the lift and gradual hide. The close shot crops the lower body. Review the acting at playback speed with production voices before approving a scene.
+
+## 1.3B · Contact and weight
+
+[`examples/biscuit/contact.json`](../examples/biscuit/contact.json) is a 14-second, two-actor scene in one room:
+
+1. Milo and Juniper walk in from opposite sides.
+2. Milo offers the biscuit and Juniper takes it.
+3. It slips from her paw, lands and bounces.
+4. Both look down, then at each other, and pause.
+5. Juniper crouches and picks it up, breaks it in half and shares it.
+6. Both eat and smile.
+
+[`contact-film.json`](../examples/biscuit/contact-film.json) cuts it into a two-shot of frames [0, 172) and a closer shot of [172, 336). The source is data only. Director and the Farm read the baked F0 project unchanged, and no worker code changed.
+
+**Two actors.** A scene names several rig actors, and each solver action carries `actor`. Each actor is solved by its own Godot pass. A path point may be a moving target: `{"socket": "milo.paw_l", "at": "transfer", "offset": [8, -1]}` or `{"prop": "biscuit_left", "at": "pickup"}`. Such targets are read from the previous pass's picture. The bake repeats until the requests stop changing, and refuses after eight passes. [`cast/juniper@2`](../examples/biscuit/library/cast/juniper/2.json) is Juniper mirrored to face left. The solver derives facing from the rig, so mirrored walks, lean, toe roll, leg and arm bend directions and follow-through all come out correctly. Late `root.y` keys after the last contact make a crouch, and the change feeds the tail's Jiggle.
+
+**Contact.** Ownership stays the F0 attachment table. A row such as `{"prop":"biscuit_left","from":"milo.paw_l","to":"juniper.paw_l","at":"transfer"}` keeps the prop's world transform at the switch, so exactly one socket owns it on every frame. The taker's reach targets the giver's paw at that frame.
+
+**Weight.** A `fall` action releases props at a frame:
+
+```json
+{"actor": "carrier", "after": "transfer", "offset_frames": 16,
+ "fall": {"props": ["biscuit_left", "biscuit_right"], "floor": 474, "gravity": 1500, "bounce": 0.35,
+          "friction": 0.8, "angular_damp": 6.0, "impacts": ["land", "bounce"]}}
+```
+
+It is timed like any action (`at`, or `after` a cue plus `offset_frames`). The bake rejects a release more than 0.5 units below the floor. Each named impact needs a unique cue across all carriers. A duplicated name is refused before the first solver pass.
+
+- Godot Physics 2D (`godot_perform/fall.gd`, a `RigidBody2D` on a `WorldBoundaryShape2D`, 10 substeps per frame) runs from the props' world pose at release.
+- The body inherits the hand's linear and angular velocity, a backward difference over frames R-1 and R. Its collision shape is the convex hull of the prop drawings.
+- The answer keys the root of `cast/carrier@1`, an undrawn rig, and the props are attached to `carrier.hold` at release. The worker contract is therefore unchanged and every frame stays seekable.
+- The first contacts take the names listed in `impacts`, in order. A contact uses the nearest frame after release and the first contact pose assigned to that frame. This lets the picture and sound meet on the same frame. Sounds and reactions may say `"at": "land"`. Moving the release therefore moves the landing, its sound and the reactions together.
+
+### Measured before rendering
+
+These numbers come from `bake --metrics` with pinned Godot 4.7.1 on the editor machine, with no pictures drawn.
+
+- **Handoff (frame 116).** Milo's and Juniper's paw sockets are 8.07 units apart, the authored `[8, -1]` grip offset, so the paws close on opposite sides of the biscuit rather than coinciding. The biscuit moved 0.001 units on the frame its owner changed and 0 on the next.
+- **Owners.** Each prop had exactly one socket owner on every frame. Both halves go Milo [0, 116), Juniper [116, 132), carrier [132, 222), then Juniper. `biscuit_left` passes to Milo at the share (250).
+- **Release (frame 132).** Juniper is bringing the biscuit down to her chest when it slips. Its inherited velocity, the backward difference over frames 131–132, was (-45.9, -9.2) units/s. The per-frame steps across the release were (-1.91, -0.38), (-1.91, -0.38), (-1.90, 1.05) and (-1.90, 3.64): continuous, with gravity taking over. The first free step gains 1.43 units/frame of fall rather than the 2.6 of a whole frame of gravity, because of substep integration.
+- **Impacts.** Landing was at frame 140 (675 units/s), the bounce at 146, and a quieter third contact at 148 (75 units/s) has no sound. Each contact frame shows the biscuit within 0.6 units of the floor. Maximum penetration was 0.064 units, or 0.143 after the handoff edit. The biscuit came to rest at frame 172, 7.9 units from Juniper's front foot and 12.2 from Milo's.
+- **Feet.** Planted ankles drifted at most 0.011 units over 9 stances per actor, including Juniper's 40-unit crouch. Soles stayed at 473.995–474.005, against a floor at 474.
+- **Reach.** Every arm reach was solved to within 0.0001 units, and no frame was a hold.
+- **Original films.** `performance.json` baked byte-identically to the previous code for Milo (`77e90d8f…`) and the Juniper recast (`c5baf664…`).
+
+### Remote check
+
+All five scene exports ran on the worker. A separate run of `tests.test_cartoon` generated temporary synthetic clips and audio locally. Those fixtures are excluded from these results. For data-only checks, use the test command below.
+
+Five jobs ran one at a time at priority -10 through the Farm CLI of release `04c9bdc`, pinned to worker-03 and ThorVG `fd5b8d95…`:
+
+- `base`: full, with stems.
+- `fresh`: a full export with its own undrawn title, so its picture keys were cold.
+- `seek`: frames [138, 172), starting mid-drop.
+- `handoff+12`: full, with stems, with the transfer moved 12 frames later.
+- `handoff+12-seek`: frames [150, 184).
+
+Worker revision `04c9bdc` and engine head `5b5f201` were recorded separately for every job. Each job took 15.5–26.2 seconds from submission to fetch. A script checked every claim below using only the fetched receipts, frame hashes, stems and decoded MP4s, and all 26 checks passed.
+
+**Pictures**
+
+- All five jobs passed decoded verification.
+- The fresh export matched `base` frame for frame (`507ba3f1…`) and produced the same MP4 (`bd00a725…`).
+- Both mid-drop seeks matched their full exports' raw frame hashes over the same range.
+- The handoff edit changed exactly the 236 frames predicted by comparing the two bakes, [100, 336).
+- No evaluated hold drew different pixels.
+
+**Audio**
+
+- The returned stem bus reproduced each full film's PCM receipt. The fresh export's audio equals `base`, and each seek's range PCM equals the matching slice of its full export.
+- `biscuit_land` and `biscuit_bounce` start at samples 280000 and 292000 (frames 140 and 146). After the edit they start at 304000 and 316000 (frames 152 and 158). The receipts and the decoded effect stem agree.
+
+**Motion in the decoded pictures**
+
+- The biscuit's lowest point first reaches the floor on the land cue (140, or 152 after the edit) and never goes below its resting row.
+- Across the release, its centroid moved 1.1, 2.3, 2.3, 3.3, 6.6 and 2.0 px per frame: no jump.
+- After the walks, the outer bounds of the sole masks stayed fixed in both shots, including the crouch. Tracking each foot separately on two rows near the floor gave a maximum horizontal centroid change of 0.24 px or less. The whole foot band, including the ankle, changed by at most 2 px as Juniper’s shin bent.
+
+**Earlier runs.** Three earlier full runs on the same worker were replaced:
+
+1. The first drew `biscuit_left` with a self-intersecting outline.
+2. The second, after review, showed Juniper lifting the biscuit before it left her paw, which read as a toss. Its landing also fell between two frames, so no frame showed the touch.
+3. The third tried a 48-unit crouch, which folded Juniper's thighs to the floor.
+
+Each was fixed in data or code and all five jobs were run again. The numbers above are from the final run.
+
+### Limits
+
+- **Edits are not local after a fall.** Moving the transfer 12 frames later moved the landing from 140 to 152 and the bounce from 146 to 158, as intended. The edit also changed every later frame slightly, so frames [100, 336) differ rather than only the handoff. The body leaves the paw from a slightly different pose, and the biscuit's rest point shifts by 0.042 units. The cause is probably Juniper's breathing phase at the new release; this is not isolated.
+- **Collision is floor-only.** The biscuit does not collide with feet or other bodies. Its resting place is checked against the actors' feet, not solved.
+- **Contact frames.** The contacts in this scene are within half a frame of the simulated touch. A touch in the first half-frame after release moves to the next frame to preserve the release pose. Two contacts assigned to one frame share the first pose.
+- **Heads overlap.** The overlap metric compares bounding boxes only.
+  - At the handoff (111–119) the boxes overlap by up to 61 square units, and the noses nearly meet. After the handoff edit, they overlap by up to 148 at frames 122–132.
+  - During the crouch (209–229) the overlap reaches 117. In decoded frames, Juniper's ear passes behind Milo's muzzle.
+  - These overlaps are accepted for this test scene, not solved.
+- **Walks and crouches.** Each actor gets one walk, and a crouch may come only after that walk's last contact.
+- **Carrier rig.** A falling prop needs an attachment row to a carrier rig at the release frame. In `--metrics`, a step outside the clip is `null`. A carrier-only scene reports `null` for ground soles.
+- **Staging.** Milo's idle near arm reads as a dark shape against his belly.
+- **Review.** The acting has been reviewed only on contact sheets decoded from the fetched movie, not watched at playback speed. There is no interactive viewer yet.
+
+### Reproduce
+
+Bake and inspect with no drawing:
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+LIB=examples/biscuit/library
+mkdir -p "$HOME/.aether/verification"
+OUT=$(mktemp -d "$HOME/.aether/verification/contact.XXXXXXXX")
+mkdir "$OUT/contact"
+uv run --frozen --project resonance python -B -m director.cartoon_perform bake \
+  "$LIB" examples/biscuit/contact.json "$OUT/contact/contact.json" --metrics "$OUT/contact-metrics.json"
+cp examples/biscuit/contact-film.json "$OUT/contact/film.json"
+AETHER_BISCUIT_LIBRARY=$LIB uv run --frozen --project resonance python -B -m unittest tests.test_cartoon_contact -v
+```
+
+For the handoff edit, add 12 to `cues.transfer` in a copy of `contact.json` and bake it the same way. Submit each baked folder from a Farm release:
+
+```sh
+python -B -m farm submit sequence "$OUT/contact/film.json" --library "$LIB" --worker worker-03 \
+  --backend thorvg --backend-identity "$THORVG" --priority -10 [--frames A:B] [--outputs stems]
+```
+
+Then run `fetch` with `--stems`. For the seek check, give the fresh export a different undrawn title so its picture keys are cold, and use `--frames 138:172` for the mid-drop seek.

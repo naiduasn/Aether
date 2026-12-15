@@ -1,0 +1,30 @@
+{
+ "kind": "rig",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "An undrawn carrier. Its root follows a released prop's solved fall, so the contract keeps one owner every frame."
+ },
+ "drawings": {},
+ "parts": {
+  "root": {
+   "parent": null,
+   "at": [
+    0,
+    0
+   ],
+   "z": 8.5,
+   "drawing": null
+  }
+ },
+ "sockets": {
+  "hold": {
+   "part": "root",
+   "at": [
+    0,
+    0
+   ]
+  }
+ },
+ "poses": {}
+}

@@ -1,0 +1,115 @@
+{
+ "kind": "prop",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "The right half of a round biscuit, broken along a ragged line. Both halves held together draw the whole biscuit."
+ },
+ "drawings": {
+  "half": [
+   {
+    "poly": [
+     [
+      0.5,
+      -8
+     ],
+     [
+      1.6,
+      -4.3
+     ],
+     [
+      -0.3,
+      -1.3
+     ],
+     [
+      1.7,
+      1.9
+     ],
+     [
+      0.0,
+      4.8
+     ],
+     [
+      0.5,
+      8
+     ],
+     [
+      3.11,
+      7.73
+     ],
+     [
+      6.0,
+      6.93
+     ],
+     [
+      8.49,
+      5.66
+     ],
+     [
+      10.39,
+      4.0
+     ],
+     [
+      11.59,
+      2.07
+     ],
+     [
+      12.0,
+      0.0
+     ],
+     [
+      11.59,
+      -2.07
+     ],
+     [
+      10.39,
+      -4.0
+     ],
+     [
+      8.49,
+      -5.66
+     ],
+     [
+      6.0,
+      -6.93
+     ],
+     [
+      3.11,
+      -7.73
+     ]
+    ],
+    "fill": "#d9a441"
+   },
+   {
+    "ellipse": [
+     4,
+     1,
+     1.6,
+     1.6
+    ],
+    "fill": "#8b5a2b"
+   },
+   {
+    "ellipse": [
+     6,
+     -4,
+     1.6,
+     1.6
+    ],
+    "fill": "#8b5a2b"
+   }
+  ]
+ },
+ "parts": {
+  "half": {
+   "parent": null,
+   "at": [
+    0,
+    0
+   ],
+   "z": 0,
+   "drawing": "half"
+  }
+ },
+ "sockets": {}
+}

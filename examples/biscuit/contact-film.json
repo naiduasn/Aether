@@ -1,0 +1,8 @@
+{
+ "sequence": 1,
+ "clips": [
+  {"id": "two_shot", "project": "contact.json", "first": 0, "end": 172},
+  {"id": "medium", "project": "contact.json", "first": 172, "end": 336,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}}
+ ]
+}

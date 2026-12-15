@@ -307,6 +307,7 @@ func solve():
 	var w = req["walk"]
 	var plans = foot_plan()
 	var arm = req["arm"]
+	var facing = float(req.get("facing", 1.0))  # -1 for a rig drawn facing left: lean and toe mirror
 	var defaults = {}
 	for b in req["bones"]:
 		defaults[b["name"]] = b
@@ -353,6 +354,7 @@ func solve():
 		z[part] = defaults[part]["z"]
 		drawing[part] = defaults[part]["drawing"]
 	var preroll = int(req["preroll"])
+	var crouched = [0.0, 0.0]  # the crouch at the two previous frames
 	for step in range(-preroll, frames):
 		var f = max(step, 0)
 		# 1. Forward kinematics from authored keys, Godot-eased.
@@ -363,17 +365,24 @@ func solve():
 		if step < 0:
 			fk_state.clear()
 		# 2. Walk: root travel, hip lowering, lean and arm swing.
-		var speed = walk_speed(f) / max(walk_speed((w["contacts"][0] + w["contacts"][-2]) / 2.0), 0.001)
+		var speed = abs(walk_speed(f)) / max(abs(walk_speed((w["contacts"][0] + w["contacts"][-2]) / 2.0)), 0.001)
 		# The skeleton solves in the root's frame: Godot's Jiggle leans into steady translation, so the root
 		# stays put and its acceleration enters the springs as gravity, the inertial force a moving frame feels.
 		var r = Vector2(walk_x(f), w["root_y"] + bob[f])
 		var r_prev = Vector2(walk_x(f - 1), w["root_y"] + bob[max(f - 1, 0)])
 		var r_next = Vector2(walk_x(f + 1), w["root_y"] + bob[min(f + 1, frames - 1)])
+		# An authored root.y key after the walk crouches: the root drops and the leg IK keeps both feet planted.
+		# Keys are read in frame order, so the crouch's acceleration is a backward difference.
+		var crouch = pose["root"][2] - w["root_y"]
+		var sag = Vector2(0.0, crouch - 2.0 * crouched[0] + crouched[1])
+		if step >= 0:
+			crouched = [crouch, crouched[0]]
+		r.y += crouch
 		for m in jiggles:
-			m.gravity = -(r_next - 2.0 * r + r_prev) * req["inertia"]
+			m.gravity = -(r_next - 2.0 * (r - Vector2(0.0, crouch)) + r_prev + sag) * req["inertia"]
 		pose["root"][1] = 0.0
 		pose["root"][2] = 0.0
-		pose["body"][0] += w["lean"] * speed
+		pose["body"][0] += w["lean"] * speed * facing
 		var breath = req["breath"]  # on twos, so a held pose still holds every other frame
 		var breathing = breath["angle"] * sin(TAU * (f - f % 2) / breath["every"])
 		pose["body"][0] += breathing
@@ -442,7 +451,7 @@ func solve():
 		for leg in w["legs"]:
 			var foot = bones[leg["foot"]]
 			var fa = feet[leg["thigh"]]
-			foot.global_rotation = deg_to_rad(-w["toe"] * sin(PI * fa[2])) if not fa[1] else 0.0
+			foot.global_rotation = deg_to_rad(-w["toe"] * facing * sin(PI * fa[2])) if not fa[1] else 0.0
 		var socket = bones[arm["paw"]].global_transform * v2(arm["socket"]) + r
 		last_socket = socket
 		if step < 0:

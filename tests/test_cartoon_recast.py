@@ -33,7 +33,7 @@ class RecastTests(unittest.TestCase):
         self.assertEqual(cp.recast(LIBRARY, alt, "cast/milo@3"), self.source)
 
     def test_refuses_wrong_type_or_missing_cast(self):
-        for ref in ("props/biscuit@1", "cast/../juniper@1", "cast/juniper@2", ""):
+        for ref in ("props/biscuit@1", "cast/../juniper@1", "cast/juniper@9", ""):
             with self.subTest(ref=ref), self.assertRaises(ValueError):
                 cp.recast(LIBRARY, self.source, ref)
 
