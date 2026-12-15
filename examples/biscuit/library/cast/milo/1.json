@@ -1,0 +1,63 @@
+{
+ "kind": "rig",
+ "rights": {"license": "CC0-1.0", "author": "Aether contributors", "note": "Milo, an original young otter drawn from simple shapes for tests."},
+ "drawings": {
+  "tail": [{"poly": [[0, -9], [-52, -30], [-80, -22], [-58, -6], [0, 11]], "fill": "#6e4426"}],
+  "leg": [{"ellipse": [0, 22, 10, 24], "fill": "#6e4426"}, {"ellipse": [6, 44, 13, 6], "fill": "#5a361d"}],
+  "body": [{"ellipse": [0, -38, 34, 50], "fill": "#8a5a35"}, {"ellipse": [10, -28, 20, 34], "fill": "#e0bd94"}],
+  "arm": [{"poly": [[-6, 0], [6, 0], [5, 38], [-5, 38]], "fill": "#7a4c2c"}],
+  "paw": [{"ellipse": [0, 4, 8, 7], "fill": "#5a361d"}],
+  "head": [{"ellipse": [0, -28, 32, 28], "fill": "#8a5a35"}, {"ellipse": [22, -16, 17, 12], "fill": "#e0bd94"},
+           {"ellipse": [37, -22, 6, 5], "fill": "#2b1a12"}],
+  "ear": [{"ellipse": [0, -6, 8, 9], "fill": "#6e4426"}, {"ellipse": [0, -6, 4, 5], "fill": "#c48b6a"}],
+  "eyes_front": [{"ellipse": [0, 0, 6, 7], "fill": "#ffffff"}, {"ellipse": [2, 1, 3, 3.5], "fill": "#1a120c"}],
+  "eyes_down": [{"ellipse": [0, 0, 6, 7], "fill": "#ffffff"}, {"ellipse": [3, 4, 3, 3.5], "fill": "#1a120c"}],
+  "eyes_back": [{"ellipse": [0, 0, 6, 7], "fill": "#ffffff"}, {"ellipse": [-3, 1, 3, 3.5], "fill": "#1a120c"}],
+  "eyes_wide": [{"ellipse": [0, -1, 8, 9], "fill": "#ffffff"}, {"ellipse": [1, 0, 2, 2.5], "fill": "#1a120c"}],
+  "mouth_rest": [{"poly": [[-7, 0], [7, -1], [7, 1], [-7, 2]], "fill": "#3b2014"}],
+  "mouth_closed": [{"poly": [[-6, -1], [6, -1], [6, 1], [-6, 1]], "fill": "#2b1a12"}],
+  "mouth_open": [{"ellipse": [0, 1, 6, 4], "fill": "#3b1010"}],
+  "mouth_wide": [{"ellipse": [0, 2, 7, 7], "fill": "#3b1010"}, {"ellipse": [0, 6, 4, 2], "fill": "#d9606a"}],
+  "mouth_smile": [{"poly": [[-8, -2], [8, -2], [4, 4], [-4, 4]], "fill": "#3b1010"}],
+  "crumb": [{"ellipse": [0, 0, 2.5, 2], "fill": "#c98f2e"}]
+ },
+ "parts": {
+  "root": {"parent": null, "at": [0, 0], "z": 0, "drawing": null},
+  "tail": {"parent": "root", "at": [-30, -40], "z": 1, "drawing": "tail"},
+  "leg_b": {"parent": "root", "at": [-12, -46], "z": 2, "drawing": "leg"},
+  "arm_r": {"parent": "body", "at": [-8, -58], "z": 2.5, "drawing": "arm"},
+  "body": {"parent": "root", "at": [0, -46], "z": 3, "drawing": "body"},
+  "leg_f": {"parent": "root", "at": [14, -46], "z": 4, "drawing": "leg"},
+  "ear_l": {"parent": "head", "at": [-14, -50], "z": 4.5, "drawing": "ear"},
+  "ear_r": {"parent": "head", "at": [12, -53], "z": 4.6, "drawing": "ear"},
+  "head": {"parent": "body", "at": [4, -84], "z": 5, "drawing": "head"},
+  "eyes": {"parent": "head", "at": [14, -34], "z": 6, "drawing": "eyes_front"},
+  "mouth": {"parent": "head", "at": [26, -6], "z": 6, "drawing": "mouth_rest"},
+  "arm_l": {"parent": "body", "at": [10, -58], "z": 7, "drawing": "arm"},
+  "paw_l": {"parent": "arm_l", "at": [0, 38], "z": 8, "drawing": "paw"},
+  "crumb": {"parent": "root", "at": [38, -150], "z": 9, "drawing": null}
+ },
+ "sockets": {
+  "paw_l": {"part": "paw_l", "at": [0, 4]}
+ },
+ "poses": {
+  "stand": {"joints": {"body": {"angle": 0}, "head": {"angle": 0}, "arm_l": {"angle": 0}, "arm_r": {"angle": 0},
+                       "leg_f": {"angle": 0}, "leg_b": {"angle": 0}},
+            "drawings": {"eyes": "eyes_front", "mouth": "mouth_rest"}},
+  "stride_a": {"joints": {"leg_f": {"angle": -22}, "leg_b": {"angle": 22}, "arm_l": {"angle": 18}, "arm_r": {"angle": -18}}},
+  "stride_b": {"joints": {"leg_f": {"angle": 22}, "leg_b": {"angle": -22}, "arm_l": {"angle": -18}, "arm_r": {"angle": 18}}},
+  "planted": {"joints": {"leg_f": {"angle": 0}, "leg_b": {"angle": 0}, "arm_l": {"angle": 0}, "arm_r": {"angle": 0}}},
+  "spot": {"drawings": {"eyes": "eyes_down"}},
+  "look_down": {"joints": {"head": {"angle": 12}}},
+  "look_left": {"joints": {"head": {"angle": -10}}, "drawings": {"eyes": "eyes_back"}},
+  "look_right": {"joints": {"head": {"angle": 8}}, "drawings": {"eyes": "eyes_front"}},
+  "reach": {"joints": {"body": {"angle": 6}, "arm_l": {"angle": -90}}},
+  "lift": {"joints": {"body": {"angle": 0}, "arm_l": {"angle": -40}, "head": {"angle": 4}}},
+  "ears_up": {"joints": {"ear_l": {"angle": -12, "y": -7}, "ear_r": {"angle": 12, "y": -7}}},
+  "freeze": {"joints": {"body": {"angle": -3}, "head": {"angle": -5}}, "drawings": {"eyes": "eyes_wide", "mouth": "mouth_closed"}},
+  "hide": {"joints": {"arm_l": {"angle": 65, "z": 2}, "paw_l": {"z": 2.1}, "body": {"angle": 0}}},
+  "smile": {"joints": {"ear_l": {"angle": 0, "y": 0}, "ear_r": {"angle": 0, "y": 0}, "head": {"angle": 6}},
+            "drawings": {"eyes": "eyes_front", "mouth": "mouth_smile"}},
+  "crumb_drop": {"joints": {"crumb": {"y": 150}}, "drawings": {"crumb": "crumb"}}
+ }
+}

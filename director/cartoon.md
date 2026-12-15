@@ -1,0 +1,86 @@
+# Cartoon shots (Aether 1.3 · F0)
+
+F0 freezes the shared contract from the [animation plan](../docs/roadmaps/animation/). It adds an opt-in, versioned cartoon project, a small redistributable test Library and a renderer-neutral prepared picture. `director.cartoon` evaluates that picture at any absolute source frame. A synthetic RGBA renderer then drives the existing preview, sequence, cache, score and FFmpeg paths. Godot and ThorVG adapters (F1, F2) consume the same prepared picture later.
+
+A project opts in with `"cartoon": 1`. Projects without that key take the existing Metal path unchanged.
+
+## Try The Biscuit
+
+Run these commands from the repository root in the Resonance environment. They need FFmpeg and no Metal.
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+preview()  { uv run --frozen --project resonance python -B -m director.preview "$@"; }
+sequence() { uv run --frozen --project resonance python -B -m director.sequence "$@"; }
+cartoon()  { uv run --frozen --project resonance python -B -m director.cartoon "$@"; }
+LIB=examples/biscuit/library OUT=output/biscuit
+
+preview  $LIB examples/biscuit/biscuit.json $OUT/check --check --aspect 16:9
+preview  $LIB examples/biscuit/biscuit.json $OUT/shot --aspect 16:9
+sequence $LIB examples/biscuit/film.json $OUT/full --aspect 16:9
+sequence $LIB examples/biscuit/film.json $OUT/close --aspect 16:9 --frames 192:264
+cartoon  restore $LIB examples/biscuit/biscuit.json $OUT/restored
+sequence $OUT/restored examples/biscuit/film.json $OUT/close-restored --aspect 16:9 --frames 192:264
+cartoon  pose $OUT/check/picture.json 220
+cartoon  render $OUT/check/picture.json 960 540 220 221 > $OUT/frame-220.rgba   # a fresh process seeks directly
+uv run --frozen --project resonance python -B -m unittest tests.test_cartoon -v
+```
+
+`film.json` cuts one 15-second performance into four trims on the same clock: `[0, 96)`, `[96, 192)`, `[192, 264)` and `[264, 360)`. The project is 24 fps and 48 kHz stereo. That gives 360 frames, 2,000 samples per frame and 720,000 samples per channel. `frames.json` in each sequence output lists the SHA-256 of every raw RGBA frame before encoding. A range's hashes and PCM equal the matching slice of the full export. [expected.json](../examples/biscuit/expected.json) records the poses, owners, drawings and camera at frames 167, 168 and 220.
+
+### One edit, and one that fails
+
+```sh
+mkdir -p $OUT/later $OUT/overrun
+edit() { python3 -c 'import json,sys; p=json.load(open("examples/biscuit/biscuit.json")); p["cues"]["mum_calls"]=int(sys.argv[1]); json.dump(p,open(sys.argv[2],"w"),indent=1)' "$@"; }
+edit 216 $OUT/later/biscuit.json && cp examples/biscuit/film.json $OUT/later/
+sequence $LIB $OUT/later/film.json $OUT/later-close --aspect 16:9 --frames 192:264
+edit 256 $OUT/overrun/biscuit.json
+preview $LIB $OUT/overrun/biscuit.json $OUT/overrun-check --check --aspect 16:9
+# invalid: dialogue[0]: mum_call_01 overruns its span by 8000 samples   (exit 2, nothing written)
+```
+
+Moving `mum_calls` from 204 to 216 moves Mum's line from sample 408,000 to 432,000. The linked reaction follows: ears rise at 219 and the freeze begins at 222. The pickup stays at 168 and the cuts stay at 96, 192 and 264. Pictures before frame 207 and the effects, ambience and music stems keep identical samples. Only the dialogue stem shifts. Compare isolated stems, because mastering applies gain to the whole mix. At 256 the 12-frame line would end at 268. Its span ends at the cut at 264, so the take is refused.
+
+## Library and lock
+
+A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title, rights) and items at `kind/name/version.json`. A project names each item once in `refs` as `kind/name@version`, for example `cast/milo@1`. Kinds are `cast` (rig), `sets`, `props` and `dialogue`. Every item carries `rights` with `license`, `author` and `note`. A dialogue item records its speaker, script, WAV file, the WAV's SHA-256 and its mouth cues. All public fixture content is original and CC0. Keep private series content in a private Library.
+
+`preview … --lock --aspect 16:9` writes `library`: `{cartoon_lock, files, digest}`. This pins the SHA-256 of every file read, including `library.json` and the WAVs. The command keeps every other project field. Every other mode reads through the pin. A changed byte, an extra or unused pin or an edited lock digest is refused before preparation. `restore` copies exactly the pinned files into a new folder and re-verifies them there. The restored folder reproduces the prepared picture, plan and lock without the source Library.
+
+## Project fields
+
+| Field | Meaning |
+| --- | --- |
+| `fps`, `sample_rate`, `duration_s` | Integers with whole samples per frame |
+| `time_unit` | `"source_frame"`. Every time is an absolute integer frame on the source clock. |
+| `canvas` | Stage `width`, `height` and `background` |
+| `refs`, `props` | Library items by instance ID. Each prop has one initial owner socket, such as `"table.plate"`. |
+| `cues` | Named frames |
+| `camera` | Stepped keys `{at, center, zoom}` starting at frame 0 |
+| `actions` | `{actor, pose?, joints?, drawings?, at \| after + offset_frames, frames?}` |
+| `attachments` | `{prop, from, to, at}` ownership changes |
+| `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
+| `sounds` | Foley `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}` |
+
+`at` accepts a frame or a cue name. Director resolves `after` and offsets before an adapter runs.
+
+## Prepared picture
+
+`prepare` writes `picture.json` in place of `scene.metal`. It carries the version, canvas, clock, stepped camera, cast references, drawings with their hashes, sockets, layers, pose tracks, mouth cues and prop ownership. Each layer records its parent, pivot, base z and default drawing. A backend needs only this file and a frame number. Its key binds the frame cache, and its hash enters the sequence source identity.
+
+## Semantics
+
+- **Canvas.** Stage units are canvas pixels at zoom 1. The origin is the top-left corner, and y points down. The camera maps `center` to the middle of the output frame with scale `output_width / canvas_width × zoom`. The output must have the canvas aspect.
+- **Pivots and joints.** A part's `at` is its pivot in its parent's units. A root's pivot is relative to the stage. A part's local transform translates to `at + (x, y)` and then rotates by `angle` degrees. Positive angles turn clockwise on screen. Drawings and sockets use the part's local units, measured from its pivot. World transforms are `parent ∘ local`. Each rig has one root. Parents must exist, and cycles are refused.
+- **Keys.** `angle`, `x` and `y` blend linearly. A key at frame A over N frames reaches its value at A + N − 1, starting from the value at A − 1. `z` and drawings step at A. Two keys for one channel on the same frame are refused. Every frame derives directly from its keys. No evaluation replays earlier frames.
+- **Ownership.** A prop's world transform is `owner socket ∘ grip`. An attachment at frame F stores `grip' = socket_to(F)⁻¹ ∘ socket_from(F) ∘ grip`, so the prop has the same world transform before and after the change. `from` must name the current owner. Two changes for one prop on the same frame are refused. A prop cannot own another prop.
+- **Draw order.** Layers paint in ascending `(z, instance order in refs, part order)`. Later layers paint over earlier ones. A prop paints immediately after the part that holds its current socket, so it changes depth with that part. Hiding the biscuit behind Milo steps both `arm_l` and `paw_l` behind his body.
+- **Color and alpha.** Fills are `#rrggbb` or `#rrggbbaa`. These are display sRGB code values with straight alpha. The synthetic renderer samples pixel centers without anti-aliasing. It composites in integer sRGB as `(src·a + dst·(255 − a) + 127) // 255` without linearization. The background is opaque, and output is opaque RGBA8. The existing encoder converts it to BT.709 limited-range 4:2:0.
+- **Sound.** Dialogue clips are 16-bit PCM WAVs at the project rate. They are placed at `frame × samples_per_frame` on a separate `dialogue` stem. The whole clip must fit before `end`. Mouth cues are frame offsets from the line start. They step the speaker's `mouth` drawing to `mouth_<shape>`, so they move with the line. An offscreen speaker has no mouth cues. Legacy plans keep exactly three stems.
+
+## Limits
+
+- The dialogue WAVs are **synthetic test fixtures** made by [synth.py](../examples/biscuit/synth.py), not recordings. A short rights-cleared recorded line remains a pending check. Mouth cues are hand-authored, and Rhubarb arrives in F3.
+- The synthetic renderer proves timing, ownership and order. It does not judge the look. It is point-sampled, CPU-only and has no anti-aliasing. A 960 × 540 export of 360 frames takes about 15 seconds on an M-series Mac, including H.264.
+- No Godot, ThorVG, Studio, farm bundle or GPU path yet. Farm bundles do not carry cartoon Libraries until F4. A cartoon project needs `--aspect` that matches its canvas. `--seeks` and `--instruments` do not apply.

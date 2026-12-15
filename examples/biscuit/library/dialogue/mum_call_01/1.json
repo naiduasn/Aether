@@ -1,0 +1,9 @@
+{
+ "kind": "dialogue",
+ "rights": {"license": "CC0-1.0", "author": "Aether contributors", "note": "SYNTHETIC test fixture made by examples/biscuit/synth.py. Not a recording."},
+ "speaker": "mum",
+ "script": "Milo!",
+ "audio": "1.wav",
+ "audio_sha256": "ec8a0c0f4b13cb7c20d8c9e3f5292af1850e536b568853e8819ee9c673d8bb7b",
+ "mouth": []
+}

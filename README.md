@@ -36,6 +36,8 @@ You can render [Windward](examples/windward) and rebuild its [original score](ex
 
 The five tracks can develop in parallel and ship independently. Each roadmap separates current capabilities from planned work.
 
+The [Aether 1.3 character animation integration plan](docs/roadmaps/animation/) brings these tracks together for a 15-second cartoon, a remote renderer comparison and a two-episode reuse test.
+
 | Track | Owns | First milestone |
 | --- | --- | --- |
 | [Aether · Rendering](docs/roadmaps/aether/) | C++ and Metal rendering, motion paths and a Python recovery tool | [0.15 · Droplet benchmark](examples/droplet/) and [0.2 · Recoverable renders](examples/firstlight/) |

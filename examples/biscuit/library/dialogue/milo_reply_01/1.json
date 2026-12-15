@@ -1,0 +1,10 @@
+{
+ "kind": "dialogue",
+ "rights": {"license": "CC0-1.0", "author": "Aether contributors", "note": "SYNTHETIC test fixture made by examples/biscuit/synth.py. Not a recording."},
+ "speaker": "milo",
+ "script": "What biscuit?",
+ "audio": "1.wav",
+ "audio_sha256": "4834e0754da37a16f1b8882528f125ba95bdd7930841ef6b08062d03f07de40f",
+ "mouth": [[0, "rest"], [1, "open"], [4, "wide"], [6, "closed"], [9, "open"], [12, "wide"], [14, "closed"],
+           [16, "open"], [20, "wide"], [25, "rest"], [27, "smile"]]
+}
