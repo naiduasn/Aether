@@ -1,0 +1,80 @@
+{
+ "acting": 1,
+ "fps": 24,
+ "clips": {
+  "hesitate": {
+   "intent": "Starts to act, catches itself, withholds with the eyes down, then lets it go. The aborted reach leads; the brow knits on the catch.",
+   "length": 30,
+   "markers": {"hit": 8, "hold": 20},
+   "tracks": {
+    "body.angle": [[0, 0], [4, 3], [8, -2], [20, -2], [28, 0]],
+    "head.angle": [[0, 0], [4, 2], [8, -4], [20, -4], [28, 0]],
+    "arm_l.angle": [[0, 0], [4, -8], [8, 2], [20, 2], [28, 0]],
+    "ear_r.angle": [[0, 0], [8, 6], [20, 6], [28, 0]],
+    "brow.y": [[0, 0], [6, 0], [10, -1.5], [20, -1.5], [28, 0]],
+    "brow.angle": [[0, 0], [6, 0], [10, -10], [20, -10], [28, 0]],
+    "eyes.drawing": [[0, "rest"], [9, "down"], [22, "rest"]]
+   }
+  },
+  "listen": {
+   "intent": "A glance, the head following late with a tilt, the front ear and an asymmetric brow cocked, a reply started and withheld, then settle.",
+   "length": 40,
+   "markers": {"hit": 10, "hold": 30},
+   "tracks": {
+    "eyes.drawing": [[0, "rest"], [2, "half"], [4, "open"], [36, "rest"]],
+    "head.angle": [[0, 0], [4, 0], [10, -6], [30, -6], [38, 0]],
+    "body.angle": [[0, 0], [10, 2], [30, 2], [38, 0]],
+    "ear_r.angle": [[0, 0], [6, 0], [10, 10], [30, 10], [38, 0]],
+    "ear_l.y": [[0, 0], [10, -2], [30, -2], [38, 0]],
+    "brow.y": [[0, 0], [8, 0], [14, -2.5], [30, -2.5], [38, 0]],
+    "brow.angle": [[0, 0], [8, 0], [14, 8], [30, 8], [38, 0]],
+    "mouth.drawing": [[0, "rest"], [22, "open"], [25, "closed"], [34, "rest"]]
+   }
+  },
+  "surprise": {
+   "intent": "A blink of anticipation, then the take: eyes wide, brow and ears up, head and body thrown back, mouth open; held, then settle.",
+   "length": 28,
+   "markers": {"hit": 6, "hold": 16},
+   "tracks": {
+    "eyes.drawing": [[0, "rest"], [3, "closed"], [6, "wide"], [22, "rest"]],
+    "brow.y": [[0, 0], [3, 1], [6, -5], [16, -5], [24, 0]],
+    "brow.angle": [[0, 0], [6, -4], [16, -4], [24, 0]],
+    "head.angle": [[0, 0], [3, 3], [6, -7], [16, -6], [24, 0]],
+    "body.angle": [[0, 0], [3, 2], [6, -4], [16, -3], [26, 0]],
+    "ear_l.angle": [[0, 0], [6, -12], [16, -10], [26, 0]],
+    "ear_l.y": [[0, 0], [6, -7], [16, -6], [26, 0]],
+    "ear_r.angle": [[0, 0], [6, 12], [16, 10], [26, 0]],
+    "ear_r.y": [[0, 0], [6, -7], [16, -6], [26, 0]],
+    "mouth.drawing": [[0, "rest"], [6, "open"], [16, "closed"], [22, "rest"]]
+   }
+  },
+  "nod": {
+   "intent": "Agreement: a small lift, two nods down with the eyes half closed on the first, then back to rest.",
+   "length": 20,
+   "markers": {"hit": 5, "hold": 11},
+   "tracks": {
+    "head.angle": [[0, 0], [2, -2], [5, 9], [8, 1], [11, 6], [17, 0]],
+    "body.angle": [[0, 0], [5, 1.5], [11, 1], [17, 0]],
+    "brow.y": [[0, 0], [5, 0.8], [11, 0.5], [17, 0]],
+    "eyes.drawing": [[0, "rest"], [5, "half"], [9, "rest"]]
+   }
+  },
+  "sigh": {
+   "intent": "An inhale back, then deflate: body and head sink, ears droop, eyes lower and the brow falls; a slow recovery.",
+   "length": 36,
+   "markers": {"hit": 12, "hold": 24},
+   "tracks": {
+    "body.angle": [[0, 0], [4, -1.5], [12, 4], [24, 4], [34, 0]],
+    "head.angle": [[0, 0], [4, -3], [12, 8], [24, 8], [34, 0]],
+    "ear_l.angle": [[0, 0], [12, -16], [24, -16], [34, 0]],
+    "ear_l.y": [[0, 0], [12, 3], [24, 3], [34, 0]],
+    "ear_r.angle": [[0, 0], [12, 6], [24, 6], [34, 0]],
+    "ear_r.y": [[0, 0], [12, 3], [24, 3], [34, 0]],
+    "brow.y": [[0, 0], [12, 1.5], [24, 1.5], [34, 0]],
+    "brow.angle": [[0, 0], [12, -6], [24, -6], [34, 0]],
+    "eyes.drawing": [[0, "rest"], [10, "half"], [26, "rest"]],
+    "mouth.drawing": [[0, "rest"], [4, "open"], [12, "closed"], [28, "rest"]]
+   }
+  }
+ }
+}

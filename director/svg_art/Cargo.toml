@@ -1,0 +1,11 @@
+[package]
+name = "aether-svg-art"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+usvg = { version = "=0.51.0", default-features = false }
+kurbo = "=0.13.1"
+serde_json = "1"
+svgtypes = "0.16.2"
