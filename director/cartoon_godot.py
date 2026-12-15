@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import signal
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -75,6 +76,30 @@ def polygon(shape):
             for i in range(SEGMENTS)]
 
 
+def simple(points, label):
+    """Refuse a polygon whose edges touch or cross other than at shared corners. Director fills even-odd, Godot
+    triangulates, and the two disagree on any self-intersecting outline."""
+    def side(a, b, c):
+        v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        return (v > 0) - (v < 0)
+
+    def on(a, b, c):  # c on segment ab, given collinear
+        return min(a[0], b[0]) <= c[0] <= max(a[0], b[0]) and min(a[1], b[1]) <= c[1] <= max(a[1], b[1])
+
+    edges = list(zip(points, points[1:] + points[:1]))
+    n = len(edges)
+    for i in range(n):
+        for j in range(i + 1, n):
+            if j == i + 1 or (i == 0 and j == n - 1):
+                continue  # neighbors share a corner
+            (a, b), (c, d) = edges[i], edges[j]
+            s1, s2, s3, s4 = side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b)
+            if (s1 != s2 and s3 != s4) or (not s1 and on(a, b, c)) or (not s2 and on(a, b, d)) or \
+                    (not s3 and on(c, d, a)) or (not s4 and on(c, d, b)):
+                raise ValueError(f"{label}: self-intersecting polygon; Godot draws simple polygons only")
+    return points
+
+
 def breakpoints(rows, fps, base, scale):
     """Linear keys that reproduce Director's blend at every integer frame: each key's start, its first frame and
     where it reaches its value or the next key takes over."""
@@ -93,16 +118,23 @@ def scene(picture, width, height, first, end):
     if not 0 <= first < end <= clock["frames"]:
         raise ValueError("frames outside the shot")
     fps = clock["fps"]
+    if len(picture["layers"]) > 4096:  # draw order uses Godot's z_index ranks, at most 4096
+        raise ValueError("more than 4096 layers")
+    known = set(picture["drawings"])
+    ids = {layer["id"] for layer in picture["layers"]}
     figures = {}
     for layer in picture["layers"]:
         fig = figures.setdefault(layer["instance"], dict(id=layer["instance"], prop=layer["kind"] == "prop",
                                                          layers=[], sockets=[]))
         shown = {layer["drawing"]} | {r[1] for r in picture["tracks"].get(layer["id"], {}).get("drawing", [])}
+        if shown - known - {None} or (layer["parent"] is not None and layer["parent"] not in ids):
+            raise ValueError(f"layer {layer['id']}: unknown drawing or parent")
         fig["layers"].append(dict(id=layer["id"], parent=layer["parent"], at=layer["at"],
                                   drawings=sorted(d for d in shown if d is not None)))
     for sid, s in picture["sockets"].items():
         figures[s["part"].split("/")[0]]["sockets"].append(dict(id=sid, part=s["part"], at=s["at"]))
-    drawings = {k: [[polygon(s), [*cartoon.rgb(s["fill"])[0], cartoon.rgb(s["fill"])[1]]] for s in d["shapes"]]
+    drawings = {k: [[simple(polygon(s), f"drawing {k}") if "poly" in s else polygon(s),
+                     [*cartoon.rgb(s["fill"])[0], cartoon.rgb(s["fill"])[1]]] for s in d["shapes"]]
                 for k, d in picture["drawings"].items()}
     at = {layer["id"]: layer["at"] for layer in picture["layers"]}
     clip = {}
@@ -163,6 +195,8 @@ def render(picture, width, height, first, end, out):
         sys.stderr.write(done.stderr)
         if done.returncode:
             raise ValueError(f"Godot exited with {done.returncode}")
+        if any(line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in done.stderr.splitlines()):
+            raise ValueError("Godot reported an error")
         if [int(d[1]) for d in drawn] != list(range(first, end)):
             raise ValueError("Godot did not draw the requested frames in order")
         pngs = sorted((tmp / "movie").glob("frame*.png"))
@@ -237,11 +271,13 @@ def main(argv=None):
         else:
             print(__doc__, file=sys.stderr)
             return 2
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as e:
-        print(f"invalid: {e}", file=sys.stderr)
+    except Exception as e:  # ponytail: any malformed picture or runtime failure is a refusal, never a traceback
+        print(f"invalid: {type(e).__name__}: {e}", file=sys.stderr)
         return 2
     return 0
 
 
 if __name__ == "__main__":
+    # SIGTERM unwinds like an exception: Godot is killed and the temporary directory removed.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     sys.exit(main())

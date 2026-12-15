@@ -194,13 +194,24 @@ class GodotRuntime(BiscuitFixture):
                 seek = self.render(frame, frame + 1)
                 self.assertTrue(seek == full[frame * FRAME_BYTES:(frame + 1) * FRAME_BYTES])
 
-    def test_bowtie_refused_before_writing_raw_frames(self):
+    def test_self_intersecting_polygons_refused_before_writing_raw_frames(self):
+        # The bowtie fails Godot's triangulation; the crossing outline triangulates but Godot would fill the hole
+        # that Director's even-odd rule leaves, so both are refused before Godot starts.
+        for name, poly in [("bowtie", [[0, 0], [8, 9], [0, 9], [8, 0]]),
+                           ("crossing", [[2, 2], [12, 2], [12, 7], [6, 7], [6, 1], [8, 1], [8, 8], [2, 8]])]:
+            with self.subTest(name):
+                picture = deepcopy(cartoon_godot.SMOKE)
+                drawing = picture["drawings"]["box/box"]
+                drawing["shapes"][0]["poly"] = poly
+                drawing["sha256"] = cartoon.digest(drawing["shapes"])
+                path = self.write_picture(f"{name}.json", picture)
+                self.assert_refusal(self.run_render(path, 0, 1), "self-intersecting polygon")
+
+    def test_more_layers_than_godot_z_ranks_refused(self):
         picture = deepcopy(cartoon_godot.SMOKE)
-        drawing = picture["drawings"]["box/box"]
-        drawing["shapes"][0]["poly"] = [[0, 0], [8, 9], [0, 9], [8, 0]]
-        drawing["sha256"] = cartoon.digest(drawing["shapes"])
-        path = self.write_picture("bowtie.json", picture)
-        self.assert_refusal(self.run_render(path, 0, 1), "Godot cannot triangulate")
+        picture["layers"] = [dict(picture["layers"][0], id=f"box/l{i}", order=[0, i]) for i in range(4097)]
+        path = self.write_picture("layers.json", picture)
+        self.assert_refusal(self.run_render(path, 0, 1), "more than 4096 layers")
 
     def test_non_pinned_godot_override_refused(self):
         env = dict(os.environ, AETHER_GODOT="/bin/sh")
