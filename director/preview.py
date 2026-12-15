@@ -407,7 +407,8 @@ def main(argv=None):
             raise ValueError("invalid dimensions, sample count or shutter")
         if a.backend is not None and "cartoon" not in project:
             raise ValueError("--backend applies to cartoon projects")
-        if "cartoon" in project and not a.check and not a.lock:  # a missing backend fails before any output
+        # A named backend is checked even by --check. A missing one fails before any output.
+        if "cartoon" in project and (a.backend is not None or not a.check):
             from . import cartoon_backend
             backend_id = cartoon_backend.identity(a.backend or cartoon_backend.DEFAULT)
         pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks,
