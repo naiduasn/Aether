@@ -7,6 +7,10 @@ The solved joints become ordinary F0 actions, one per frame that changes, so eve
 read an unchanged contract. Nothing here renders a picture.
 
     python -m director.cartoon_perform bake LIBRARY PERFORMANCE.json OUT.json [--cast cast/juniper@1] [--metrics METRICS.json]
+
+A performance with several rig actors, or a `fall` action, is a contact scene (1.3B). Each actor is solved alone.
+Path points may name another actor's socket or a prop at a frame, and a `fall` hands released props to a carrier
+rig whose root Godot Physics 2D moves. Solves repeat until no request changes, so every cross reference agrees.
 """
 
 import argparse
@@ -23,6 +27,9 @@ from tempfile import TemporaryDirectory
 from . import cartoon, cartoon_godot
 
 SCRIPT = Path(__file__).with_name("godot_perform") / "perform.gd"
+FALL_SCRIPT = SCRIPT.with_name("fall.gd")
+SUBSTEPS = 10  # physics steps per film frame
+PASSES = 8  # contact solves stop when no request changes; refuse after this many
 PLACES = 2  # rounding of solved values: 0.01 degree or stage unit, so settled motion holds exactly
 SOLVER = ("walk", "ik", "blink", "breath")
 EASES = {"in", "out", "in_out", "out_in"}
@@ -78,9 +85,22 @@ def static_socket(figure, key):
     return [x, y]
 
 
-def point(spec, figures, label):
+def point(spec, figures, label, locate=None):
     if isinstance(spec, list):
         return cartoon.point(spec, label)
+    if "at" in spec:  # a moving target: another actor's socket or a prop where it is at that frame
+        cartoon.keys(spec, {"at", "prop" if "prop" in spec else "socket"}, {"offset"}, label=label)
+        iid, _, key = spec.get("prop", spec.get("socket", "")).partition(".")
+        item = figures.get(iid, {})
+        if "prop" in spec and (item.get("kind") != "prop" or key):
+            raise ValueError(f"{label}: unknown prop {spec['prop']!r}")
+        if "socket" in spec and (item.get("kind") != "rig" or key not in item["sockets"]):
+            raise ValueError(f"{label}: unknown rig socket {spec['socket']!r}")
+        if locate is None:
+            raise ValueError(f"{label}: a moving target needs a contact scene")
+        x, y = locate(spec)
+        dx, dy = cartoon.point(spec.get("offset", [0, 0]), label)
+        return [x + dx, y + dy]
     cartoon.keys(spec, {"socket"}, {"offset"}, label=label)
     iid, _, key = spec["socket"].partition(".")
     if iid not in figures or figures[iid]["kind"] != "set" or key not in figures[iid]["sockets"]:
@@ -164,19 +184,26 @@ def proportions(rig):
     return lengths, spans[0], hips[0] + spans[0], dict(ARM, socket=grip["at"])
 
 
-def request(root, perf):
-    """The data-only solve request: rig, resolved keys and solver actions. Raises ValueError on bad input."""
+def request(root, perf, actor=None, where=None):
+    """The data-only solve request for one rig actor: rig, resolved keys and solver actions. Raises ValueError on
+    bad input. `where(spec, frame)` places a moving path target, from the scene's previous solve."""
     items, _ = cartoon.resolve(root, perf)
     figures = {k: v for k, v in items.items() if v["kind"] != "dialogue"}
     frames = perf["fps"] * perf["duration_s"]
     cues = dict(perf["cues"])
-    actor = single_actor(perf, figures)
+    actor = actor or single_actor(perf, figures)
     rig = figures[actor]
     parts = rig["parts"]
     lengths, full, foot_y, arm = proportions(rig)
+    facing = 1 if parts["tail"]["at"][0] < 0 else -1  # the tail trails: a rig drawn facing left mirrors the solve
+    jiggle = [dict(j, tip=[j["tip"][0] * facing, j["tip"][1]]) for j in JIGGLE]
+    arm["flip"] = ARM["flip"] == (facing > 0)
+    locate = where and (lambda spec: where(spec, when({"at": spec["at"]}, cues, frames, f"{actor} path target")))
     fk, steps, walk, ik, blinks, breath = {}, {}, None, [], [], None
     for i, a in enumerate(perf["actions"]):
         label = f"actions[{i}]"
+        if a["actor"] != actor:
+            continue
         kind = [k for k in SOLVER if k in a]
         if len(kind) > 1:
             raise ValueError(f"{label}: one solver action at a time")
@@ -228,10 +255,10 @@ def request(root, perf):
             if a["ik"] != ARM["upper"] or not cartoon.positive(a["frames"]) or not a["path"]:
                 raise ValueError(f"{label}: expected ik {ARM['upper']!r}, positive frames and a path")
             trans, kind_ = ease(a.get("ease"), label)
-            if type(a.get("flip", ARM["flip"])) is not bool:
+            if type(a.get("flip", arm["flip"])) is not bool:
                 raise ValueError(f"{label}: flip must be true or false")
-            row = dict(at=at, frames=a["frames"], trans=trans, ease=kind_, flip=a.get("flip", ARM["flip"]),
-                       points=[point(p, figures, f"{label} path[{j}]") for j, p in enumerate(a["path"])])
+            row = dict(at=at, frames=a["frames"], trans=trans, ease=kind_, flip=a.get("flip", arm["flip"]),
+                       points=[point(p, figures, f"{label} path[{j}]", locate) for j, p in enumerate(a["path"])])
             if "behind" in a:
                 if a["behind"] not in parts:
                     raise ValueError(f"{label}: unknown joint {a['behind']!r}")
@@ -257,14 +284,16 @@ def request(root, perf):
                 raise ValueError(f"{label}: breath period must be positive")
     if walk is None:
         raise ValueError("a performance needs a walk action")
-    root_x = [r for r in fk.get("root.x", []) if r[0] <= walk["start"] - 1]
-    root_y = [r for r in fk.get("root.y", []) if r[0] == 0]
-    if not root_x or not root_y or len(fk["root.x"]) != 1 or len(fk["root.y"]) != 1 or "root.angle" in fk:
-        raise ValueError("set root x and y once at frame 0; the walk moves the root")
     for rows in (*fk.values(), *steps.values()):
         rows.sort(key=lambda r: r[0])
+    root_x = [r for r in fk.get("root.x", []) if r[0] <= walk["start"] - 1]
+    root_y = [r for r in fk.get("root.y", []) if r[0] == 0]
+    if not root_x or not root_y or len(fk["root.x"]) != 1 or "root.angle" in fk:
+        raise ValueError("set root x and y once at frame 0; the walk moves the root")
+    if any(r[0] < walk["contacts"][-1] for r in fk["root.y"][1:]):
+        raise ValueError("a later root.y key crouches, so it must follow the walk's last contact")
     bones = []
-    tips = {j["chain"][0]: j for j in JIGGLE}
+    tips = {j["chain"][0]: j for j in jiggle}
     for name in tree_order(parts):
         p = parts[name]
         b = dict(name=name, parent=p["parent"], at=p["at"], z=p["z"], drawing=p["drawing"])
@@ -281,22 +310,22 @@ def request(root, perf):
         bones.append(b)
     walk.update(WALK, full=full, reach=full - 0.5, from_x=root_x[0][2], root_y=root_y[0][2],
                 ankle_y=root_y[0][2] + foot_y, lead=LEGS[0][0],
-                legs=[dict(thigh=t, shin=s, foot=f, hip=parts[t]["at"], flip=False) for t, s, f in LEGS])
+                legs=[dict(thigh=t, shin=s, foot=f, hip=parts[t]["at"], flip=facing < 0) for t, s, f in LEGS])
     held = [s for k, item in figures.items() if item["kind"] == "prop" for d in item["drawings"].values() for s in d]
     return dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
-                fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=JIGGLE, blinks=sorted(blinks), eyes="eyes",
+                fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=jiggle, blinks=sorted(blinks), eyes="eyes", facing=facing,
                 breath=breath or dict(angle=0, every=60), held=held, preroll=PREROLL, inertia=INERTIA, settle=SETTLE)
 
 
-def solve(req):
+def solve(req, script=SCRIPT):
     """Run the pinned Godot headless on the request. No window, no renderer and no movie."""
     godot = cartoon_godot.runtime()
     with TemporaryDirectory(prefix="aether-perform-") as tmp:
         tmp = Path(tmp)
-        shutil.copy(SCRIPT, tmp / "perform.gd")
+        shutil.copy(script, tmp / script.name)
         (tmp / "home").mkdir()
         (tmp / "request.json").write_text(json.dumps(req))
-        done = subprocess.run([str(godot), "--headless", "--path", str(tmp), "--script", str(tmp / "perform.gd"),
+        done = subprocess.run([str(godot), "--headless", "--path", str(tmp), "--script", str(tmp / script.name),
                                "--", str(tmp / "request.json"), str(tmp / "solved.json")],
                               env=dict(os.environ, HOME=str(tmp / "home")), capture_output=True, text=True,
                               timeout=cartoon_godot.TIMEOUT_S)
@@ -367,6 +396,198 @@ def bake(root, perf, solved=None):
     return project, req, solved, swap
 
 
+FALL = dict(angular_damp=2.0, spin=0.0, min_impact=40.0)
+
+
+def scene(perf, items):
+    """Rig actors to solve, and carrier rigs whose only action is a fall."""
+    falls = {}
+    for i, a in enumerate(perf["actions"]):
+        if "fall" in a:
+            if a["actor"] in falls or items.get(a["actor"], {}).get("kind") != "rig":
+                raise ValueError(f"actions[{i}]: one fall per carrier rig")
+            falls[a["actor"]] = i
+    for i, a in enumerate(perf["actions"]):
+        if a["actor"] in falls and "fall" not in a:
+            raise ValueError(f"actions[{i}]: a carrier moves only by its fall")
+        if items.get(a["actor"], {}).get("kind") != "rig":
+            raise ValueError(f"actions[{i}]: actor {a['actor']!r} is not a rig in refs")
+    return list(dict.fromkeys(a["actor"] for a in perf["actions"] if a["actor"] not in falls)), falls
+
+
+def is_scene(root, perf):
+    actors, falls = scene(perf, cartoon.resolve(root, perf)[0])
+    return len(actors) > 1 or bool(falls)
+
+
+def fall_spec(perf, items, i, cues, frames):
+    a = perf["actions"][i]
+    label = f"actions[{i}]"
+    cartoon.keys(a, {"actor", "fall"}, {"at", "after", "offset_frames"}, label=label)
+    spec = dict(FALL, **cartoon.keys(a["fall"], {"props", "floor", "gravity", "bounce", "friction", "impacts"},
+                                     set(FALL), label=f"{label} fall"))
+    for k in ("floor", "gravity", "bounce", "friction", *FALL):
+        cartoon.finite(spec[k], f"{label} fall.{k}")
+    if spec["gravity"] <= 0 or not 0 <= spec["bounce"] <= 1 or spec["friction"] < 0 or spec["angular_damp"] < 0 \
+            or spec["min_impact"] <= 0:
+        raise ValueError(f"{label}: fall needs positive gravity and min_impact, bounce in [0, 1], friction and damping >= 0")
+    props, names = spec["props"], spec["impacts"]
+    if not isinstance(props, list) or not props or len(set(props)) != len(props) or \
+            any(items.get(p, {}).get("kind") != "prop" or len(items[p]["parts"]) != 1 for p in props):
+        raise ValueError(f"{label}: fall names distinct single-part props")
+    if not isinstance(names, list) or len(set(names)) != len(names) or \
+            any(not isinstance(n, str) or n in cues for n in names):
+        raise ValueError(f"{label}: impacts name new cues, one per bounce, that the solve places")
+    at = when(a, cues, frames, label)
+    if at == 0:
+        raise ValueError(f"{label}: a release inherits motion from the frame before it, so it cannot be frame 0")
+    return dict(spec, actor=a["actor"], at=at, label=label)
+
+
+def attachments(perf, cues, frames):
+    """Performance attachments may follow a cue with after and offset_frames; the contract takes at."""
+    out = []
+    for i, a in enumerate(perf["attachments"]):
+        if "after" in a:
+            cartoon.keys(a, {"prop", "from", "to", "after", "offset_frames"}, label=f"attachments[{i}]")
+            a = dict(prop=a["prop"], **{"from": a["from"]}, to=a["to"], at=when(a, cues, frames, f"attachments[{i}]"))
+        out.append(a)
+    return out
+
+
+def prop_part(items, prop):
+    return next(k for k, p in items[prop]["parts"].items() if p["parent"] is None)
+
+
+def angle_of(m):
+    return math.degrees(math.atan2(m[1], m[0]))
+
+
+def fall_request(root, project, spec, items):
+    """Released props as one Godot rigid body: their outline, and their world pose and velocity at the release."""
+    frames, fps, R = project["fps"] * project["duration_s"], project["fps"], spec["at"]
+
+    def frame(a):
+        return when({"at": a["at"]}, project["cues"], frames, f"attachment of {a['prop']}")
+
+    moves = [a for a in project["attachments"] if a["prop"] in spec["props"] and frame(a) == R]
+    if sorted(a["prop"] for a in moves) != sorted(spec["props"]) or \
+            any(a["to"].partition(".")[0] != spec["actor"] for a in moves):
+        raise ValueError(f"{spec['label']}: attach each falling prop to {spec['actor']} at the release frame {R}")
+    held = dict(project, attachments=[a for a in project["attachments"] if frame(a) < R])
+    picture = cartoon.prepare(root, held, project["canvas"]["width"], project["canvas"]["height"])["picture"]
+    pose = {f: [cartoon.worlds(picture, f)[f"{p}/{prop_part(items, p)}"]["world"] for p in spec["props"]]
+            for f in (R - 1, R)}
+    if any(max(abs(u - v) for u, v in zip(m, pose[R][0])) > 1e-6 for m in pose[R]):
+        raise ValueError(f"{spec['label']}: falling props must be held together at the release")
+    before, now = pose[R - 1][0], pose[R][0]
+    shape = []
+    for p in spec["props"]:
+        part = items[p]["parts"][prop_part(items, p)]
+        for s in items[p]["drawings"][part["drawing"]]:
+            if "ellipse" in s:
+                cx, cy, rx, ry = s["ellipse"]
+                shape += [[cx + rx * math.cos(t * math.pi / 16), cy + ry * math.sin(t * math.pi / 16)] for t in range(32)]
+            else:
+                shape += s["poly"]
+    lowest = max(now[1] * x + now[3] * y + now[5] for x, y in shape)
+    if lowest > spec["floor"] + 0.5:
+        raise ValueError(f"{spec['label']}: the props start {lowest - spec['floor']:.2f} units below fall.floor")
+    turn = (angle_of(now) - angle_of(before) + 180) % 360 - 180
+    return dict(fps=fps, substeps=SUBSTEPS, frames=frames - R, start=[now[4], now[5], angle_of(now)],
+                velocity=[(now[4] - before[4]) * fps, (now[5] - before[5]) * fps], spin=turn * fps + spec["spin"],
+                shape=shape, **{k: spec[k] for k in ("floor", "gravity", "bounce", "friction", "angular_damp", "min_impact")})
+
+
+def fall_actions(spec, solved):
+    """The carrier's root follows the solved body: a key where a rounded value changes. Each impact lands on the
+    frame nearest its first contact, and that frame shows the contact pose (a contact frame) instead of the sampled
+    pose, which is up to half a frame before or after the touch."""
+    poses = [list(p[:3]) for p in solved["frames"]]
+    hits = []
+    for i in solved["impacts"]:
+        k = max(1, (i["step"] + SUBSTEPS // 2) // SUBSTEPS)
+        if k not in hits and k < len(poses):
+            poses[k] = i["pose"]
+        hits.append(k)
+    rows, last = [], {}
+    for k, (x, y, angle) in enumerate(poses):
+        joints = {}
+        for c, v in (("x", x), ("y", y), ("angle", angle)):
+            if c == "angle":
+                prev = last.get(c, 0.0)
+                v = prev + (v - prev + 180) % 360 - 180
+            v = round(v, PLACES) + 0.0
+            if k == 0 or last[c] != v:
+                joints[c] = v
+                last[c] = v
+        if joints:
+            rows.append(dict(actor=spec["actor"], at=spec["at"] + k, joints={"root": joints}))
+    return rows, [spec["at"] + k for k in hits]
+
+
+def locator(picture, items):
+    def where(spec, frame):
+        if picture is None:  # the first pass: a placeholder, replaced once the scene has been solved
+            return [0.0, 0.0]
+        if "prop" in spec:
+            m = cartoon.worlds(picture, frame)[f"{spec['prop']}/{prop_part(items, spec['prop'])}"]["world"]
+        else:
+            m = cartoon.socket_world(picture, spec["socket"], frame)
+        return [round(m[4], 3), round(m[5], 3)]
+    return where
+
+
+def bake_scene(root, perf):
+    """Solve every actor and fall until no request changes. Returns the contract project, the actor requests and
+    solves, and each fall's request, solve and impact frames."""
+    items, _ = cartoon.resolve(root, perf)
+    actors, falls = scene(perf, items)
+    frames = perf["fps"] * perf["duration_s"]
+    cues = dict(perf["cues"])
+    specs = [fall_spec(perf, items, i, cues, frames) for i in falls.values()]
+    for spec in specs:
+        guess = min(spec["at"] + perf["fps"] // 2, frames - 1)  # half a second after the release, until solved
+        cues.update({n: guess for n in spec["impacts"]})
+    cache, picture, seen = {}, None, None
+
+    def run(req, script):
+        key = json.dumps([script.name, req], sort_keys=True)
+        if key not in cache:
+            cache[key] = solve(req, script)
+        return cache[key]
+
+    for _ in range(PASSES):
+        p = copy.deepcopy(perf)
+        p["cues"] = dict(cues)
+        p["attachments"] = attachments(perf, p["cues"], frames)
+        where = locator(picture, items)
+        reqs, rows = {}, []
+        for actor in actors:
+            reqs[actor] = request(root, p, actor, where)
+            rows += actions(reqs[actor], run(reqs[actor], SCRIPT), actor)[0]
+        p["actions"] = rows
+        done = {}
+        for spec in specs:
+            req = fall_request(root, p, spec, items)
+            solved = run(req, FALL_SCRIPT)
+            keyed, impacts = fall_actions(spec, solved)
+            rows += keyed
+            named = impacts[:len(spec["impacts"])]
+            cues.update(zip(spec["impacts"], named + [frames - 1] * (len(spec["impacts"]) - len(named))))
+            done[spec["actor"]] = dict(spec=spec, request=req, solved=solved, impacts=impacts)
+        p["cues"] = dict(cues)
+        picture = cartoon.prepare(root, p, p["canvas"]["width"], p["canvas"]["height"])["picture"]
+        state = json.dumps([reqs, [f["request"] for f in done.values()], cues], sort_keys=True)
+        if state == seen:
+            for f in done.values():
+                if len(f["impacts"]) < len(f["spec"]["impacts"]):
+                    raise ValueError(f"{f['spec']['label']}: {len(f['impacts'])} impacts, fewer than the cues named")
+            return p, reqs, {a: run(reqs[a], SCRIPT) for a in actors}, done
+        seen = state
+    raise ValueError(f"the contact solve still changed after {PASSES} passes; a target depends on a later frame")
+
+
 def metrics(root, project, req, solved, swap):
     """Renderer-neutral checks of the solved motion, from Director's own evaluation of the baked picture."""
     prepared = cartoon.prepare(root, project, project["canvas"]["width"], project["canvas"]["height"])
@@ -424,6 +645,114 @@ def metrics(root, project, req, solved, swap):
         held_frames=len(held))
 
 
+def extent(picture, layer):
+    """World bounding box [x0, y0, x1, y1] of one evaluated layer's drawing, or None when undrawn."""
+    if layer["drawing"] is None:
+        return None
+    m, box = layer["world"], [math.inf, math.inf, -math.inf, -math.inf]
+    for s in picture["drawings"][layer["drawing"]]["shapes"]:
+        if "ellipse" in s:
+            cx, cy, rx, ry = s["ellipse"]
+            x, y = m[0] * cx + m[2] * cy + m[4], m[1] * cx + m[3] * cy + m[5]
+            dx, dy = math.hypot(m[0] * rx, m[2] * ry), math.hypot(m[1] * rx, m[3] * ry)
+            pts = [[x - dx, y - dy], [x + dx, y + dy]]
+        else:
+            pts = [[m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]] for x, y in s["poly"]]
+        for x, y in pts:
+            box = [min(box[0], x), min(box[1], y), max(box[2], x), max(box[3], y)]
+    return box
+
+
+def contact_metrics(root, project, reqs, solves, falls):
+    """Renderer-neutral checks of a contact scene, from Director's own evaluation of the baked picture."""
+    picture = cartoon.prepare(root, project, project["canvas"]["width"], project["canvas"]["height"])["picture"]
+    frames, fps = picture["clock"]["frames"], picture["clock"]["fps"]
+    items, _ = cartoon.resolve(root, project)
+    worlds = [cartoon.worlds(picture, f) for f in range(frames)]
+
+    def spot(f, lid):
+        m = worlds[f][lid]["world"]
+        return [m[4], m[5]]
+
+    def sock(ref, f):
+        m = cartoon.socket_world(picture, ref, f)
+        return [m[4], m[5]]
+
+    def r(v, n=3):
+        return [round(x, n) for x in v] if isinstance(v, list) else round(v, n)
+
+    props = {p: f"{p}/{prop_part(items, p)}" for p in picture["ownership"]}
+    owners, handoffs = {}, []
+    for prop, rows in picture["ownership"].items():
+        owners[prop] = [[row["at"], (rows[i + 1]["at"] if i + 1 < len(rows) else frames), row["owner"]]
+                        for i, row in enumerate(rows)]
+        for before, row in zip(rows, rows[1:]):
+            f, c = row["at"], [spot(g, props[prop]) for g in (row["at"] - 1, row["at"], row["at"] + 1)]
+            handoffs.append(dict(prop=prop, frame=f, owner=[before["owner"], row["owner"]],
+                                 giver_to_taker=r(math.dist(sock(before["owner"], f), sock(row["owner"], f))),
+                                 taker_to_prop=r(math.dist(sock(row["owner"], f), c[1])),
+                                 step_in=r(math.dist(c[0], c[1])), step_out=r(math.dist(c[1], c[2]))))
+    actors = {}
+    for actor, solved in solves.items():
+        feet = {}
+        for thigh, _, foot in LEGS:
+            drift, low = [], []
+            for plan in solved["plans"][thigh]["stances"]:
+                end = int(plan["to"]) + 1 if plan["to"] is not None else frames
+                spots = [spot(f, f"{actor}/{foot}") for f in range(int(plan["from"]), end)]
+                drift.append(max(math.dist(spots[0], s) for s in spots))
+                low += [extent(picture, worlds[f][f"{actor}/{foot}"])[3] for f in range(int(plan["from"]), end)]
+            feet[thigh] = dict(stances=len(drift), max_drift=r(max(drift)), sole=r([min(low), max(low)]))
+        rooty = [spot(f, f"{actor}/root")[1] for f in range(frames)]
+        actors[actor] = dict(feet=feet, contacts=reqs[actor]["walk"]["contacts"], facing=reqs[actor]["facing"],
+                             crouch=r(max(rooty) - rooty[0]), arm_ik_max_error=r(max(
+                                 (e for _, e in solved["diagnostics"]["ik_arm_error"]), default=0), 4),
+                             arm_ik_misses={f: r(e) for f, e in solved["diagnostics"]["ik_arm_error"] if e > 0.1})
+    def overlap(a, b):
+        return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+
+    clash = {}  # bounding-box overlap of one actor's head with the other's head or body, in stage units squared
+    for one, other in [(a, b) for a in solves for b in solves if a != b]:
+        for f in range(frames):
+            area = max(overlap(extent(picture, worlds[f][f"{one}/head"]), extent(picture, worlds[f][f"{other}/{k}"]))
+                       for k in ("head", "body"))
+            if area:
+                clash.setdefault(f"{one}/head", {})[f] = r(area, 1)
+    drops = {}
+    for carrier, fall in falls.items():
+        spec, R = fall["spec"], fall["spec"]["at"]
+        path = {f: spot(f, props[spec["props"][0]]) for f in range(R - 2, frames)}
+        lows = {f: max(extent(picture, worlds[f][props[p]])[3] for p in spec["props"]) for f in range(R, frames)}
+        keyed = [a["at"] for a in project["actions"] if a["actor"] == carrier]
+        rest = keyed[-1]
+        sole = [v for a in actors.values() for leg in a["feet"].values() for v in leg["sole"]]
+        boxes = [extent(picture, worlds[rest][props[p]]) for p in spec["props"]]
+        prop_box = [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
+        gaps = {}
+        for actor in solves:
+            for _, _, foot in LEGS:
+                fb = extent(picture, worlds[rest][f"{actor}/{foot}"])
+                gaps[f"{actor}/{foot}"] = r(max(fb[0] - prop_box[2], prop_box[0] - fb[2]))
+        named = {n: project["cues"][n] for n in spec["impacts"]}
+        sounds = {s["id"]: s["at"] for s in project["sounds"] if s["at"] in named}
+        step = lambda f: [b - a for a, b in zip(path[f - 1], path[f])]
+        drops[carrier] = dict(
+            release=R, props=spec["props"], inherited_velocity=r(fall["request"]["velocity"], 2),
+            steps=dict(before=r(step(R - 1)), at=r(step(R)), after=r(step(R + 1)), next=r(step(R + 2))),
+            impacts=[dict(frame=f, speed=r(i["speed"], 1), lowest_above_floor=r(spec["floor"] - lows[f]),
+                          frame_before_above_floor=r(spec["floor"] - lows[f - 1]))
+                     for f, i in zip(fall["impacts"], fall["solved"]["impacts"])],
+            named=named, sounds={k: dict(cue=v, frame=named[v]) for k, v in sounds.items()},
+            max_penetration=r(max(lows.values()) - spec["floor"]), rest_frame=rest, rest=r(path[rest]),
+            floor=spec["floor"], ground_soles=r([min(sole), max(sole)]), rest_gap_to_feet=gaps)
+    held = [f for f in range(1, frames) if json.dumps(cartoon.evaluate(picture, f)["layers"]) ==
+            json.dumps(cartoon.evaluate(picture, f - 1)["layers"])]
+    return dict(actions=len(project["actions"]), frames=frames, fps=fps, owners=owners, handoffs=handoffs,
+                actors=actors, falls=drops, head_clash=clash, held_frames=len(held),
+                solver=dict(godot=cartoon_godot.GODOT_VERSION, binary=cartoon_godot.GODOT_SHA256, headless=True,
+                            physics="Godot Physics 2D RigidBody2D on WorldBoundaryShape2D", substeps=SUBSTEPS))
+
+
 def table_top(picture):
     """Top edge and left edge of the set's table drawing, in stage units, at frame 0."""
     w = cartoon.worlds(picture, 0)
@@ -450,10 +779,15 @@ def main(argv=None):
         perf = cartoon.parse(Path(a.performance).read_bytes(), a.performance)
         if a.cast is not None:
             perf = recast(Path(a.library), perf, a.cast)
-        project, req, solved, swap = bake(Path(a.library), perf)
+        if is_scene(Path(a.library), perf):
+            project, reqs, solves, falls = bake_scene(Path(a.library), perf)
+            measure = lambda: contact_metrics(Path(a.library), project, reqs, solves, falls)
+        else:
+            project, req, solved, swap = bake(Path(a.library), perf)
+            measure = lambda: metrics(Path(a.library), project, req, solved, swap)
         Path(a.out).write_text(json.dumps(project, indent=1) + "\n")
         if a.metrics:
-            Path(a.metrics).write_text(json.dumps(metrics(Path(a.library), project, req, solved, swap), indent=1) + "\n")
+            Path(a.metrics).write_text(json.dumps(measure(), indent=1) + "\n")
     except (ValueError, KeyError, OSError) as e:
         print(f"invalid: {e}", file=sys.stderr)
         return 2
