@@ -285,6 +285,9 @@ def run_job(args, work, spec, cache, stop, record):
         if op == "benchmark-film":
             workdir = out
             movie = out / "movie.mp4"
+            processes = spec.get("film_processes", 4)
+            check(processes in (4, 8), "unsupported film process count")
+            flags = ["--processes", "8"] if processes == 8 else []
             run(
                 args.production_python,
                 "-m",
@@ -292,6 +295,7 @@ def run_job(args, work, spec, cache, stop, record):
                 out,
                 "--film-from",
                 inputs / "comparison.json",
+                *flags,
             )
         else:
             identity = renderer_identity(engine)

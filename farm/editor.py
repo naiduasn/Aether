@@ -35,6 +35,9 @@ def commands(parser, group):
     submit.add_argument("--worker", help="run only on this worker (default: any eligible worker)")
     submit.add_argument("--frames", help="absolute first:stop, exclusive stop")
     submit.add_argument("--samples", type=int, default=2)
+    submit.add_argument(
+        "--processes", type=int, choices=(4, 8), help="benchmark-film only (default: 4)"
+    )
     submit.add_argument("--width", type=int)
     submit.add_argument("--instruments", type=Path)
     submit.add_argument("--priority", type=int, default=0, help="-100 to 100, higher runs first")

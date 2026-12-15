@@ -46,12 +46,17 @@ class Job(BaseModel):
     width: int = Field(ge=160, le=16384, multiple_of=2)
     samples: int = Field(ge=1, le=128)
     files: dict[str, str]
+    film_processes: Literal[4, 8] | None = Field(default=None, exclude_if=lambda n: n is None)
     # Heavy artifacts stay on the worker unless the submission names them.
     outputs: list[Literal["exr", "stems"]] = []
 
     @model_validator(mode="after")
     def requested(self):
         check(self.version == 2 or self.worker, "version 1 jobs name a worker")
+        check(
+            self.film_processes is None or self.operation == "benchmark-film",
+            "--processes applies to benchmark-film only",
+        )
         check(len(set(self.outputs)) == len(self.outputs), "repeated output")
         check(
             "exr" not in self.outputs or self.operation == "production", "EXRs are production only"
@@ -218,6 +223,7 @@ def snapshot(args):
         else (1920 if op in ("production", "benchmark-film", *BENCHMARKS) else 960),
         samples=args.samples,
         files={k: sha(v) for k, v in files.items()},
+        film_processes=(args.processes or 4) if op == "benchmark-film" else args.processes,
         outputs=args.outputs,
     )
     return spec, files
@@ -285,6 +291,8 @@ def verify(folder, spec, files=None):
                 and settings["batch"] == 1,
                 "invalid full film",
             )
+            if processes := spec.get("film_processes"):
+                check(settings["benchmark"]["mode"] == f"p{processes}", "wrong film process count")
         expected = [
             (i, part, i >= stop)
             for i in range(first, end)

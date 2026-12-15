@@ -69,7 +69,7 @@ def trial(root, windows, processes, flights):
 
 
 class LongRun(unittest.TestCase):
-    def test_film_selects_eight_from_scaling_report(self):
+    def test_film_defaults_to_four_and_accepts_eight(self):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(benchmark, "trial", trial),
@@ -103,6 +103,10 @@ class LongRun(unittest.TestCase):
                 identity.return_value = "fixture"
                 with self.assertRaisesRegex(ValueError, "end fixture"):
                     longrun.film(output, report)
+                render.assert_called_once_with(output, [[0, 1440]], 4, 0)
+                render.reset_mock()
+                with self.assertRaisesRegex(ValueError, "end fixture"):
+                    longrun.film(output, report, processes=8)
                 render.assert_called_once_with(output, [[0, 1440]], 8, 0)
 
     def test_matrix(self):

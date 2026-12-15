@@ -74,7 +74,7 @@ def compare(root, scale=False):
     )
 
 
-def film(root, report):
+def film(root, report, processes=4):
     raw = report.read_bytes()
     data = json.loads(raw)
     match = next(
@@ -88,7 +88,9 @@ def film(root, report):
     )
     if data["matched_serial"] is not True or match is None:
         raise ValueError("require completed long or scaling comparison")
-    mode = min(match, key=lambda name: data["summary"][name]["median_s"])
+    mode = f"p{processes}"
+    if processes not in (4, 8) or mode not in match:
+        raise ValueError(f"comparison did not verify {processes} processes for a film")
     job = recovery.plan()
     spec = recovery.manifest(job, 2, 15, 1)
     spec["shared"]["renderer"] = recovery.Timeouts(300, 0).identity("film")
@@ -142,12 +144,15 @@ def main():
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--film-from", type=Path)
     action.add_argument("--scale", action="store_true")
+    parser.add_argument("--processes", type=int, choices=(4, 8))
     args = parser.parse_args()
+    if args.processes is not None and args.film_from is None:
+        parser.error("--processes requires --film-from")
     signal.signal(signal.SIGTERM, recovery.terminate)
     with open("/tmp/aether-gpu-trials.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if args.film_from:
-            film(args.output, args.film_from)
+            film(args.output, args.film_from, args.processes or 4)
         else:
             compare(args.output, args.scale)
 

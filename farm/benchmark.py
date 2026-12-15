@@ -132,17 +132,16 @@ def verify_report(folder, *, operation):
     check(total <= seconds(load(folder / "timing.json")["total"]), "invalid worker time")
 
 
-def verify_winner(folder, raw):
+def verify_film(folder, raw, processes=4):
     comparison = json.loads(raw)
-    winner = min(
-        (trial["mode"] for trial in comparison["trials"]),
-        key=lambda mode: comparison["summary"][mode]["median_s"],
-    )
+    mode = f"p{processes}"
     render = load(folder / "render.json")
     info = render["benchmark"]
     check(
-        info["comparison_sha256"] == hashlib.sha256(raw).hexdigest() and info["mode"] == winner,
-        "film does not match winning benchmark",
+        info["comparison_sha256"] == hashlib.sha256(raw).hexdigest()
+        and info["mode"] == mode
+        and mode in comparison["summary"],
+        "film does not match requested benchmark mode",
     )
     chunks = comparison["trials"][0]["chunks"]
     check(

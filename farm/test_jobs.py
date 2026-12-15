@@ -721,15 +721,22 @@ class Jobs(unittest.TestCase):
         self.put(b"test")
         film_claim = self.claim(worker | {"GPU-Benchmark-Film": "1"})
         self.assertEqual(film_claim["job"], movie)
+        self.assertEqual(film_claim["spec"]["film_processes"], 4)
         self.assertEqual(film_claim["reference"], sha(b"test"))
         ref = f"/v1/work/{film_claim['attempt']}/blobs/{film_claim['reference']}"
         self.assertEqual(self.api.get(ref, headers=worker).content, b"test")
+        self.assertEqual(submit(**film, project=job, film_processes=8).status_code, 409)
         with self.registry.connect() as db:
             db.execute(
                 "UPDATE jobs SET spec=? WHERE id=?",
                 (json.dumps(spec | {"operation": "benchmark-scale"}), job),
             )
         self.assertEqual(submit(**film, project=job, engine="b" * 40).status_code, 200)
+        self.assertEqual(submit(**film, project=job, film_processes=8).status_code, 409)
+        self.report["tools"]["gpu_benchmark_film_8"] = "1"
+        self.api.post("/v1/heartbeat", headers=worker, json=self.report)
+        self.assertEqual(submit(**film, project=job, film_processes=8).status_code, 200)
+        self.assertEqual(submit(**film, project=job, film_processes=6).status_code, 422)
 
 
 class Migration(unittest.TestCase):
