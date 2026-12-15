@@ -94,7 +94,39 @@ py examples/biscuit/camera_check.py report SCRATCH --engine-head SHA --prior PRI
 
 ### Remote check
 
-<!-- EVIDENCE -->
+Worker-03 rendered all four films at 960×540 with ThorVG `a6c135d9…`, on engine `095c913`, the `main` that Farm pinned at submission. Five jobs ran serially at priority -10. Before each one the script checked that the farm was idle, that worker-03 was online with that identity, that `main` had not moved, and that the worker had enough free disk. The worker received only baked JSON and the pinned Library.
+
+| Job | Frames | Worker total | Submit through publish |
+| --- | --- | ---: | ---: |
+| directed | 0–1440 | 15.3 s | 28.9 s |
+| control | 0–1440 | 10.8 s | 23.5 s |
+| revised | 0–1440 | 13.1 s | 23.4 s |
+| seek | 1290–1330 | 3.4 s | 18.0 s |
+| fresh (cold keys) | 0–1440 | 14.3 s | 23.4 s |
+
+These are single runs. All 16 checks in `camera_check.py report` passed:
+
+- **Format.** Every full export has 1,440 frames and 2,880,000 samples per channel.
+- **Audio identity.** Control, directed, revised and fresh carry the same PCM (`e6dc60fd…`). The seek's PCM equals the matching slice of the delivered film's bus.
+- **Source continuity.** The control reproduces the delivered 1.3F–G film frame for frame, with the same PCM and the same MP4 (`44e002ab…`).
+- **Camera only.** Directed and control raw frames differ on exactly the 1,182 frames where the camera differs.
+- **Edit isolation.** The revision changes exactly the predicted frames, 1321–1347, all inside the payoff shot.
+- **Seeks.** The absolute seek [1290, 1330), across the payoff cut and into the eyebrow snap, matches the directed frames. Reverse and shuffled seeks are checked on data in the tests, since a worker range renders forward.
+- **Repeat.** The cold-key repeat reused 0 frames and reproduced the directed raw frames, MP4 (`5bc3f38c…`) and PCM.
+- **Cuts.** Decoded at 64×36, every cut in the directed take is a mean absolute change of at least 41.0. The 99th percentile of in-shot steps is 16.2, and holds stay at or under 3.1 at the 99th percentile, the same as the control's 2.8.
+
+The largest in-shot step is 36.0, on frame 1321. That is the snap onto Juniper's eyebrow, a 1.5× push over 6 frames. The revision softens it to 29.7 and starts it 6 frames later. The slip pull-out peaks at 27.8.
+
+An earlier round on engine `e5dbfe0` passed the same 16 checks with the first plans. Independent verification then led to stricter validation and clearer cuts. Across the two rounds, the control frames are identical, and the directed frames changed on exactly the 265 frames where the plan changed.
+
+An independent check (Claude Sonnet 5.5) of the first round re-derived every evidence check from the raw files and recomputed the subject clearances: the tightest was 0.04997 against a safe margin of 0.05. It found no blocking defect. It reported loose validation of malformed plans, an undercount of moving frames, a misstated cut count and two near-jump cuts, at 1200 and 1296. All of these are fixed above.
+
+Movies, frame hashes, receipts and contact sheets are private evidence, outside Git.
+
+**Creative notes, not tested.**
+- **Cropped edges.** The two-shots frame `body`, so feet and tails are cropped. That suits medium shots, but a reviewer may want `root` in places.
+- **The eyebrow snap.** It is deliberately strong. Whether it reads as a comic whip or a jolt needs review at normal speed, with sound.
+- **Not judged.** Nobody has judged pacing or motion quality at normal speed. The decoded review covered single frames and the step statistics above.
 
 ## Limits
 
