@@ -389,11 +389,14 @@ def backends(python, engine):
                 cwd=engine,
                 env=env,
                 capture_output=True,
-                timeout=300,
+                text=True,
+                # Longer than the probe's own Godot timeouts (60 + 600 s), so Godot is reaped by its parent.
+                timeout=700,
                 check=True,
             )
         except (OSError, subprocess.SubprocessError) as exc:
-            print(f"Godot cannot draw here, not advertising it: {exc}", flush=True)
+            why = " ".join(str(getattr(exc, "stderr", None) or exc).split())[-240:]
+            print(f"Godot cannot draw here, not advertising it: {why}", flush=True)
             del found["cartoon_godot"]
     return found
 

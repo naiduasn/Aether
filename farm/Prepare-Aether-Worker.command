@@ -23,6 +23,8 @@ esac
 
 stage=""
 trap 'if [[ -n $stage && -d $stage ]]; then rm -rf -- "$stage"; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 prepare_checkout() {
     local target=$1 repo=$2 url="https://github.com/naiduasn/$2.git" current branch latest
     if [[ ! -e $target && ! -L $target ]]; then
@@ -197,6 +199,9 @@ in a logged-in, unlocked session with a display (or dummy plug) attached and awa
         [[ $found == *"\"$b\": \""* ]] || stop_setup "Cartoon backend $b is not available: $found"
     done
     print "Cartoon backends ready: $found"
+    if [[ -n ${AETHER_GODOT:-}${AETHER_THORVG_HOME:-} ]]; then
+        print "AETHER_GODOT or AETHER_THORVG_HOME is set here. A worker started from Finder will not see it; start it from this shell."
+    fi
     print "Keep the display awake while the worker runs (for example: caffeinate -dis in another Terminal)."
 fi
 print "Prerequisites verified. Stop the old worker with Control-C."
