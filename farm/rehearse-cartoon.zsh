@@ -64,7 +64,7 @@ worker() {
     "$work/Aether-a/Start-Worker.command" --engine "$work/engine-a" --scratch "$work/scratch-a" \
         --preview-python "$py" --production-python "$py" "$@" >>"$work/worker-a.log" 2>&1
 }
-worker --once
+AETHER_THORVG_HOME="$work/no-thorvg" worker --once   # registers without ThorVG, even where it is installed
 farmctl workers --json >"$work/workers.json"
 note "capabilities: $("$fp" -c 'import json,sys; t=json.load(open(sys.argv[1]))[0]["report"]["tools"]; print({k: v[:12] for k, v in t.items() if k.startswith("cartoon_")})' "$work/workers.json")"
 
@@ -73,6 +73,8 @@ lib=examples/biscuit/library
 submit() { farmctl submit "$@" 2>>"$work/transfers.jsonl"; }
 
 note "--- refusals at the editor and the coordinator"
+# Installed adapters vary by Mac, so refuse an identity no adapter reports and a backend hidden from the worker.
+refused "with that identity" farmctl submit sequence examples/biscuit/film.json --library $lib --worker a --backend-identity "${(l:64::0:)}"
 refused "does not advertise the thorvg backend" farmctl submit sequence examples/biscuit/film.json --library $lib --backend thorvg --worker a
 refused "needs --library" farmctl submit preview examples/biscuit/biscuit.json --worker a
 refused "not --instruments" farmctl submit preview examples/biscuit/biscuit.json --library $lib --instruments "$work" --worker a
@@ -185,23 +187,44 @@ assert all(same.values()), same
 assert (work / "fetched/frames.json").read_bytes() == (work / "control/frames.json").read_bytes()
 PY
 
-godot=$("$fp" -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["report"]["tools"].get("cartoon_godot", ""))' "$work/workers.json")
-if [[ -n $godot ]]; then
-    note "--- godot ${godot[1,12]}: pinned identity, close-up range, fetched == local"
-    job=$(submit sequence examples/biscuit/film.json --library $lib --worker a --frames 192:264 --backend godot --backend-identity "$godot")
-    worker --once
-    farmctl fetch "$job" "$work/godot" 2>>"$work/transfers.jsonl" >/dev/null
-    PYTHONPATH="$work/editor:$work/editor/resonance/src" "$py" -B -m director.sequence $lib examples/biscuit/film.json "$work/godot-control" --aspect 16:9 --frames 192:264 --backend godot >/dev/null
-    "$fp" - "$work" <<'PY' | tee -a "$work/evidence.log"
+note "--- F3 speech: locally generated takes, exactly the pinned files, fetched == local"
+python3 examples/biscuit/speech_synth.py >/dev/null
+job=$(submit sequence examples/biscuit/speech-film.json --library $lib --worker a --frames 264:360)
+farmctl status "$job" | "$fp" -c 'import json,sys; s=json.load(sys.stdin)["spec"]; print("speech bundle:", sorted(k for k in s["files"] if k.startswith("library/")))' | tee -a "$work/evidence.log"
+worker --once
+farmctl fetch "$job" "$work/speech" 2>>"$work/transfers.jsonl" >/dev/null
+PYTHONPATH="$work/editor:$work/editor/resonance/src" "$py" -B -m director.sequence $lib examples/biscuit/speech-film.json "$work/speech-control" --aspect 16:9 --frames 264:360 >/dev/null
+"$fp" - "$work" <<'PY' | tee -a "$work/evidence.log"
 import json, sys
 from pathlib import Path
 work = Path(sys.argv[1])
-a, b = (json.loads((work / d / "receipt.json").read_text()) for d in ("godot", "godot-control"))
-same = {k: a[k] == b[k] for k in ("rgba_sha256", "range_pcm_sha256", "frames_sha256", "cartoon", "cartoon_backend")}
-print("godot fetched == local:", same, a["cartoon_backend"])
+a, b = (json.loads((work / d / "receipt.json").read_text()) for d in ("speech", "speech-control"))
+same = {k: a[k] == b[k] for k in ("rgba_sha256", "range_pcm_sha256", "frames_sha256", "cartoon", "sources")}
+print("speech fetched == local:", same)
 assert all(same.values()), same
 PY
-else
-    note "godot: not advertised on this Mac, skipped"
-fi
+
+# The worker restarted above without hiding ThorVG, so it now advertises every installed adapter.
+farmctl workers --json >"$work/workers.json"
+for backend in godot thorvg; do
+    pin=$("$fp" -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["report"]["tools"].get("cartoon_" + sys.argv[2], ""))' "$work/workers.json" $backend)
+    if [[ -z $pin ]]; then
+        note "$backend: not installed on this Mac, skipped"
+        continue
+    fi
+    note "--- $backend ${pin[1,12]}: pinned identity, close-up range, fetched == local"
+    job=$(submit sequence examples/biscuit/film.json --library $lib --worker a --frames 192:264 --backend $backend --backend-identity "$pin")
+    worker --once
+    farmctl fetch "$job" "$work/$backend" 2>>"$work/transfers.jsonl" >/dev/null
+    PYTHONPATH="$work/editor:$work/editor/resonance/src" "$py" -B -m director.sequence $lib examples/biscuit/film.json "$work/$backend-control" --aspect 16:9 --frames 192:264 --backend $backend >/dev/null
+    "$fp" - "$work" $backend <<'PY' | tee -a "$work/evidence.log"
+import json, sys
+from pathlib import Path
+work, backend = Path(sys.argv[1]), sys.argv[2]
+a, b = (json.loads((work / d / "receipt.json").read_text()) for d in (backend, backend + "-control"))
+same = {k: a[k] == b[k] for k in ("rgba_sha256", "range_pcm_sha256", "frames_sha256", "cartoon", "cartoon_backend")}
+print(f"{backend} fetched == local:", same)
+assert all(same.values()) and a["cartoon_backend"] == backend, same
+PY
+done
 note "OK"
