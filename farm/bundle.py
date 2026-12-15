@@ -8,7 +8,7 @@ from fractions import Fraction
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .render import (
     BACKENDS,
@@ -74,15 +74,8 @@ class Job(BaseModel):
     film_processes: Literal[4, 8] | None = Field(default=None, exclude_if=lambda n: n is None)
     # Heavy artifacts stay on the worker unless the submission names them.
     outputs: list[Literal["exr", "stems"]] = []
-    cartoon: Cartoon | None = None
-
-    @model_serializer(mode="wrap")
-    def dump(self, handler):
-        # Legacy specs keep their exact JSON, so stored jobs and older workers see no new key.
-        data = handler(self)
-        if data.get("cartoon") is None:
-            data.pop("cartoon", None)
-        return data
+    # Absent on legacy specs, so stored jobs and older workers see no new key.
+    cartoon: Cartoon | None = Field(default=None, exclude_if=lambda c: c is None)
 
     @model_validator(mode="after")
     def requested(self):
