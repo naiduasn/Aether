@@ -1,0 +1,70 @@
+{
+ "kind": "prop",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "The bite-sized piece that fills teacake@1's notch until Milo bites it. Drawn from code in examples/biscuit/film_art.py."
+ },
+ "drawings": {
+  "bite": [
+   {
+    "poly": [
+     [
+      0.6,
+      -3.8
+     ],
+     [
+      -0.4,
+      -7.5
+     ],
+     [
+      0.4,
+      -10.6
+     ],
+     [
+      3.1,
+      -11.8
+     ],
+     [
+      3.8,
+      -11.0
+     ],
+     [
+      5.0,
+      -8.6
+     ],
+     [
+      4.2,
+      -5.6
+     ],
+     [
+      1.4,
+      -3.4
+     ]
+    ],
+    "fill": "#b9783a"
+   },
+   {
+    "ellipse": [
+     2.4000000000000004,
+     -8.0,
+     1.8,
+     1.6
+    ],
+    "fill": "#d39a52"
+   }
+  ]
+ },
+ "parts": {
+  "bite": {
+   "parent": null,
+   "at": [
+    0,
+    0
+   ],
+   "z": 2,
+   "drawing": "bite"
+  }
+ },
+ "sockets": {}
+}
