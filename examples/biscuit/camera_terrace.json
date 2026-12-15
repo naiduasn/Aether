@@ -1,6 +1,6 @@
 {
  "cartoon_camera": 1,
- "description": "Tea-cake terrace, directed: the establishing wide pushes in as they reach the table, a push onto the insistence and a quick pull-out for the slip, a still low shot, a rise into the share that holds through the bites, a close on the gobble and a snap onto Juniper's raised eyebrow that relaxes back for the last line. Cuts stay on the film's cut cues.",
+ "description": "Tea-cake terrace, directed: the establishing wide pushes in as they reach the table, a push onto the insistence and a quick pull-out for the slip, a still low shot, a rise into a full two-shot that holds through the share and the bites, a close on the gobble and a snap onto Juniper's raised eyebrow that relaxes back for the last line. Cuts stay on the film's cut cues.",
  "bounds": [
   0,
   20,
@@ -110,8 +110,8 @@
      "ease": 30,
      "frame": {
       "subjects": {
-       "milo": "body",
-       "juniper": "body"
+       "milo": "root",
+       "juniper": "root"
       }
      }
     }
@@ -139,8 +139,8 @@
     {
      "frame": {
       "subjects": {
-       "milo": "body",
-       "juniper": "body"
+       "milo": "root",
+       "juniper": "root"
       }
      }
     },

@@ -91,7 +91,8 @@
       "over": [
        312,
        366
-      ]
+      ],
+      "max_zoom": 3.8
      }
     },
     {
@@ -102,7 +103,8 @@
       "subjects": {
        "juniper": "head"
       },
-      "look": -0.12
+      "look": -0.12,
+      "max_zoom": 3.8
      }
     }
    ]

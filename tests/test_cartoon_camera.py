@@ -401,6 +401,21 @@ class CartoonCameraTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.direct(plan(dict(at=0, keys=[])))
 
+    def test_validation_refuses_wrong_types_with_value_error(self):
+        cases = [
+            plan(dict(at=0, keys=[dict(WIDE)]), defaults=[]),
+            plan(dict(at=0, keys=[dict(frame="x")])),
+            plan(dict(at=0, keys=[dict(WIDE), dict(WIDE, at=10, ease=4, curve=[1])])),
+            plan(dict(at=0, keys=[dict(center=[480, 270])])),
+            plan(dict(at=0, keys=[dict(center=[480, 270], zoom=1e-6)])),
+            plan(dict(at=0, keep=1)),
+            dict(plan(dict(at=0, keep=True)), cartoon_camera=True),
+            plan(dict(at=0, keys=[dict(frame=dict(subjects={"milo": []}))])),
+        ]
+        for p in cases:
+            with self.subTest(plan=p), self.assertRaises(ValueError):
+                self.direct(p)
+
     def test_cut_report_distinguishes_jump_from_changed_framing(self):
         _, report = self.direct(motion_plan())
         cuts = report["cuts"]
