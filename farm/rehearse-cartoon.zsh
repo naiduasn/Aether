@@ -97,7 +97,7 @@ context.load_verify_locations(cadata=config["cert"])
 call = lambda m, p, **k: request(config, context, config["token"], m, p, **k)
 args = argparse.Namespace(operation="preview", project=Path("examples/biscuit/biscuit.json"), frames=None,
                           worker=None, width=None, samples=2, instruments=None, outputs=[],
-                          library=Path("examples/biscuit/library"), backend=None, backend_identity=None)
+                          library=Path("examples/biscuit/library"), backend=None, backend_identity=None, processes=None)
 spec, paths = bundle.snapshot(args)
 spec = spec.model_dump()
 blobs = {h: paths[n] for n, h in spec["files"].items()}
