@@ -1,0 +1,127 @@
+{
+ "kind": "prop",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "The loose glazed tea-cake Milo takes, notched on its left for teacake_bite@1. Drawn from code in examples/biscuit/film_art.py."
+ },
+ "drawings": {
+  "bun": [
+   {
+    "poly": [
+     [
+      1.0,
+      -4.0
+     ],
+     [
+      3.8,
+      -5.8
+     ],
+     [
+      4.6,
+      -8.6
+     ],
+     [
+      3.4,
+      -11.4
+     ],
+     [
+      6.0,
+      -13.3
+     ],
+     [
+      11.0,
+      -14.2
+     ],
+     [
+      16.0,
+      -13.2
+     ],
+     [
+      19.0,
+      -10.0
+     ],
+     [
+      20.0,
+      -6.0
+     ],
+     [
+      19.0,
+      -3.0
+     ],
+     [
+      3.0,
+      -2.5
+     ]
+    ],
+    "fill": "#b9783a"
+   },
+   {
+    "ellipse": [
+     11.0,
+     -8.6,
+     7.6,
+     4.0
+    ],
+    "fill": "#d39a52"
+   },
+   {
+    "ellipse": [
+     8.5,
+     -10.4,
+     4.0,
+     1.6
+    ],
+    "fill": "#f0cf8e"
+   },
+   {
+    "ellipse": [
+     14.0,
+     -8.0,
+     1.1,
+     0.9
+    ],
+    "fill": "#3b2216"
+   },
+   {
+    "ellipse": [
+     9.0,
+     -6.0,
+     1.1,
+     0.9
+    ],
+    "fill": "#3b2216"
+   },
+   {
+    "ellipse": [
+     16.0,
+     -5.0,
+     1.1,
+     0.9
+    ],
+    "fill": "#3b2216"
+   },
+   {
+    "ellipse": [
+     12.0,
+     -11.0,
+     1.1,
+     0.9
+    ],
+    "fill": "#3b2216"
+   }
+  ]
+ },
+ "parts": {
+  "bun": {
+   "parent": null,
+   "at": [
+    0,
+    0
+   ],
+   "z": 1,
+   "drawing": "bun"
+  }
+ },
+ "sockets": {}
+}
