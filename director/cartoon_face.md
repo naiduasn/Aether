@@ -11,7 +11,7 @@ python3 -B -m director.cartoon_face expand build/face-demo/library build/face-de
     build/face-demo/views-turned.json OUT.json --report REPORT.json
 ```
 
-`VOICE_LIBRARY` is any Library holding the pinned Tea-cake WAVs. They are not in Git. [`scene_voices.py`](../examples/biscuit/scene_voices.py) rebuilds them. The lock checks their hashes. The [demo](../examples/biscuit/face_demo.py) is eight seconds. Milo says *"There is still one muffin left."* and turns to the audience mid-line while Juniper listens and glances. Then they swap roles: Juniper says *"Oh, I couldn't possibly."* and turns back before the line ends. Blinks cross turns. It writes four F0 projects that share one source:
+`VOICE_LIBRARY` is any Library holding the pinned Tea-cake WAVs. They are not in Git. [`scene_voices.py`](../examples/biscuit/scene_voices.py) rebuilds them. The lock checks their hashes. The [demo](../examples/biscuit/face_demo.py) is eight seconds. Milo says *"There is still one muffin left."* and turns to the audience mid-line while Juniper listens and glances. Then they swap roles: Juniper says *"Oh, I couldn't possibly."* and turns back before the line ends. Blinks cross turns. It writes the source, the expanded beats, each schedule and report, and four F0 projects that share one source:
 
 | File | What differs from `turned.json` |
 | --- | --- |
@@ -55,17 +55,17 @@ It refuses, with the actor and frame:
 - a pattern whose drawing is missing (`no front drawing 'eyes_back_front' …`)
 - an action, beat or pose that keys a drawing which already names a view (`head_quarter`, `mouth_rest_front`, `listener_art.bundle`). Schedule the view instead.
 - any other key of `mouth.x`, `mouth.y` or `mouth.z`
-- a turned face while a prop rests on a socket under the head, such as Milo's cheek during a bite, from 6 frames before the attachment to 6 frames after its release
+- a turned face while a prop rests on a socket under the head, such as Milo's cheek during a bite, from 6 frames before the attachment (or frame 0, if it starts there) to 6 frames after its release
 - unexpanded beats or solver actions
 
 ## Evidence
 
-Run the data-only tests with `python3 -B -m unittest tests.test_cartoon_face -v`. Demo tests skip when the voice WAVs are absent, gaze tests when Godot 4.7.1 is absent.
+Run the data-only tests with `AETHER_VOICES=VOICE_LIBRARY python3 -B -m unittest tests.test_cartoon_face -v`. The 16 tests pass, among them a headless no-draw Godot bake with gaze and a cheek contact. Demo tests skip when the voice WAVs are absent, gaze tests when Godot 4.7.1 is absent. An independent verification also checked the contract, determinism, seeks in any order, view truncation, isolation, refusals and bypass attempts.
 
 On 15 December 2026 worker-03 rendered all four projects at 1920×1080, 24 fps, two samples per pixel, with ThorVG identity `a6c135d9…` on engine `e5dbfe0`, serially at priority −10. The receipts decoded with no failures. Private evidence, receipts and comparison sheets are in `~/.aether/verification/face14b.MQszSf`. Decoding the fetched movies showed:
 
-- **Audio.** The decoded PCM was byte-identical across control, turned and both edits.
-- **Turned against control.** The movies differ only on frames 16–59 and 102–143, the union of the two actors' non-profile spans. The differences stay within the head band of the frame. Nothing outside the faces moved.
+- **Audio.** The decoded PCM was byte-identical across control, turned and both edits. The hashes are in `evidence.json`.
+- **Turned against control.** The movies differ only on frames 16–59 and 102–143, the union of the two actors' non-profile spans. The differences stay within the head band of the frame. That is a 480×270 grayscale diff thresholded at 24 levels: localisation, not a score. Data checks show every non-face layer identical.
 - **Expression edit.** Changes are confined to frames 104–109, inside Milo's eyes.
 - **Retime edit.** Changes are confined to Juniper, on frames 102–109 and 128–137, the old and new turn spans.
 - **Faces.** Frame-by-frame crops show speaking mouths under the nose in every view, a half-blink held through three-quarter, and Juniper's open jaw tucked behind her scarf.

@@ -54,7 +54,11 @@ def load_faces(path=FACES):
         if not isinstance(t["drawings"], dict) or not t["drawings"] or "mouth" in t["drawings"]:
             raise ValueError(f"{label}: drawings maps each face part except the mouth to a name pattern")
         for part, pattern in t["drawings"].items():
-            if not isinstance(pattern, str) or "{view}" not in pattern:
+            try:
+                ok = isinstance(pattern, str) and "{view}" in pattern and pattern.format(drawing="d", view="v")
+            except (KeyError, IndexError, ValueError):
+                ok = False
+            if not ok:
                 raise ValueError(f"{label} {part}: a pattern names {{view}}, and optionally {{drawing}}")
         if set(t["mouth"]) != set(views[1:]):
             raise ValueError(f"{label}: mouth gives a placement for every view after profile")
