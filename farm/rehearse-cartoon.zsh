@@ -74,7 +74,7 @@ submit() { farmctl submit "$@" 2>>"$work/transfers.jsonl"; }
 
 note "--- refusals at the editor and the coordinator"
 # Installed adapters vary by Mac, so refuse an identity no adapter reports and a backend hidden from the worker.
-refused "with that identity" farmctl submit sequence examples/biscuit/film.json --library $lib --worker a --backend-identity "${(l:64::0:)}"
+refused "with that identity" farmctl submit sequence examples/biscuit/film.json --library $lib --worker a --backend-identity "$(printf "0%.0s" {1..64})"
 refused "does not advertise the thorvg backend" farmctl submit sequence examples/biscuit/film.json --library $lib --backend thorvg --worker a
 refused "needs --library" farmctl submit preview examples/biscuit/biscuit.json --worker a
 refused "not --instruments" farmctl submit preview examples/biscuit/biscuit.json --library $lib --instruments "$work" --worker a
