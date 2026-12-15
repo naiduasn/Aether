@@ -151,7 +151,10 @@ def render(picture, width, height, first, end, out):
         (tmp / "movie").mkdir()
         (tmp / "home").mkdir()
         command = [str(godot), "--path", str(tmp / "project"), "--write-movie", str(tmp / "movie/frame.png"),
-                   "--fixed-fps", str(data["fps"]), "--resolution", f"{width}x{height}", "--audio-driver", "Dummy",
+                   "--fixed-fps", str(data["fps"]), "--audio-driver", "Dummy",
+                   # The stage is W x H whatever the window is: a small window, placed per process, stays visible
+                   # beside other windows and allows output larger than the display.
+                   "--resolution", "64x36", "--position", f"{os.getpid() % 16 * 72},{os.getpid() // 16 % 12 * 44}",
                    # A backstop: a broken script cannot quit, so Movie Maker would record forever.
                    "--quit-after", str(end - first + 2), "--", str(tmp / "scene.json")]
         env = dict(os.environ, HOME=str(tmp / "home"))

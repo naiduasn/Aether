@@ -14,7 +14,7 @@ Stdout carries only tightly packed opaque sRGB RGBA8 frames for the absolute, en
 1. **Python converts the picture to data.** `scene()` writes one JSON file that holds no code. It carries rigs, drawings with ellipses as 128-sided polygons, and one pose clip. It also carries Director's discrete state for every requested frame: the shown drawing per layer, draw order, prop owner and grip, and the camera transform. Pose clip keys come from `breakpoints()`. These are linear keys at each key's start, its first frame and where it reaches its value or the next key takes over. Linear interpolation through them reproduces F0's blend at every integer frame.
 2. **Godot builds the cutout.** The trusted project in [godot_cutout](godot_cutout/) is copied into a fresh temporary directory. Each rig, set and prop becomes a `Skeleton2D` with one `Bone2D` per part and a `Polygon2D` group per drawing. Sockets are child `Node2D`s of their part. A prop's skeleton hangs from a grip node under its current owner socket. The clip is one `AnimationPlayer` animation with a linear value track per blended channel (`rotation`, `position:x`, `position:y`).
 3. **Every frame is absolute.** The player runs in manual callback mode and is `seek`ed to `frame / fps` on each frame, with no playback between frames. Seeking skips intervening events, so Director supplies drawings, visibility, draw order (absolute `z_index` ranks), prop ownership and the camera (`canvas_transform`) on every frame. A fresh process can start anywhere, including mid-action.
-4. **Movie Maker records at the clock's rate.** Godot runs with `--write-movie frame.png --fixed-fps <fps> --resolution WxH`. An `override.cfg` sets the stage viewport to exactly W×H. `RenderingServer.frame_post_draw` confirms each frame drawn before the next one is applied. Python then checks that Godot printed exactly the requested frames in order, that it wrote one W×H 8-bit RGBA PNG per frame, and that every decoded pixel is opaque. FFmpeg decodes the PNGs losslessly to RGBA8.
+4. **Movie Maker records at the clock's rate.** Godot runs with `--write-movie frame.png --fixed-fps <fps>`. An `override.cfg` sets the stage viewport to exactly W×H. The window is only 64 × 36, placed by process ID. Viewport stretch keeps the stage at full size, so output can exceed the display and concurrent windows rarely overlap. `RenderingServer.frame_post_draw` confirms each frame drawn before the next one is applied. Python then checks that Godot printed exactly the requested frames in order, that it wrote one W×H 8-bit RGBA PNG per frame, and that every decoded pixel is opaque. FFmpeg decodes the PNGs losslessly to RGBA8.
 
 The project uses the Compatibility renderer, no MSAA, no polygon antialiasing and no pixel snapping. 2D blending happens in display sRGB without linearization, which matches F0's color rule. `HOME` points into the temporary directory, so Godot's user data and shader cache never reach the account's Library or the repository.
 
@@ -36,7 +36,7 @@ uv run --frozen --project resonance python -B -m director.cartoon_godot probe
 
 `probe` checks the binary hash and `--version`. It then renders a two-frame smoke picture: an opaque box that steps half the stage under a 50% white veil. Interior pixels must equal Director's reference rasterizer exactly. It prints the path, version, identity, smoke hash, decoder and host. Any mismatch exits 2.
 
-**The worker must run Godot in a logged-in, unlocked GUI session with the display awake.** Godot 4 has no offscreen GPU path. `--headless` uses a dummy renderer that draws nothing. macOS stops drawing a hidden or occluded window, and Movie Maker keeps recording the stale image. The adapter uses an always-on-top, borderless, non-focusing window and refuses any skipped draw. A plain SSH shell outside the console session, a locked screen or a sleeping display therefore fails with `skipped the draw … occluded` rather than returning wrong frames. Run Godot renders one at a time on a worker. Use `caffeinate -d` for long jobs. F4 decides how the Farm starts the process inside the console session.
+**The worker must run Godot in a logged-in, unlocked GUI session with the display awake.** Godot 4 has no offscreen GPU path. `--headless` uses a dummy renderer that draws nothing. macOS stops drawing a hidden or occluded window, and Movie Maker keeps recording the stale image. The adapter uses a tiny always-on-top, borderless, non-focusing window and refuses any skipped draw. A plain SSH shell outside the console session, a locked screen or a sleeping display therefore fails with `skipped the draw … occluded` rather than returning wrong frames. Prefer one Godot render at a time on a worker. Overlapping windows can still occlude each other, which fails closed. Use `caffeinate -d` for long jobs. F4 decides how the Farm starts the process inside the console session.
 
 ## Commands for The Biscuit
 
@@ -83,15 +83,16 @@ These results come from one local Mac: an Apple M2 with 16 GB, macOS 27.2.1, the
 | 12 shuffled single-frame seeks | 12 of 12 equal the full export |
 | Against the synthetic renderer | At most 43 of 518,400 pixels differ per frame at 960 × 540, all on shape edges (polygon ellipses, GPU fill rule). The 1080p close-up differs on 110 of 2,073,600 pixels. Every frame is opaque. |
 | 1080p close-up 192:264 | 72 frames in 6.0 s |
+| 3840 × 2160 frames 220:222, larger than the display | 2 frames, opaque. 482 of 8,294,400 pixels differ from the reference, all on edges. |
 | Smoke probe | Interior colors, including the 50% veil over both the background and the box, equal the reference exactly |
 
-The first long run exposed the occlusion problem. After about 70 frames, macOS stopped drawing the background window and Movie Maker silently repeated the last image. The adapter now refuses such runs, and the window stays on top.
+The first long run exposed the occlusion problem. After about 70 frames, macOS stopped drawing the background window and Movie Maker silently repeated the last image. The adapter now refuses such runs. The window stays on top and is small. A 64 × 36 window gives frames byte-identical to a full-size window.
 
 ## Unsupported input and limits
 
 - Polygons must be simple. Godot cannot triangulate a self-intersecting shape, so the render is refused (`cannot triangulate`). The synthetic renderer would fill it with the even-odd rule.
 - Ellipses are 128-sided polygons, and edge pixels differ from the point-sampled reference. Compare poses, owners, order and interior colors across backends. Compare hashes only within one backend and identity.
 - Godot stores 2D transforms in 32-bit floats. Poses agree with Director's double-precision evaluator to well below a pixel at 1080p.
-- Output larger than the display has not been tested. The stage viewport is sized independently of the window, and the adapter checks every PNG's size.
+- The stage viewport is sized independently of the window. The adapter checks every PNG's size.
 - macOS only. The pin is the macOS universal binary. Another platform needs its own pin and evidence.
 - A remote worker run, a cold-cache timing on a worker and a run from the worker account's console session are still pending. They need F4's remote execution path.
