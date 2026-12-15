@@ -133,6 +133,9 @@ def install(tarball=None):
             build_key=build_key(), thorvg=THORVG, tarball_sha256=TARBALL_SHA256, tools=TOOLS, meson=MESON,
             cxxflags=CXXFLAGS, compiler=compiler.splitlines()[0], machine=platform.machine(),
             adapter_sha256=file_sha(SOURCE), binary_sha256=file_sha(stage / BINARY)), indent=1, sort_keys=True))
+        probe = subprocess.run([str(stage / BINARY), "probe"], capture_output=True, text=True, timeout=30)
+        if probe.returncode or probe.stdout.strip() != f"thorvg {THORVG}":  # never swap in a build that fails
+            raise Unavailable(f"new build answered {probe.stdout.strip()!r}, expected thorvg {THORVG}")
         if root.exists() or root.is_symlink():
             root.rename(root.with_name(f"{root.name}.broken-{time.strftime('%Y%m%d%H%M%S')}-{os.getpid()}"))
         stage.rename(root)
