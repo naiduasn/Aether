@@ -1,8 +1,39 @@
-# Aether 1.3 · Character animation integration
+# Aether 1.3 · From a 15-second performance to a five-minute short
 
 [All roadmaps](../../../README.md#roadmaps) · [Director](../../../director/sequence.md) · [Resonance](../resonance/README.md) · [Render Farm](../../../farm/README.md)
 
-**Proposed plan.** Give a creator a recurring cast, editable performances and a scored movie they can revise one shot at a time. Start with one 15-second original cartoon on a remote Mac. Choose one 2D renderer from the results. Keep the existing Metal path for current films.
+**Next up · 1.3B, contact and weight.** The first recast of *The Biscuit* puts Juniper in Milo’s role for the same four shots. One actor can now use two different rigs. The next milestone puts both actors on screen and makes a handoff believable.
+
+## What we decided
+
+- **Godot solves motion.** Bake the rig, planted steps, reaches and follow-through into editable, time-indexed actions. The current contact motion is choreographed. Gravity and collisions are next.
+- **ThorVG draws the cartoon on the Farm.** Select it explicitly. The Godot picture adapter stays available for comparisons and the CLI still defaults to synthetic test pictures. Aether’s Metal renderer stays in use for cinematic 3D work.
+- **Aether directs the film.** Keep the cast, cues, camera, cuts, sound, version locks, caching, recovery and delivery independent of the picture adapter. Keep recordings, movies and working media out of Git.
+
+In the [F5 comparison](../../../director/cartoon_f5.md) and [Godot motion rerun](../../../director/cartoon_perform.md), the same motion fixes worked on both renderers. All 79 sampled ground contacts held within one pixel on both. For a 15-second take with cold picture keys on worker-03, median Director time was 3.26 seconds with ThorVG and 13.71 with Godot. A revised three-second ThorVG reaction took 15.68 seconds from submission through fetch. Worker pickup alone took about 8.4 seconds. Track that delay separately from animation work and keep the ten-second revision target open.
+
+## Route to release
+
+Start story and voice work alongside the engine work. Plan for two speaking characters, two main sets and limited 2D animation at 1080p24. Juniper and Milo are test characters. The story and final casting are open.
+
+| Phase | Make | Ready to advance when |
+| --- | --- | --- |
+| **Preproduction · weeks 1–2** | A one-page story with a clear emotional turn, a timed script and a full five-minute storyboard cut with temporary voices. Start voice permissions and art approvals immediately. | Watch all five minutes. Lock the beats, shot list, running time and asset list before polishing individual shots. |
+| **1.3A · Reusable motion, verified on one role** | Recast the 15-second performance with different limbs and grip. Then change costume and retime a reaction independently. | [Recast, restore and both edits verified](../../../director/cartoon_perform.md#13a--recast-the-biscuit). The costume edit kept identical motion. A 12-frame delay changed only frames 60–98. Both kept identical audio. |
+| **1.3B · Contact and weight** | Put two actors in one shot. Reach, transfer the biscuit, accidentally drop it and recover it. Use hand constraints while held and a deterministic gravity and collision solve after release. Bake the result for direct seeking. | Show one owner at every frame, matching hand positions at transfer, a continuous release and a visible landing. Move the handoff by 12 frames, replay from mid-drop and match a fresh worker export. Check foot slides, penetration and impact sound against the decoded pictures. |
+| **1.3C–E · 30 seconds by week 3** | Produce a scene from the chosen script with a handoff, two distinct voices, a silent reaction and a cut mid-sentence. Add gaze, listening, anticipation and a pause before the payoff. | Review at normal speed muted, then with cleared dialogue. The action reads on mute. The line plays once across the cut. Replacing a take preserves unrelated performances and flags stale mouth edits. |
+| **1.3F–G · One finished minute by week 4** | Finish a representative minute across both sets with final art, voices, music, effects and captions. Include the hardest interaction. | Approve the decoded 1080p minute. Record hands-on hours, retakes, approved seconds per week, worker wait, peak storage and recovery. Reforecast the remaining four minutes before committing to a date. |
+| **1.3H · Full cut and release** | Finish the remaining shots in batches, locking approved shots. Assemble the full edit, mix, captions, credits and title. | Verify the fetched master independently, including 7,200 frames and 14,400,000 samples per channel at 48 kHz for exactly five minutes. Watch the complete encode muted and with sound. Check continuity, intelligibility, lip closures, captions, rights and credits. Restore the project and reproduce a revised shot before release. |
+
+**Planning estimate from 15 December 2026.** With story, art, voice and engineering work in parallel, aim for a full animated cut in weeks 7–8 (2–9 February 2027) and a release candidate in weeks 9–10 (16–23 February). This assumes a representative minute is approved by week 4, then 60–80 additional approved seconds each week with two weeks for finishing. That production rate is unmeasured. At 40 seconds per week the remaining 240 seconds take six weeks, pushing release to week 12 (9 March). Recalculate after the first finished minute.
+
+**After release.** Make a second story with the same cast and style using project and Library edits alone. Track every engine patch it needs. Defer a full Studio timeline, a custom vector renderer, multilingual voice generation and mixed 2D/3D lighting until a concrete production need emerges.
+
+---
+
+## Foundation · original F0–F5 brief
+
+The following brief records the original comparison criteria. See the linked reports above for measured results and outstanding checks. The test dialogue is synthetic. A production voice and full-speed creative approval remain open.
 
 ## First film · The Biscuit
 
@@ -82,14 +113,3 @@ Run the same film through both adapters on the same Mac. Alternate order over th
 - **Repeatability.** Within each pinned backend and worker configuration, compare full output against shuffled seeks, a fresh-process range [192, 264), and a resumed attempt. Require identical raw frame hashes and matching PCM slices. Across backends compare pose, contact and cue timing, then judge the images side by side. Rasterizers can draw different edge pixels.
 - **Editing.** Move Mum's cue 12 frames later and move only the linked reaction. Replace Milo's voice with an equal-length take. Verify his mouth and dialogue update while unrelated shots and music retain their hashes. Change the camera alone and require identical score PCM.
 - **Speed.** Target a three-second revised preview in under 10 seconds and the first complete 15-second preview in under 60 seconds on the worker. Report the median and range separately for each edit. Also report what the creator waits from submission through fetch. These are proposed targets. The 1.2 measurements were for a different film.
-
-Prefer Godot if both pass and its rigging workflow saves author time. Choose ThorVG if its simpler worker deployment or frame access outweighs the additional rigging work. If neither passes, identify the failed shot and rerun a focused experiment. Record the decision and retire the losing prototype before expanding the cast.
-
-## Integration after selection
-
-1. **1.3A–B · Renderer and cast.** Integrate the winner into [picture caching](../../../director/picture_cache.py) and the Library catalog and preservation flow. Bind frame keys to backend version, adapter, visual inputs, resolved performance, absolute frame and settings. Keep voice-only data out of the picture key when the visible cues are identical. Reopen the pilot from a clean cache and change Milo's costume without changing his motion.
-2. **1.3C–E · Performance and dialogue.** Add a second rig, walk, stop, reach, hold, release, look, blink, speak and react. Start from authored clips with editable timing. Prove a 30-second conversation with a prop handoff, a silent reaction and a mid-line camera cut. Give the line one continuous audio owner across the cut.
-3. **1.3F–G · Sets and story direction.** Add a second set and reusable props. Create a 60-second short from a shot list. Translate a short script into suggested actions only after the same actions work through project edits. A creator can change a beat, preserve approved performances and preview just the affected range.
-4. **1.3H · Series proof.** Deliver a 3–5 minute pilot, then a second story using the same cast, voices and style through Library and project edits alone. Record how long the second episode takes to author, revise and render. Any required engine patch identifies a missing capability.
-
-Defer a full Studio timeline, a custom vector rasterizer, multilingual voice generation and mixed 2D/3D lighting until the first film demonstrates where creators actually need them.

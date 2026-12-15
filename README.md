@@ -36,7 +36,7 @@ You can render [Windward](examples/windward) and rebuild its [original score](ex
 
 The five tracks can develop in parallel and ship independently. Each roadmap separates current capabilities from planned work.
 
-The [Aether 1.3 character animation integration plan](docs/roadmaps/animation/) brings these tracks together for a 15-second cartoon, a remote renderer comparison and a two-episode reuse test.
+The [Aether 1.3 animation roadmap](docs/roadmaps/animation/) follows the first 15-second cartoon through reusable character motion, two-actor scenes and a five-minute short. Godot solves character motion and ThorVG draws the selected 2D takes on the Farm.
 
 | Track | Owns | First milestone |
 | --- | --- | --- |

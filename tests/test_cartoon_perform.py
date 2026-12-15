@@ -61,6 +61,45 @@ class BakeTests(unittest.TestCase):
         self.assertEqual(occ["visible_after"][max(occ["visible_after"])], 0)
         self.assertGreater(m["held_frames"], 0)
 
+    @unittest.skipUnless((LIBRARY / "cast/juniper/1.json").is_file(), "need the Juniper rig")
+    def test_recast_preserves_beats_and_reaches_the_prop(self):
+        alt = cp.recast(LIBRARY, PERF, "cast/juniper@1")
+        baked = cp.bake(LIBRARY, alt)
+        for key in ("camera", "cues", "dialogue", "sounds", "attachments"):
+            self.assertEqual(baked[0][key], BASE[0][key], key)
+        self.assertNotEqual(baked[0]["actions"], BASE[0]["actions"])
+        m = cp.metrics(LIBRARY, *baked)
+        self.assertEqual(m["contacts"], cp.metrics(LIBRARY, *BASE)["contacts"])
+        for leg in m["feet"].values():
+            self.assertLess(leg["max_drift"], 0.05)
+        self.assertEqual(m["pickup"]["frame"], PERF["cues"]["pickup"])
+        self.assertLess(m["pickup"]["paw_to_prop"], 0.05)
+        self.assertGreater(m["carry"]["min_table_clearance"], 0)
+        visible = list(m["occlusion"]["visible_after"].values())
+        self.assertGreater(visible[0], 0.9)
+        self.assertLess(visible[-1], 0.01)
+        self.assertEqual(sorted(visible, reverse=True), visible)
+
+    @unittest.skipUnless((LIBRARY / "cast/juniper/1.json").is_file(), "need the Juniper rig")
+    def test_costume_and_reaction_edits_are_independent(self):
+        actor = cp.recast(LIBRARY, PERF, "cast/juniper@1")
+        reference = cp.bake(LIBRARY, actor)[0]
+        costume = copy.deepcopy(actor)
+        costume["actions"].append(dict(actor="milo", at=0, drawings={"scarf": None}))
+        change = cp.bake(LIBRARY, costume)[0]
+        self.assertIsNone(change["actions"][0]["drawings"].pop("scarf"))
+        if not change["actions"][0]["drawings"]:
+            del change["actions"][0]["drawings"]
+        self.assertEqual(reference, change)
+        moved = copy.deepcopy(actor)
+        moved["cues"]["spot"] += 12
+        timing = cp.bake(LIBRARY, moved)[0]
+        changed = f5.predicted(LIBRARY, reference, timing)
+        self.assertTrue(changed)
+        self.assertGreaterEqual(min(changed), actor["cues"]["spot"])
+        self.assertLess(max(changed), actor["cues"]["check_left"])
+        self.assertEqual(timing["library"], reference["library"])
+
     def test_edits_resolve_again(self):
         """Moving Mum's cue moves the solved ear rise by exactly as much; frames before it keep their values."""
         moved = copy.deepcopy(PERF)

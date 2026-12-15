@@ -109,9 +109,9 @@ Godot's cold pictures take about 1.3 s longer (10.80 vs 9.45). The baked film ca
 
 **Bake time.** The bake runs on the editor before submission and is not in these numbers. It takes about 2.5 s per variant on this machine.
 
-## Limits
+## Limits of the Milo benchmark
 
-- **One character and one film.** The solver handles one rig actor per performance. Part names and spring tunings are Milo's (`JIGGLE`, `WALK`, `LENGTHS` in [cartoon_perform.py](cartoon_perform.py)).
+- **One character and one film.** The solver handles one rig actor per performance. The original benchmark used fixed Milo proportions. The [recast below](#13a--recast-the-biscuit) keeps the joint names and spring tuning and measures the limbs from the rig.
 - **Walk.** The walk is crouched, with a 5.5–7 unit bob, because a 41-unit stride must stay inside a 44-unit leg. Only the contacts at frames 40 and 80 carry the existing footstep sounds. Sound is deliberately unchanged.
 - **Hide.** It depends on the shoulder shift. The biscuit shows outside the back silhouette for about four frames before going behind the body. No matte or back-turned pose was needed.
 - **Contacts are kinematic.** Contacts are planned by the solver, not simulated. There is no foot–floor collision or physics body.
@@ -136,3 +136,28 @@ AETHER_BISCUIT_LIBRARY=$LIB uv run --frozen --project resonance python -B -m uni
 ```
 
 Without `--perform` and `--engine`, `cartoon_f5` behaves exactly as in #52.
+
+## 1.3A · Recast The Biscuit
+
+Use the same performance with [Juniper](../examples/biscuit/library/cast/juniper/1.json), a red squirrel. The actor ID stays `milo` so all authored cues, camera trims, attachments, dialogue and temporary audio still apply. Only the cast reference and its Library pin change before solving. The original project and its lock stay untouched. First verify the original Library, then resolve the replacement and require every unrelated file to match its original pin.
+
+Use a materialized Biscuit Library containing both rigs and the pinned speech WAVs. Write the baked data to a new folder outside the checkout. The following steps solve poses and restore the inputs without drawing frames.
+
+```sh
+mkdir -p "$OUT/juniper"
+cp examples/biscuit/speech-film.json "$OUT/juniper/film.json"
+uv run --frozen --project resonance python -B -m director.cartoon_perform bake \
+  "$LIB" examples/biscuit/performance.json "$OUT/juniper/speech.json" \
+  --cast cast/juniper@1 --metrics "$OUT/juniper-metrics.json"
+uv run --frozen --project resonance python -B -m director.cartoon restore \
+  "$LIB" "$OUT/juniper/speech.json" "$OUT/restored"
+```
+
+The solver accepts the shared biped hierarchy with a root at the origin, level hips and two legs of equal total reach. Rest segments point down the positive Y axis. It reads the left paw socket, both leg chains and the left arm from the replacement. Juniper has 25 + 26 unit legs and a 23 + 21 arm with a five-unit grip offset. Milo has 22 + 22 legs and a 20 + 18 arm with a four-unit offset. Both use the same authored stride, targets, spring settings and role. Check reach and occlusion for each new rig. This does not solve two simultaneous actors or automatically fit arbitrary skeletons.
+
+**Remote check.** Submit the sequence through [the Farm](../farm/README.md) at width 960 with ThorVG. Compare against a separate bake without `--cast`. Repeat frames [144, 264) with the same project, then again with only its undrawn title changed to force fresh picture keys.
+
+- On worker-03, engine `c6bdf90`, ThorVG `fd5b8d95…`, all six jobs passed decoded verification. The two full 360-frame exports had identical score PCM (`193d038c…`). Every Milo frame matched the previous motion benchmark. Every Juniper frame differed from Milo.
+- The 120-frame cuts reused 120 and zero frames respectively. Both matched the full Juniper frame hashes at [144, 264) and produced the same MP4 (`4abe6c35…`). Preparing Juniper from the restored Library reproduced the original preparation.
+- Two independent edits used restored inputs on fresh full exports with zero frame reuse. Adding `{"actor":"milo","at":0,"drawings":{"scarf":null}}` to the source actions removed the scarf across all 360 frames with identical joint keys. Separately, changing `cues.spot` from 60 to 72 affected only frames [60, 99), exactly the predicted interval. Both retained the full score PCM.
+- Before rendering, Director measured a maximum planted ankle drift of 0.012 stage units across 12 stances. The grip came within 0.004 units of the biscuit at frame 168. The biscuit cleared the table by at least three units. Decoded stills showed the lift and gradual hide. The close shot crops the lower body. Review the acting at playback speed with production voices before approving a scene.

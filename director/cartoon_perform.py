@@ -6,7 +6,7 @@ data-only request. Godot solves the rig with Skeleton2D, TwoBoneIK, Jiggle, Twee
 The solved joints become ordinary F0 actions, one per frame that changes, so every renderer and the Farm
 read an unchanged contract. Nothing here renders a picture.
 
-    python -m director.cartoon_perform bake LIBRARY PERFORMANCE.json OUT.json [--metrics METRICS.json]
+    python -m director.cartoon_perform bake LIBRARY PERFORMANCE.json OUT.json [--cast cast/juniper@1] [--metrics METRICS.json]
 """
 
 import argparse
@@ -27,14 +27,13 @@ PLACES = 2  # rounding of solved values: 0.01 degree or stage unit, so settled m
 SOLVER = ("walk", "ik", "blink", "breath")
 EASES = {"in", "out", "in_out", "out_in"}
 TRANS = {"linear", "sine", "quad", "cubic", "back", "elastic", "expo", "circ"}
-# Tuning for Milo. Follow-through springs for Godot's SkeletonModification2DJiggle, tips in the parent's units.
+# Default spring tuning for the shared biped rig. Follow-through springs for Godot's SkeletonModification2DJiggle, tips in the parent's units.
 JIGGLE = [dict(chain=["tail", "tail_tip"], parent="root", tip=[-80, -22], stiffness=6.0, mass=0.6, damping=0.75),
           dict(chain=["ear_l"], parent="head", tip=[0, -16], stiffness=8.0, mass=0.6, damping=0.85),
           dict(chain=["ear_r"], parent="head", tip=[0, -16], stiffness=8.0, mass=0.6, damping=0.85)]
 LEGS = [("leg_f", "shin_f", "foot_f"), ("leg_b", "shin_b", "foot_b")]
-ARM = dict(upper="arm_l", fore="fore_l", paw="paw_l", socket=[0, 4], flip=True)
-LENGTHS = {"leg_f": 22, "shin_f": 22, "leg_b": 22, "shin_b": 22, "arm_l": 20, "fore_l": 18}
-WALK = dict(lift=7.0, reach=43.5, crouch=1.5, lean=4.0, arm_swing=0.9, toe=14.0)
+ARM = dict(upper="arm_l", fore="fore_l", paw="paw_l", flip=True)
+WALK = dict(lift=7.0, crouch=1.5, lean=4.0, arm_swing=0.9, toe=14.0)
 BREATH = dict(angle=0.5, every=60)
 PREROLL = 48
 SETTLE = 0.3  # degrees (under 0.1 stage unit at an ear tip): a jiggle chain this close to its authored pose, with the root at rest, is settled
@@ -101,22 +100,80 @@ def tree_order(parts):
     return out
 
 
+def single_actor(perf, items):
+    actors = {a["actor"] for a in perf["actions"]}
+    if len(actors) != 1 or items.get(next(iter(actors)), {}).get("kind") != "rig":
+        raise ValueError("a performance solves exactly one rig actor")
+    return next(iter(actors))
+
+
+def recast(root, perf, ref):
+    """Replace the single actor's rig. Preserve role names, timing and all other asset pins."""
+    if cartoon.item_path(ref)[0] != "cast":
+        raise ValueError("expected a versioned cast reference")
+    items, original = cartoon.resolve(root, perf)
+    original.lock()
+    actor = single_actor(perf, items)
+    edited = copy.deepcopy(perf)
+    edited["refs"][actor] = ref
+    _, replacement = cartoon.resolve(root, edited, pinned=False)
+    lock = replacement.lock()
+    old_path = cartoon.item_path(perf["refs"][actor])[1]
+    for path, pin in perf["library"]["files"].items():
+        if (path != old_path or path in lock["files"]) and lock["files"].get(path) != pin:
+            raise ValueError(f"asset changed during recast: {path}")
+    edited["library"] = lock
+    return edited
+
+
+def proportions(rig):
+    """Measure straight, positive-Y rest chains from a validated Library rig."""
+    parts = rig["parts"]
+    parents = {"root": None, "body": "root", "head": "body", "eyes": "head",
+               "arm_r": "body", "fore_r": "arm_r"}
+    for spring in JIGGLE:
+        parent = spring["parent"]
+        for joint in spring["chain"]:
+            parents[joint] = parent
+            parent = joint
+    required = set(parents) | {joint for leg in LEGS for joint in leg} | {ARM["upper"], ARM["fore"], ARM["paw"]}
+    if missing := required - parts.keys():
+        raise ValueError(f"missing biped parts: {sorted(missing)}")
+    for joint, parent in parents.items():
+        if parts[joint]["parent"] != parent:
+            raise ValueError(f"wrong biped parent for {joint}")
+    if parts["root"]["at"] != [0, 0]:
+        raise ValueError("biped root must be at the origin")
+    lengths = {}
+    for parent, chain in [("root", leg) for leg in LEGS] + [
+            ("body", (ARM["upper"], ARM["fore"], ARM["paw"]))]:
+        if parts[chain[0]]["parent"] != parent:
+            raise ValueError(f"{chain[0]} must attach to {parent}")
+        for start, end in zip(chain, chain[1:]):
+            x, y = parts[end]["at"]
+            if parts[end]["parent"] != start or x != 0 or y <= 0:
+                raise ValueError(f"{end} must lie on the positive Y axis of {start}")
+            lengths[start] = y
+    spans = [lengths[t] + lengths[s] for t, s, _ in LEGS]
+    hips = [parts[t]["at"][1] for t, _, _ in LEGS]
+    if spans[0] != spans[1] or hips[0] != hips[1] or spans[0] <= WALK["lift"]:
+        raise ValueError("both legs need level hips and equal reach greater than foot lift")
+    grip = rig["sockets"].get(ARM["paw"])
+    if not grip or grip["part"] != ARM["paw"]:
+        raise ValueError("paw_l needs a grip socket on paw_l")
+    return lengths, spans[0], hips[0] + spans[0], dict(ARM, socket=grip["at"])
+
+
 def request(root, perf):
     """The data-only solve request: rig, resolved keys and solver actions. Raises ValueError on bad input."""
     items, _ = cartoon.resolve(root, perf)
     figures = {k: v for k, v in items.items() if v["kind"] != "dialogue"}
     frames = perf["fps"] * perf["duration_s"]
     cues = dict(perf["cues"])
-    actors = {a["actor"] for a in perf["actions"]}
-    if len(actors) != 1 or figures.get(next(iter(actors)), {}).get("kind") != "rig":
-        raise ValueError("a performance solves exactly one rig actor")
-    actor = next(iter(actors))
+    actor = single_actor(perf, figures)
     rig = figures[actor]
     parts = rig["parts"]
-    for name in [*sum(([t, s, f] for t, s, f in LEGS), []), ARM["upper"], ARM["fore"], ARM["paw"], "body", "eyes",
-                 *sum((j["chain"] for j in JIGGLE), [])]:
-        if name not in parts:
-            raise ValueError(f"{actor}: the solver needs part {name!r}; use a rig such as cast/milo@3")
+    lengths, full, foot_y, arm = proportions(rig)
     fk, steps, walk, ik, blinks, breath = {}, {}, None, [], [], None
     for i, a in enumerate(perf["actions"]):
         label = f"actions[{i}]"
@@ -211,8 +268,8 @@ def request(root, perf):
     for name in tree_order(parts):
         p = parts[name]
         b = dict(name=name, parent=p["parent"], at=p["at"], z=p["z"], drawing=p["drawing"])
-        if name in LENGTHS:
-            b.update(length=LENGTHS[name], bone_angle=90)
+        if name in lengths:
+            b.update(length=lengths[name], bone_angle=90)
         if name in tips:  # aim each jiggle bone at its chain's tip, in its own rest frame
             j = tips[name]
             tip = [j["tip"][0], j["tip"][1]]
@@ -222,12 +279,12 @@ def request(root, perf):
             dy = tips["tail"]["tip"][1] - p["at"][1]
             b.update(length=math.hypot(dx, dy), bone_angle=math.degrees(math.atan2(dy, dx)))
         bones.append(b)
-    foot_y = parts["leg_f"]["at"][1] + LENGTHS["leg_f"] + LENGTHS["shin_f"]
-    walk.update(WALK, full=LENGTHS[LEGS[0][0]] + LENGTHS[LEGS[0][1]], from_x=root_x[0][2], root_y=root_y[0][2], ankle_y=root_y[0][2] + foot_y, lead=LEGS[0][0],
+    walk.update(WALK, full=full, reach=full - 0.5, from_x=root_x[0][2], root_y=root_y[0][2],
+                ankle_y=root_y[0][2] + foot_y, lead=LEGS[0][0],
                 legs=[dict(thigh=t, shin=s, foot=f, hip=parts[t]["at"], flip=False) for t, s, f in LEGS])
     held = [s for k, item in figures.items() if item["kind"] == "prop" for d in item["drawings"].values() for s in d]
     return dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
-                fk=fk, steps=steps, walk=walk, arm=ARM, ik=ik, jiggle=JIGGLE, blinks=sorted(blinks), eyes="eyes",
+                fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=JIGGLE, blinks=sorted(blinks), eyes="eyes",
                 breath=breath or dict(angle=0, every=60), held=held, preroll=PREROLL, inertia=INERTIA, settle=SETTLE)
 
 
@@ -323,11 +380,11 @@ def metrics(root, project, req, solved, swap):
 
     worlds = [cartoon.worlds(picture, f) for f in range(frames)]
     feet = {}
-    for thigh, shin, _ in LEGS:
+    for thigh, _, foot in LEGS:
         drift = []
         for plan in solved["plans"][thigh]["stances"]:
             end = int(plan["to"]) + 1 if plan["to"] is not None else frames  # planted through its lift frame
-            spots = [at(worlds[f][f"{actor}/{shin}"]["world"], 0, LENGTHS[shin]) for f in range(int(plan["from"]), end)]
+            spots = [at(worlds[f][f"{actor}/{foot}"]["world"], 0, 0) for f in range(int(plan["from"]), end)]
             drift.append(max(math.dist(spots[0], s) for s in spots))
         feet[thigh] = dict(stances=len(drift), max_drift=round(max(drift), 3))
     ownership = picture["ownership"]
@@ -387,9 +444,12 @@ def main(argv=None):
     ap.add_argument("performance")
     ap.add_argument("out")
     ap.add_argument("--metrics")
+    ap.add_argument("--cast", help="replace the actor rig, e.g. cast/juniper@1")
     a = ap.parse_args(argv)
     try:
         perf = cartoon.parse(Path(a.performance).read_bytes(), a.performance)
+        if a.cast is not None:
+            perf = recast(Path(a.library), perf, a.cast)
         project, req, solved, swap = bake(Path(a.library), perf)
         Path(a.out).write_text(json.dumps(project, indent=1) + "\n")
         if a.metrics:

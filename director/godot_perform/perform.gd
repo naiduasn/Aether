@@ -381,7 +381,7 @@ func solve():
 		var lead = w["legs"][0]
 		var lead_ft = foot_at(plans[lead["thigh"]], f)[0]
 		var lead_hip_x = walk_x(f) + lead["hip"][0]
-		var swing = rad_to_deg(atan2(lead_ft.x - lead_hip_x, 44.0)) * w["arm_swing"] * min(speed, 1.0)
+		var swing = rad_to_deg(atan2(lead_ft.x - lead_hip_x, w["full"])) * w["arm_swing"] * min(speed, 1.0)
 		pose["arm_l"][0] += swing
 		pose["arm_r"][0] -= swing
 		pose["fore_l"][0] -= abs(swing) * 0.35
@@ -458,7 +458,7 @@ func solve():
 		if goal != null:
 			diag["ik_arm_error"].append([f, socket.distance_to(goal)])
 		for leg in w["legs"]:
-			var ankle = bones[leg["shin"]].global_transform * Vector2(0, 22) + r
+			var ankle = bones[leg["foot"]].global_position + r
 			diag["foot"][leg["thigh"] + "@" + str(f)] = [ankle.x, ankle.y, feet[leg["thigh"]][1]]
 		var row = {}
 		for name in bones:
