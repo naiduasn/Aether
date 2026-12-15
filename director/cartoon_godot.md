@@ -11,7 +11,7 @@ Stdout carries only tightly packed opaque sRGB RGBA8 frames for the absolute, en
 
 ## How a render runs
 
-1. **Python converts the picture to data.** `scene()` writes one JSON file that holds no code. It carries rigs, drawings with ellipses as 128-sided polygons, and one pose clip. It also carries Director's discrete state for every requested frame: the shown drawing per layer, draw order, prop owner and grip, and the camera transform. Pose clip keys come from `breakpoints()`. These are linear keys at each key's start, its first frame and where it reaches its value or the next key takes over. Linear interpolation through them reproduces F0's blend at every integer frame.
+1. **Python converts the picture to data.** `scene()` writes one JSON file that holds no code. It carries rigs, drawings with ellipses as 128-sided polygons, and one pose clip. It also carries Director's discrete state for every requested frame: the shown drawing per layer, draw order, prop owner and grip, and the camera transform. Pose clip keys come from `breakpoints()`. These are linear keys at each key's start, its first frame and where it reaches its value or the next key takes over. When a blend extends beyond the shot, the last key samples the original blend at the final source frame. This preserves its speed even when the requested trim ends earlier.
 2. **Godot builds the cutout.** The trusted project in [godot_cutout](godot_cutout/) is copied into a fresh temporary directory. Each rig, set and prop becomes a `Skeleton2D` with one `Bone2D` per part and a `Polygon2D` group per drawing. Sockets are child `Node2D`s of their part. A prop's skeleton hangs from a grip node under its current owner socket. The clip is one `AnimationPlayer` animation with a linear value track per blended channel (`rotation`, `position:x`, `position:y`).
 3. **Every frame is absolute.** The player runs in manual callback mode and is `seek`ed to `frame / fps` on each frame, with no playback between frames. Seeking skips intervening events, so Director supplies drawings, visibility, draw order (absolute `z_index` ranks), prop ownership and the camera (`canvas_transform`) on every frame. A fresh process can start anywhere, including mid-action.
 4. **Movie Maker records at the clock's rate.** Godot runs with `--write-movie frame.png --fixed-fps <fps>`. An `override.cfg` sets the stage viewport to exactly W×H. The window is only 64 × 36, placed by process ID. Viewport stretch keeps the stage at full size, so output can exceed the display and concurrent windows rarely overlap. `RenderingServer.frame_post_draw` confirms each frame drawn before the next one is applied. Python then checks that Godot printed exactly the requested frames in order, that it wrote one W×H 8-bit RGBA PNG per frame, and that every decoded pixel is opaque. FFmpeg decodes the PNGs losslessly to RGBA8.
@@ -36,33 +36,39 @@ uv run --frozen --project resonance python -B -m director.cartoon_godot probe
 
 `probe` checks the binary hash and `--version`. It then renders a two-frame smoke picture: an opaque box that steps half the stage under a 50% white veil. Interior pixels must equal Director's reference rasterizer exactly. It prints the path, version, identity, smoke hash, decoder and host. Any mismatch exits 2.
 
-**The worker must run Godot in a logged-in, unlocked GUI session with the display awake.** Godot 4 has no offscreen GPU path. `--headless` uses a dummy renderer that draws nothing. macOS stops drawing a hidden or occluded window, and Movie Maker keeps recording the stale image. The adapter uses a tiny always-on-top, borderless, non-focusing window and refuses any skipped draw. A plain SSH shell outside the console session, a locked screen or a sleeping display therefore fails with `skipped the draw … occluded` rather than returning wrong frames. Prefer one Godot render at a time on a worker. Overlapping windows can still occlude each other, which fails closed. Use `caffeinate -d` for long jobs. F4 decides how the Farm starts the process inside the console session.
+**The worker must run Godot in a logged-in, unlocked GUI session with the display awake.** This Movie Maker adapter requires a visible window. `--headless` uses a dummy renderer that draws nothing. macOS stops drawing a hidden or occluded window, and Movie Maker keeps recording the stale image. The adapter uses a tiny always-on-top, borderless, non-focusing window and refuses any skipped draw. A plain SSH shell outside the console session, a locked screen or a sleeping display therefore fails with `skipped the draw … occluded` rather than returning wrong frames. Prefer one Godot render at a time on a worker. Overlapping windows can still occlude each other, which fails closed. Use `caffeinate -d` for long jobs. F4 decides how the Farm starts the process inside the console session.
 
 ## Commands for The Biscuit
 
 These run from the repository root after `probe` passes. `frames()` prints one SHA-256 per raw frame.
 
 ```sh
+set -eo pipefail
 export PYTHONPATH="$PWD:$PWD/resonance/src"
 py()     { uv run --frozen --project resonance python -B "$@"; }
 godot_r(){ py -m director.cartoon_godot render "$@"; }
-frames() { py -c 'import hashlib,sys; w,h,f=map(int,sys.argv[1:]); d=sys.stdin.buffer.read(); n=w*h*4; assert len(d)%n==0; [print(f+i, hashlib.sha256(d[i*n:(i+1)*n]).hexdigest()) for i in range(len(d)//n)]' "$@"; }
+frames() { py -c 'import hashlib,sys; w,h,f=map(int,sys.argv[1:]); n=w*h*4
+for i,b in enumerate(iter(lambda: sys.stdin.buffer.read(n), b""), f):
+    assert len(b)==n
+    print(i, hashlib.sha256(b).hexdigest())' "$@"; }
 OUT=output/biscuit-godot; P=$OUT/check/picture.json
 
 py -m director.preview examples/biscuit/library examples/biscuit/biscuit.json $OUT/check --check --aspect 16:9
 
 # Full film, twice: identical hashes
 godot_r $P 960 540 0 360 | frames 960 540 0 > $OUT/full.txt
-godot_r $P 960 540 0 360 | frames 960 540 0 > $OUT/full-again.txt && cmp $OUT/full.txt $OUT/full-again.txt
+test "$(wc -l < $OUT/full.txt)" -eq 360
+godot_r $P 960 540 0 360 | frames 960 540 0 > $OUT/full-again.txt
+cmp $OUT/full.txt $OUT/full-again.txt
 
 # Fresh process for the close range [192, 264): every hash equals the full export's
 godot_r $P 960 540 192 264 | frames 960 540 192 > $OUT/range.txt
-grep -cFxf $OUT/range.txt $OUT/full.txt        # 72
+sed -n '193,264p' $OUT/full.txt | cmp - $OUT/range.txt
 
 # Shuffled single-frame seeks, each in its own process
 : > $OUT/seeks.txt
 for f in 220 168 359 0 167 236 96 330 192 263 95 341; do godot_r $P 960 540 $f $((f+1)) | frames 960 540 $f >> $OUT/seeks.txt; done
-grep -cFxf $OUT/seeks.txt $OUT/full.txt        # 12
+test "$(grep -cFxf $OUT/seeks.txt $OUT/full.txt)" -eq 12
 
 # 1080p close-up, then an H.264 file to watch
 godot_r $P 1920 1080 192 264 > $OUT/close-1080.rgba

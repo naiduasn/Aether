@@ -75,7 +75,7 @@ class SceneContract(BiscuitFixture):
                 if channel in tracks:
                     with self.subTest(layer=lid, channel=channel):
                         rows = tracks[channel]
-                        keys = cartoon_godot.breakpoints(rows, fps, base, scale)
+                        keys = cartoon_godot.breakpoints(rows, fps, base, scale, self.picture["clock"]["frames"])
                         self.assertEqual(clip[lid][channel], keys)
                         self.assert_blend(keys, rows, 360, base, scale, f"{lid}.{channel}")
 
@@ -84,11 +84,13 @@ class SceneContract(BiscuitFixture):
         cases = {
             "starts at zero": [[0, 4, 12]],
             "interrupted blend": [[2, 10, 40], [5, 3, -8]],
+            "blend continues beyond shot": [[2, 30, 100]],
             "single-frame blends": [[2, 1, 8], [3, 1, -4], [8, 1, 2]],
         }
         for label, rows in cases.items():
             with self.subTest(case=label):
-                keys = cartoon_godot.breakpoints(rows, fps, 17, 1)
+                keys = cartoon_godot.breakpoints(rows, fps, 17, 1, 16)
+                self.assertLessEqual(keys[-1][0], 15 / fps)
                 self.assert_blend(keys, rows, 16, 17, 1, label)
 
     def test_expected_discrete_state(self):
@@ -193,6 +195,18 @@ class GodotRuntime(BiscuitFixture):
             with self.subTest(frame=frame):
                 seek = self.render(frame, frame + 1)
                 self.assertTrue(seek == full[frame * FRAME_BYTES:(frame + 1) * FRAME_BYTES])
+
+    def test_blend_continuing_past_shot_keeps_its_speed(self):
+        picture = deepcopy(cartoon_godot.SMOKE)
+        picture["clock"]["frames"] = 8
+        picture["layers"] = picture["layers"][:1]
+        picture["tracks"] = {"box/box": {"x": [[0, 20, 8]]}}
+        path = self.write_picture("unfinished.json", picture)
+        expected = b"".join(cartoon.raster(picture, W, H, frame) for frame in range(8))
+        for first, end in [(0, 8), (3, 6)]:
+            result = self.run_render(path, first, end)
+            self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
+            self.assertTrue(result.stdout == expected[first * FRAME_BYTES:end * FRAME_BYTES])
 
     def test_self_intersecting_polygons_refused_before_writing_raw_frames(self):
         # The bowtie fails Godot's triangulation; the crossing outline triangulates but Godot would fill the hole

@@ -100,13 +100,15 @@ def simple(points, label):
     return points
 
 
-def breakpoints(rows, fps, base, scale):
+def breakpoints(rows, fps, base, scale, frame_count):
     """Linear keys that reproduce Director's blend at every integer frame: each key's start, its first frame and
     where it reaches its value or the next key takes over."""
     frames = set()
     for i, (at, blend, _) in enumerate(rows):
         reach = at + blend - 1 if i + 1 == len(rows) else min(at + blend - 1, rows[i + 1][0] - 1)
-        frames |= {at - 1, at, reach}
+        # Godot ignores keys beyond the animation length. Sample an unfinished blend at the
+        # last source frame instead, preserving its original slope for every requested trim.
+        frames |= {at - 1, at, min(reach, frame_count - 1)}
     return [[f / fps, base + scale * cartoon.value(rows, f, 0)] for f in sorted(frames) if f >= 0]
 
 
@@ -140,7 +142,7 @@ def scene(picture, width, height, first, end):
     clip = {}
     for lid, t in picture["tracks"].items():
         channels = {"angle": (0, math.pi / 180), "x": (at[lid][0], 1), "y": (at[lid][1], 1)}
-        rows = {c: breakpoints(t[c], fps, *channels[c]) for c in cartoon.BLENDED if c in t}
+        rows = {c: breakpoints(t[c], fps, *channels[c], clock["frames"]) for c in cartoon.BLENDED if c in t}
         if rows:
             clip[lid] = rows
     s = width / canvas["width"]
