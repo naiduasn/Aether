@@ -600,7 +600,7 @@ These are single runs. All 20 [evidence checks](../examples/biscuit/short_check.
 - **Silent reaction.** Music, dialogue and effects are all silent (below -70 dB) from 462 to 572. Only the ambience plays.
 - **Stereo.** The decoded channels are within 0.3 dB of each other.
 - **Captions.** Every line is on screen from its measured onset. The committed SRT and VTT match the bake.
-- **Cuts.** Decoded at 64×36, every cut is a mean absolute change of 36.0–39.1. The 99th percentile of in-shot steps is 13.5. The largest in-shot step is 25.0, at 676→677, the push onto Milo's forced smile.
+- **Cuts.** Decoded at 64×36, every cut is a mean absolute change of 36.0–39.1. The 99th percentile of in-shot steps is 13.5. The largest in-shot step is 25.0, at 681→682, the push onto Milo's forced smile.
 
 **Muted look.** The first look (job `ba19564b`, 960 wide) was decoded into contact sheets and checked for the gag reading in sequence:
 - Milo's closed eyes in the front-view lecture.
@@ -642,7 +642,7 @@ cargo +1.95.0 build --locked --manifest-path director/svg_art/Cargo.toml --targe
 py examples/biscuit/short_check.py library "$OUT/library" VOICE_LIBRARY     # VOICE_LIBRARY: see scene_voices.py
 py examples/biscuit/short_check.py build "$OUT/library" "$OUT/bake" --metrics
 py examples/biscuit/short_check.py captions "$OUT/bake/directed/short.json" examples/biscuit/short "$OUT/library"
-py -m unittest tests.test_cartoon_short -v
+AETHER_VOICES="$OUT/library" py -m unittest tests.test_cartoon_short -v
 ```
 
 Submit each job through the Farm CLI, one at a time, with `--library "$OUT/library" --worker worker-03 --backend thorvg --backend-identity "$THORVG" --priority -10`:
