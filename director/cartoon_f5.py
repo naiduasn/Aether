@@ -10,6 +10,7 @@ only the sound plan, so a score made earlier stays cached; timing.json says whic
 import argparse
 import copy
 import hashlib
+import io
 import json
 from pathlib import Path
 import statistics
@@ -46,7 +47,7 @@ def edited(project, edit, title, library):
             rel = "dialogue/milo_reply_01/" + name
             files[rel] = hashlib.sha256((Path(library) / rel).read_bytes()).hexdigest()
         p["library"] = dict(cartoon_lock=1, files=dict(sorted(files.items())), digest=digest(files))
-    elif edit == "camera":  # the close-up only: tighter and lower, no timing change
+    elif edit == "camera":  # the close-up only: wider and lower, no timing change
         key = next(c for c in p["camera"] if c["at"] == "cut_close")
         key["zoom"], key["center"] = 2.6, [570, 340]
     else:
@@ -68,7 +69,7 @@ def predicted(library, base, project):
     return [f for f in range(FRAMES) if a[f] != b[f]]
 
 
-def variants(source, library, out, titles):
+def variants(source, library, out, titles, suffix=""):
     """Write film.json and speech.json for each title and edit, and the frames each edit should change."""
     base = json.loads((Path(source) / "speech.json").read_text())
     film = (Path(source) / "speech-film.json").read_text()
@@ -77,7 +78,7 @@ def variants(source, library, out, titles):
         for edit in EDITS:
             d = Path(out) / slug(title) / edit
             d.mkdir(parents=True, exist_ok=True)
-            p = edited(base, edit, title, library)
+            p = edited(base, edit, title + suffix, library)
             cartoon.prepare(Path(library), p, 960, 540)  # refuses an invalid edit before anything is submitted
             (d / "speech.json").write_text(json.dumps(p, indent=1) + "\n")
             (d / "film.json").write_text(film)
@@ -128,8 +129,8 @@ def plan(trials=3):
 
 class Farm:
     def __init__(self, release, library, variants_dir, out):
-        self.release, self.library = Path(release), Path(library)
-        self.variants, self.out = Path(variants_dir), Path(out)
+        self.release, self.library = Path(release).resolve(), Path(library).resolve()
+        self.variants, self.out = Path(variants_dir).resolve(), Path(out).resolve()
 
     def cli(self, *args, check=True):
         return subprocess.run([str(self.release / "farm/.venv/bin/python"), "-B", "-m", "farm", *args],
@@ -145,10 +146,12 @@ class Farm:
         return {b: w["report"]["tools"]["cartoon_" + b] for b in BACKENDS} | {
             "worker_revision": w["report"]["tools"]["worker_revision"]}
 
-    def run(self, jobs, interrupt_after=8.0, poll=0.25):
+    def run(self, jobs, interrupt_after=8.0, poll=0.25, expected_pins=None):
         log = self.out / "runs.jsonl"
         done = {json.loads(line)["key"] for line in log.read_text().splitlines()} if log.exists() else set()
         pins = self.identities()
+        if (expected_pins is not None and pins != expected_pins) or (done and read(self.out / "tools.json") != pins):
+            raise ValueError("Worker or renderer identity changed. Start a new evidence directory.")
         (self.out / "tools.json").write_text(json.dumps(pins, indent=1) + "\n")
         for job in jobs:
             if job["key"] in done:
@@ -185,6 +188,41 @@ class Farm:
             print(job["key"], s["state"], round(time.time() - t0, 2), flush=True)
             if s["state"] != "published" and job["kind"] != "interrupt":
                 sys.exit(f"{job['key']} {s['state']}: {s.get('error')}")
+
+
+def recovery_plan():
+    """A longer ThorVG run gives the worker time to observe cancellation between shots."""
+    return [dict(key=k, kind=k, group="recovery", backend="thorvg", edit="base",
+                 title="F5 ThorVG " + ("independent" if k == "control" else "recovery") + " 1440",
+                 first=0, end=FRAMES, width=2560) for k in ("interrupt", "resume", "control")]
+
+
+def recovered(out, pins):
+    """Check the cancelled attempt, partial cache reuse and an independent cold export."""
+    stopped, retry, fresh = (read(out / f"{j['key']}.state") for j in recovery_plan())
+    if not (read(out / "tools.json") == pins and stopped["state"] == "cancelled"
+            and stopped["worker"] == "worker-03" and retry["spec"] != fresh["spec"]
+            and stopped["result"] is None and stopped["spec"] == retry["spec"]
+            and len({s["id"] for s in (stopped, retry, fresh)}) == 3):
+        return False
+    results = []
+    for key, state in (("resume", retry), ("control", fresh)):
+        d = out / key
+        rec, attempt = read(d / "receipt.json"), read(d / "attempt.json")
+        hits = sum(s["reused_frames"] for s in read(d / "timing.json")["shots"].values())
+        frames = read(d / "frames.json")
+        if not (state["state"] == "published" and state["id"] == attempt["job"]
+                and state["worker"] == attempt["worker"] == "worker-03"
+                and attempt["cartoon"] == dict(backend="thorvg", identity=pins["thorvg"])
+                and rec["cartoon_backend"] == "thorvg" and rec["cartoon"] == pins["thorvg"]
+                and rec["engine"]["head"] == pins["worker_revision"] and not rec["decoded"]["failures"]
+                and rec["decoded"]["video"][1:4] == [2560, 1440, FRAMES] and len(frames) == FRAMES
+                and hashlib.sha256((d / "frames.json").read_bytes()).hexdigest() == rec["frames_sha256"]
+                and hashlib.sha256((d / "movie.mp4").read_bytes()).hexdigest() == rec["mp4_sha256"]
+                and (0 < hits < FRAMES if key == "resume" else hits == 0)):
+            return False
+        results.append((frames, rec["rgba_sha256"], rec["range_pcm_sha256"], rec["mp4_sha256"]))
+    return results[0] == results[1]
 
 
 def last_json(text):
@@ -224,6 +262,33 @@ def measure(out, run):
         inputs_downloaded=attempt["inputs"]["bytes"])
 
 
+def reference_pcm(out, edit):
+    """Recover the 24-bit reference in memory from the returned full-length bus, without resynthesizing audio.
+
+    This fixture uses four aligned hard cuts of one performance. Confirm that every shot carries the
+    same bus, then bind the quantization to the full movie receipt before comparing any slices.
+    """
+    import numpy as np
+    import soundfile as sf
+    from resonance.master import master
+
+    root = Path(out) / f"full-godot-{edit}"
+    paths = [root / "stems" / f"shot-{i:04d}" / "stem-bus-float64.wav" for i in range(len(SHOTS))]
+    bus, rate = sf.read(paths[0])
+    if rate != 48000 or bus.shape != (FRAMES * 2000, 2):
+        raise ValueError(f"{edit}: expected a full 48 kHz stereo bus")
+    for path in paths[1:]:
+        other, sr = sf.read(path)
+        if sr != rate or not np.array_equal(other, bus):
+            raise ValueError(f"{edit}: source buses differ")
+    raw = io.BytesIO()
+    sf.write(raw, master(bus, rate), rate, format="RAW", subtype="PCM_24", endian="LITTLE")
+    data = raw.getvalue()
+    if hashlib.sha256(data).hexdigest() != read(root / "receipt.json")["range_pcm_sha256"]:
+        raise ValueError(f"{edit}: bus does not reproduce full PCM")
+    return data
+
+
 def report(out, changes, library):
     """Check every claim F5 needs against the fetched receipts and summarize the timings."""
     out = Path(out)
@@ -244,11 +309,15 @@ def report(out, changes, library):
 
     jobs = {}
     for key, r in runs.items():
-        if r["kind"] == "interrupt":
+        if r["kind"] == "interrupt" and r["state"] == "cancelled":
             continue
         s, a = read(out / (key + ".state")), read(out / key / "attempt.json")
         rec = receipt(key)
-        ok = (s["state"] == "published" and s["worker"] == a["worker"] == "worker-03" and len(s["attempts"]) == 1
+        ok = (s["id"] == a["job"] == r["id"] and s["state"] == r["state"] == "published"
+              and rec["plan"]["frames"] == [r["first"], r["end"]]
+              and rec["plan"]["samples_range"] == [r["first"] * 2000, r["end"] * 2000]
+              and hashlib.sha256((out / key / "frames.json").read_bytes()).hexdigest() == rec["frames_sha256"]
+              and s["worker"] == a["worker"] == "worker-03" and len(s["attempts"]) == 1
               and a["cartoon"] == dict(backend=r["backend"], identity=pins[r["backend"]])
               and rec["cartoon_backend"] == r["backend"] and rec["cartoon"] == pins[r["backend"]]
               and rec["engine"]["head"] == pins["worker_revision"] and not rec["decoded"]["failures"]
@@ -278,7 +347,13 @@ def report(out, changes, library):
         same_frames([f"{t}-{b}-base-1080p" for t in trials], f"{b}: 1080p close-up repeats exactly")
         interrupted = runs[f"resume-{b}-base-interrupted"]
         resumed = jobs[f"resume-{b}-base"]["reused_frames"]
-        if interrupted["state"] == "published":  # finished before the worker saw the cancel (up to ~10 s)
+        if b == "thorvg" and (out / "recovery").is_dir():
+            root = out / "recovery"
+            check("thorvg: 1440p partial recovery equals an independent cold film",
+                  recovered(root, pins) and read(root / "resume/receipt.json")["range_pcm_sha256"]
+                  == receipt("full-thorvg-base")["range_pcm_sha256"],
+                  dict(reused=sum(s["reused_frames"] for s in read(root / "resume/timing.json")["shots"].values())))
+        elif interrupted["state"] == "published":  # finished before the worker saw the cancel (up to ~10 s)
             gaps.append(f"{b}: resume not exercised; the job published before the cancel reached the worker")
         else:
             check(f"{b}: a cancelled job leaves verified frames that a resubmission reuses",
@@ -329,6 +404,18 @@ def report(out, changes, library):
     check("both backends mix identical film PCM",
           len({receipt(f"full-{b}-base")["range_pcm_sha256"] for b in BACKENDS}) == 1)
 
+    for edit in EDITS:
+        pcm = reference_pcm(out, edit)
+        for key, job in jobs.items():
+            if job["edit"] != edit:
+                continue
+            first, end = job["frames"]
+            # Each frame covers 2,000 samples per channel, three bytes per sample, stereo.
+            block = pcm[first * 12000:end * 12000]
+            check(f"{key}: PCM equals the full film slice",
+                  len(block) == (end - first) * 12000 and
+                  hashlib.sha256(block).hexdigest() == receipt(key)["range_pcm_sha256"])
+
     timings = {}
     for b in BACKENDS:
         for kind, edit in [("cold", "base"), ("warm", "base"), *(("revise", e) for e in EDITS if e != "base"),
@@ -371,7 +458,7 @@ def span(frames):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="director.cartoon_f5")
-    ap.add_argument("command", choices=["variants", "plan", "run", "report"])
+    ap.add_argument("command", choices=["variants", "plan", "run", "recovery", "report"])
     ap.add_argument("--source", default="examples/biscuit", help="folder with speech.json and speech-film.json")
     ap.add_argument("--library", required=True, help="materialized Biscuit Library, WAVs included")
     ap.add_argument("--out", required=True, help="evidence folder")
@@ -382,14 +469,30 @@ def main(argv=None):
     jobs = plan(a.trials)
     if a.command == "variants":
         titles = sorted({j["title"] for j in jobs})
-        changes = variants(a.source, a.library, out / "variants", titles)
+        if (out / "runs.jsonl").exists():
+            ap.error("use run to resume, or a fresh directory for new variants")
+        changes = variants(a.source, a.library, out / "variants", titles, suffix=f" {time.time_ns()}")
         (out / "predicted.json").write_text(json.dumps(changes) + "\n")
         print({k: span(v) for k, v in changes.items()})
     elif a.command == "plan":
         for j in jobs:
             print(j["key"], j["first"], j["end"], j["width"])
-    elif a.command == "run":
-        Farm(a.release, a.library, out / "variants", out).run(jobs)
+    elif a.command in ("run", "recovery"):
+        if not a.release:
+            ap.error("Farm jobs need --release")
+        if a.command == "run":
+            Farm(a.release, a.library, out / "variants", out).run(jobs)
+        else:
+            if not (out / "tools.json").is_file():
+                ap.error("run the main trials before recovery")
+            pins = read(out / "tools.json")
+            root = out / "recovery"
+            jobs = recovery_plan()
+            if not (root / "runs.jsonl").exists():
+                variants(a.source, a.library, root, {j["title"] for j in jobs}, suffix=f" {time.time_ns()}")
+            Farm(a.release, a.library, root, root).run(jobs, interrupt_after=5.0, expected_pins=pins)
+            if not recovered(root, pins):
+                sys.exit("ThorVG partial recovery not verified")
     else:
         r = report(out, read(out / "predicted.json"), a.library)
         print(json.dumps(dict(failures=r["failures"], gaps=r["gaps"], checks=len(r["checks"])), indent=1))
