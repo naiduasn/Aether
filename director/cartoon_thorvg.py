@@ -145,8 +145,6 @@ def rgba(fill):
 
 def scene(picture, width, height, frames):
     """The adapter's text scene: every drawing once, then one posed draw list per frame, in the order given."""
-    if not frames:
-        raise ValueError("expected at least one frame")
     canvas = picture["canvas"]
     if type(width) is not int or type(height) is not int or width < 1 or height < 1:
         raise ValueError("output size must be positive integers")
@@ -212,6 +210,8 @@ def rgba_frames(picture, width, height, frames):
     """Yield each frame's RGBA8 bytes in the order given, from one adapter process."""
     binary, _ = runtime()
     frames, size = list(frames), width * height * 4
+    if not frames:
+        raise ValueError("expected at least one frame")
     chunks = list(scene(picture, width, height, frames))
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         writer = threading.Thread(target=feed, args=(proc, chunks), daemon=True)
