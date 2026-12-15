@@ -175,7 +175,7 @@ def build(library, out, metrics=False):
 # ---------- captions ----------
 
 SOUNDS = {"bite": "[Munch]", "gulp": "[Gulp]"}
-MUSIC = [(0.3, 2.9, "♪ light music ♪"), (18.8, 20.3, "[Music stops]"), (25.0, 26.8, "♪ soft music ♪")]
+MUSIC = [(0.3, 2.9, "♪ light music ♪"), (18.6, 20.1, "[Music stops]")]  # the theme's last note ends at 446.4
 
 
 def cues_of(project, library):
@@ -274,7 +274,7 @@ def report(scratch, library, head):
     pcm = {k: rec[k]["range_pcm_sha256"] for k in full}
     check("sound preserved: control, directed, edit, fresh and HD carry identical PCM", len(set(pcm.values())) == 1, pcm)
     differ = [f for f in range(FRAMES) if frames["control"][f] != frames["directed"][f]]
-    check("control and directed differ in picture", len(differ) > 0, dict(frames=len(differ)))
+    check("control and directed differ in picture (the camera alone moves every frame)", len(differ) > 0, dict(frames=len(differ)))
     reused = sum(s["reused_frames"] for s in read(remote / "fresh" / "timing.json")["shots"].values())
     check("repeat: the fresh export, with cold picture keys, reused no frames and matches the directed frames, MP4 and PCM",
           reused == 0 and frames["fresh"] == frames["directed"] and rec["fresh"]["mp4_sha256"] == rec["directed"]["mp4_sha256"]
@@ -285,7 +285,7 @@ def report(scratch, library, head):
     changed = [f for f in range(FRAMES) if frames["edit"][f] != frames["directed"][f]]
     allowed = set(predicted["edit_vs_directed"])
     check("isolated edit: moving Milo's double take changes only predicted frames inside the empty-paw shot, and no audio",
-          changed and set(changed) <= allowed and all(SHOTS[4][1] <= f < SHOTS[4][2] for f in changed) and pcm["edit"] == pcm["directed"],
+          changed and set(changed) == allowed and all(SHOTS[4][1] <= f < SHOTS[4][2] for f in changed) and pcm["edit"] == pcm["directed"],
           dict(changed=[changed[0], changed[-1], len(changed)] if changed else [], predicted=len(allowed)))
 
     # Sound: the stems returned with the directed export.
@@ -301,16 +301,18 @@ def report(scratch, library, head):
           and hashlib.sha256(whole[a * STEP * 6:e * STEP * 6]).hexdigest() == rec["seek"]["range_pcm_sha256"])
     project = read(bake_dir / "directed" / "short.json")
     onsets = {o["instance"]: o for s in rec["directed"]["sources"].values() for o in s["onsets"]}
-    hit = {d["clip"]: next((o for n, o in onsets.items() if d["clip"] in n), None) for d in project["dialogue"]}
-    check("dialogue: every line starts on its scheduled sample", all(o and o["onset_sample"] == o["scheduled_sample"] for o in hit.values()),
+    hit = {d["clip"]: [o for n, o in onsets.items() if d["clip"] in n] for d in project["dialogue"]}
+    hit = {c: os[0] if len(os) == 1 else None for c, os in hit.items()}  # exactly one onset per line
+    check("dialogue: every line starts on its scheduled sample", len(hit) == len(LINES) and all(o and o["onset_sample"] == o["scheduled_sample"] for o in hit.values()),
           {i: o and o["onset_sample"] for i, o in hit.items()})
     stem = lambda name: sf.read(remote / "directed" / "stems" / "shot-0000" / f"stem-{name}.wav")[0]  # noqa: E731
-    music, dia = stem("music"), stem("dialogue")
+    music, dia, fx = stem("music"), stem("dialogue"), stem("effects")
     rms = lambda x: float(np.sqrt((x ** 2).mean())) if len(x) else 0.0  # noqa: E731
     db = lambda x: round(20 * np.log10(max(rms(x), 1e-9)), 1)  # noqa: E731
     q0, q1 = QUIET[0] * STEP, QUIET[1] * STEP
-    check("silent reaction: no music and no dialogue while Milo finds his paw empty",
-          db(music[q0:q1]) < -70 and db(dia[q0:q1]) < -70, dict(frames=list(QUIET), music_db=db(music[q0:q1]), dialogue_db=db(dia[q0:q1])))
+    check("silent reaction: no music, dialogue or effects while Milo finds his paw empty (ambience only)",
+          max(db(music[q0:q1]), db(dia[q0:q1]), db(fx[q0:q1])) < -70,
+          dict(frames=list(QUIET), music_db=db(music[q0:q1]), dialogue_db=db(dia[q0:q1]), effects_db=db(fx[q0:q1])))
     margins = {}
     for i, o in hit.items():
         if o:

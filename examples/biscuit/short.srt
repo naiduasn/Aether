@@ -15,18 +15,17 @@ JUNIPER: Oh, I couldn't possibly.
 MILO: One should always eat muffins quite calmly.
 
 5
-00:00:17,250 --> 00:00:18,750
+00:00:17,250 --> 00:00:18,550
 [Munch]
 
 6
-00:00:18,750 --> 00:00:20,300
-[Gulp]
+00:00:18,600 --> 00:00:20,250
 [Music stops]
+[Gulp]
 
 7
-00:00:24,417 --> 00:00:26,800
+00:00:24,417 --> 00:00:26,000
 JUNIPER: I am so glad.
-♪ soft music ♪
 
 8
 00:00:27,167 --> 00:00:28,417
