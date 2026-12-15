@@ -33,10 +33,10 @@ def source(root, path, settings):
             schedule.get("samples_per_channel", duration * rate) != duration * rate):
         raise ValueError("source schedule disagrees with project")
     identity = dict(project_sha256=sha256(raw).hexdigest(), lock=result["lock"],
-                    scene_sha256=sha256(result["metal"].encode()).hexdigest(),
+                    scene_sha256=sha256(preview.scene_source(result)[1].encode()).hexdigest(),
                     controls_sha256=digest(result["controls"]), plan_sha256=digest(result["sound"]),
                     schedule_sha256=digest(schedule))
-    side = dict(project=project, result=result, pkg=pkg, lib=preview.library(root))
+    side = dict(project=project, result=result, pkg=pkg, lib=None if "cartoon" in project else preview.library(root))
     return side, dict(identity=identity, sha256=digest(identity), warnings=warnings)
 
 

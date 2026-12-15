@@ -9,7 +9,11 @@ from . import preview
 from .revision import digest
 
 
-def renderer_identity():
+def renderer_identity(scene=None):
+    if scene is not None and Path(scene).suffix == ".json":  # a cartoon picture: the synthetic adapter
+        from . import cartoon
+        return dict(cartoon=cartoon.identity(), files={p.name: preview.sha(p) for p in (Path(preview.__file__), Path(__file__))},
+                    host=platform.uname(), system=platform.mac_ver())
     files = [preview.BINARY, Path(preview.__file__), Path(__file__), *preview.SOURCES]
     files.extend(preview.ROOT / "engine" / name for name in ("base.metal", "sample.metal", "finish.metal"))
     return dict(files={p.name: preview.sha(p) for p in files}, flags=preview.FLAGS,
@@ -65,7 +69,7 @@ def render(cache, scene, settings, fps, first, end, raw):
         return 0
 
     def identity():
-        return digest([preview.sha(scene), renderer_identity(), settings, fps])
+        return digest([preview.sha(scene), renderer_identity(scene), settings, fps])
 
     source = identity()
 

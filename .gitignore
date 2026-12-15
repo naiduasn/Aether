@@ -12,3 +12,4 @@ __pycache__/
 /orbit.png
 /gate.png
 .ruff_cache/
+!examples/biscuit/library/dialogue/*/*.wav

@@ -2,7 +2,7 @@
 
 `python -m director.preview` is the supported local path from an editable project to a checked, scored MP4.
 It runs one project at a time on a Mac with Metal, Apple Clang, Xcode's `metal` compiler and FFmpeg. Run it
-from the repository root in the Resonance environment. See [connected shots](connected.md) for the project fields and [camera direction](camera.md) for optional framing and focus.
+from the repository root in the Resonance environment. See [connected shots](connected.md) for the project fields and [camera direction](camera.md) for optional framing and focus. Opt-in [cartoon shots](cartoon.md) use the same command with a cartoon Library and no Metal.
 
 ```sh
 preview() { uv run --frozen --project resonance python -B -m director.preview "$@"; }

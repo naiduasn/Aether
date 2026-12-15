@@ -83,8 +83,9 @@ def export(shots, report, out, library, instruments, start, cache=None):
         folder = out / f"shot-{index:04d}"
         folder.mkdir()
         result = shot["result"]
-        scene = scenes[key] = folder / "scene.metal"
-        scene.write_text(result["metal"], encoding="utf-8")
+        name, text = preview.scene_source(result)
+        scene = scenes[key] = folder / name
+        scene.write_text(text, encoding="utf-8")
         write_json(folder / "schedule.json", result["schedule"])
         write_json(folder / "plan.json", {k: result[k] for k in ("lock", "sound", "controls")})
         seconds = shot["project"]["duration_s"]
@@ -104,12 +105,13 @@ def export(shots, report, out, library, instruments, start, cache=None):
     timing["audio_assembly"] = monotonic() - t
     t = monotonic()
     checked = set()
-    for scene in scenes.values():
+    metal = [scene for scene in scenes.values() if scene.suffix == ".metal"]
+    for scene in metal:
         code = preview.sha(scene)
         if code not in checked:
             preview.metal_check(scene)
             checked.add(code)
-    engine = preview.build()
+    engine = preview.build() if metal else None  # cartoon pictures need no Metal build
     timing["metal_and_build"] = monotonic() - t
     with TemporaryDirectory(dir=out) as tmp:
         files = {}
@@ -136,7 +138,11 @@ def export(shots, report, out, library, instruments, start, cache=None):
     write_json(out / "timing.json", timing)
     if check["failures"]:
         raise ValueError(str(check["failures"]))
-    return dict(plan=report, frames_sha256=preview.sha(out / "frames.json"), sources=sources, decoded=check, rgba_sha256=picture_hash,
+    extra = {}
+    if len(metal) < len(scenes):
+        from . import cartoon
+        extra["cartoon"] = cartoon.identity()
+    return dict(extra, plan=report, frames_sha256=preview.sha(out / "frames.json"), sources=sources, decoded=check, rgba_sha256=picture_hash,
                 range_pcm_sha256=pcm, samples=count, mp4_sha256=preview.sha(movie),
                 engine=dict(head=preview.git(preview.ROOT, "rev-parse", "HEAD"), build_sha256=engine,
                             shaders={k: preview.sha(preview.ROOT / "engine" / k)

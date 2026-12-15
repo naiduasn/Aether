@@ -1,0 +1,9 @@
+{
+ "cartoon_library": 1,
+ "title": "Aether public cartoon test Library",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "Original geometric test artwork and synthetic audio made for this repository. Redistributable without restriction. Not production content."
+ }
+}

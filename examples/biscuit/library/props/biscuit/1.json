@@ -1,0 +1,12 @@
+{
+ "kind": "prop",
+ "rights": {"license": "CC0-1.0", "author": "Aether contributors", "note": "A round biscuit drawn from simple shapes for tests."},
+ "drawings": {
+  "biscuit": [{"ellipse": [0, 0, 9, 6], "fill": "#d9a441"}, {"ellipse": [-3, -1, 1.3, 1.3], "fill": "#8b5a2b"},
+              {"ellipse": [3, 1, 1.3, 1.3], "fill": "#8b5a2b"}]
+ },
+ "parts": {
+  "biscuit": {"parent": null, "at": [0, 0], "z": 0, "drawing": "biscuit"}
+ },
+ "sockets": {}
+}

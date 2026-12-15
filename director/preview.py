@@ -5,13 +5,15 @@
     python -m director.preview LIBRARY PROJECT.json OUT --instruments DIR [--frames 72:144] [--expect RECEIPT]
 
 LIBRARY is an installed Aether Library (its tools/aetherlib.py composes). Every project, legacy or connected,
-goes through director.connected.prepare. See director/preview.md.
+goes through director.connected.prepare. An opt-in cartoon project ("cartoon": 1) instead resolves against a
+cartoon Library folder through director.cartoon. See director/preview.md and director/cartoon.md.
 """
 
 import argparse
 from fractions import Fraction
 from hashlib import sha256
 import importlib.util
+import io
 import json
 import math
 import os
@@ -19,8 +21,9 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import wave
 
-from .revision import digest
+from .revision import canonical, digest
 from .timeline import unique_object, positive
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,6 +32,7 @@ SOURCES = [ROOT / "engine/preview.cpp", ROOT / "engine/aether.mm", ROOT / "engin
 FLAGS = ["-O3", "-std=c++17", "-Iengine", "-Wall", "-Wextra", "-fobjc-arc"]
 BINARY = ROOT / "build/preview"
 STEMS = ("effects", "music", "ambience")
+DIALOGUE = "dialogue"  # only cartoon plans carry speech; legacy scores keep exactly the three stems above
 AMBIENCE = {"wind", "rain", "flow"}  # beds; every other Foley generator is a discrete effect
 
 
@@ -84,6 +88,11 @@ def prepare(root, project, width, pinned=True, verify_seeks=False, *, aspect=(16
     """Check the package and compose through Director. Returns the package, compose result and warnings."""
     from . import connected
 
+    if "cartoon" in project:
+        from . import cartoon
+        if verify_seeks:
+            raise ValueError("--seeks applies to connected projects; cartoon frames are evaluated directly")
+        return None, cartoon.prepare(root, project, width, frame_height(width, aspect), pinned), []
     lib = library(root)
     pkg = lib.check_package(Path(root), project.get("extensions", []))
     kw = {} if pinned else {"pinned": False}
@@ -114,10 +123,12 @@ def git(cwd, *args):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def lock(root, path, width):
+def lock(root, path, width, aspect="160:67"):
     """Write the installed library's lock into the project, keeping every other field. Returns the digest."""
     project = load_project(path)
-    _, result, _ = prepare(root, project, width, pinned=False)
+    # Legacy locks keep their default preflight and never parse --aspect.
+    kw = {"aspect": tuple(map(int, aspect.split(":")))} if "cartoon" in project else {}
+    _, result, _ = prepare(root, project, width, pinned=False, **kw)
     project["library"] = result["lock"]
     tmp = Path(path).with_suffix(".lock-tmp")
     tmp.write_text(json.dumps(project, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -125,7 +136,16 @@ def lock(root, path, width):
     return result["lock"]["digest"]
 
 
+def scene_source(result):
+    """File name and text of the prepared picture its shot adapter renders: Metal source or a cartoon picture."""
+    if "picture" in result:
+        return "picture.json", canonical(result["picture"]).decode()
+    return "scene.metal", result["metal"]
+
+
 def stem_of(event):
+    if event["call"] == "director.clip":
+        return DIALOGUE
     stem = event.get("stem")
     if stem is None:
         if event["call"] == "resonance.sampler":
@@ -193,7 +213,8 @@ def score(plan, seconds, rate, instruments, folder):
     from resonance import At, Mixer, foley, master, stream
     from resonance.studio import export
 
-    mixers = {name: Mixer(seconds, rate) for name in STEMS}
+    names = STEMS + ((DIALOGUE,) if any(stem_of(ev) == DIALOGUE for ev in plan) else ())
+    mixers = {name: Mixer(seconds, rate) for name in names}
     bank = verified_bank(plan, instruments)
     onsets = []
 
@@ -220,6 +241,16 @@ def score(plan, seconds, rate, instruments, folder):
             ramp[:fi] *= np.linspace(0, 1, fi)
             ramp[len(x) - fo:] *= np.linspace(1, 0, fo)
             mixer.add(At(ev["start_sample"]), x, gain * ramp, pan=pan, send=0)
+        elif ev["call"] == "director.clip":
+            from .cartoon import CLIPS
+            data = CLIPS.get(ev["sha256"])
+            if data is None or sha256(data).hexdigest() != ev["sha256"]:
+                raise ValueError(f"{ev['instance']}: dialogue clip {ev['clip']} was not verified by prepare")
+            with wave.open(io.BytesIO(data)) as w:
+                if w.getframerate() != rate or w.getsampwidth() != 2 or w.getnframes() != ev["samples"]:
+                    raise ValueError(f"{ev['instance']}: clip format differs from its plan")
+                x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()) / 32768
+            mixer.add(At(ev["start_sample"]), x, gain, pan=pan, send=0)
         elif ev["call"] == "resonance.sampler":
             for note in ev["notes"]:
                 sample, ratio = bank.nearest(ev["instrument"], note["pitch"])
@@ -271,8 +302,12 @@ def encoder_command(width, height, fps, ffmpeg_out):
 
 def render(scene, aspect, fps, width, first, end, samples, shutter, ffmpeg_out):
     height = frame_height(width, aspect)
-    args = [*aspect, fps, width, first, end, samples, "-", shutter]
-    renderer = [BINARY, scene.resolve(), *(str(n) for n in args if n is not None)]
+    if scene.suffix == ".json":  # a prepared cartoon picture: the synthetic adapter, in a fresh process
+        renderer = [sys.executable, "-B", "-m", "director.cartoon", "render", str(scene.resolve()),
+                    *(str(n) for n in (width, height, first, end))]
+    else:
+        args = [*aspect, fps, width, first, end, samples, "-", shutter]
+        renderer = [BINARY, scene.resolve(), *(str(n) for n in args if n is not None)]
     encoder = encoder_command(width, height, fps, ffmpeg_out)
     # Close our copy of the pipe even when the encoder fails to start.
     with subprocess.Popen(renderer, cwd=ROOT, stdout=subprocess.PIPE) as process:
@@ -348,7 +383,7 @@ def main(argv=None):
 
     try:
         if a.lock:
-            print(lock(a.library, a.project, a.width))
+            print(lock(a.library, a.project, a.width, a.aspect))
             return 0
         source = a.project.read_bytes()
         project = _parse_project(source)
@@ -382,8 +417,9 @@ def main(argv=None):
         print(f"invalid: {e}", file=sys.stderr)
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
-    scene = a.out / "scene.metal"
-    scene.write_text(result["metal"])
+    name, text = scene_source(result)
+    scene = a.out / name
+    scene.write_text(text)
     files = {"plan.json": {"sound": result["sound"], "controls": result["controls"], "lock": result["lock"]},
              "schedule.json": result["schedule"]}
     for name, value in files.items():
@@ -400,8 +436,12 @@ def main(argv=None):
         return 0
 
     t = time.monotonic()
-    metal_check(scene)
-    engine = build()
+    if scene.suffix == ".metal":
+        metal_check(scene)
+        engine = build()
+    else:
+        from . import cartoon
+        engine = cartoon.identity()
     lap("metal_and_build", t)
     t = time.monotonic()
     from resonance import pcm_sha256, write

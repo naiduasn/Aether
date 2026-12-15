@@ -1,0 +1,38 @@
+{
+ "167": {
+  "owners": {"biscuit": "table.plate"},
+  "camera": {"center": [580, 360], "zoom": 1.8},
+  "world": {
+   "biscuit/biscuit": [1.0, 0.0, 0.0, 1.0, 612.0, 363.0],
+   "milo/paw_l": [0.104528, -0.994522, 0.994522, 0.104528, 613.799702, 371.335096],
+   "milo/ear_l": [0.970296, 0.241922, -0.241922, 0.970296, 571.270433, 288.976582],
+   "milo/head": [0.970296, 0.241922, -0.241922, 0.970296, 572.758478, 340.878275]
+  },
+  "drawings": {"milo/eyes": "milo/eyes_front", "milo/mouth": "milo/mouth_rest"},
+  "biscuit_draws_after": "table/plate"
+ },
+ "168": {
+  "owners": {"biscuit": "milo.paw_l"},
+  "camera": {"center": [580, 360], "zoom": 1.8},
+  "world": {
+   "biscuit/biscuit": [1.0, 0.0, 0.0, 1.0, 612.0, 363.0],
+   "milo/paw_l": [0.104528, -0.994522, 0.994522, 0.104528, 613.799702, 371.335096],
+   "milo/ear_l": [0.970296, 0.241922, -0.241922, 0.970296, 571.270433, 288.976582],
+   "milo/head": [0.970296, 0.241922, -0.241922, 0.970296, 572.758478, 340.878275]
+  },
+  "drawings": {"milo/eyes": "milo/eyes_front", "milo/mouth": "milo/mouth_rest"},
+  "biscuit_draws_after": "milo/paw_l"
+ },
+ "220": {
+  "owners": {"biscuit": "milo.paw_l"},
+  "camera": {"center": [560, 330], "zoom": 3},
+  "world": {
+   "biscuit/biscuit": [0.75471, 0.656059, -0.656059, 0.75471, 596.976811, 385.87628],
+   "milo/paw_l": [0.731354, -0.681998, 0.681998, 0.731354, 592.866748, 393.347568],
+   "milo/ear_l": [0.939693, -0.34202, 0.34202, 0.939693, 537.801678, 285.408919],
+   "milo/head": [0.990268, -0.139173, 0.139173, 0.990268, 559.598298, 339.905775]
+  },
+  "drawings": {"milo/eyes": "milo/eyes_wide", "milo/mouth": "milo/mouth_closed"},
+  "biscuit_draws_after": "milo/paw_l"
+ }
+}

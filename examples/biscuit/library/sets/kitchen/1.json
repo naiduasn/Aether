@@ -1,0 +1,23 @@
+{
+ "kind": "set",
+ "rights": {"license": "CC0-1.0", "author": "Aether contributors", "note": "A plain kitchen drawn from simple shapes for tests."},
+ "drawings": {
+  "room": [{"poly": [[0, 0], [960, 0], [960, 470], [0, 470]], "fill": "#f2dcb3"},
+           {"poly": [[120, 90], [300, 90], [300, 230], [120, 230]], "fill": "#bfe3f2"},
+           {"poly": [[206, 90], [214, 90], [214, 230], [206, 230]], "fill": "#e9e3d5"},
+           {"poly": [[0, 462], [960, 462], [960, 470], [0, 470]], "fill": "#d8c19b"},
+           {"poly": [[0, 470], [960, 470], [960, 540], [0, 540]], "fill": "#b98b5e"}],
+  "table": [{"poly": [[0, 0], [200, 0], [200, 12], [0, 12]], "fill": "#a0522d"},
+            {"poly": [[10, 12], [22, 12], [22, 98], [10, 98]], "fill": "#8b4513"},
+            {"poly": [[178, 12], [190, 12], [190, 98], [178, 98]], "fill": "#8b4513"}],
+  "plate": [{"ellipse": [0, -3, 20, 4], "fill": "#ffffff"}, {"ellipse": [0, -3, 13, 2.5], "fill": "#e4e4e4"}]
+ },
+ "parts": {
+  "room": {"parent": null, "at": [0, 0], "z": -10, "drawing": "room"},
+  "table": {"parent": "room", "at": [590, 372], "z": -5, "drawing": "table"},
+  "plate": {"parent": "table", "at": [22, 0], "z": -4, "drawing": "plate"}
+ },
+ "sockets": {
+  "plate": {"part": "plate", "at": [0, -9]}
+ }
+}
