@@ -146,6 +146,28 @@ class ContactTests(unittest.TestCase):
         for f in range(rest + 1, FRAMES):
             self.assertEqual(cartoon.worlds(PICTURE, f)["carrier/root"]["world"], resting, f)
 
+    def test_drop_report_at_clip_edges(self):
+        # Use a carrier alone with a stationary initial owner. No measured feet or named impact required.
+        last = PERF["fps"] - 1
+        for release in (1, last):
+            with self.subTest(release=release):
+                perf = dict(copy.deepcopy(PERF), duration_s=1, cues={}, camera=PERF["camera"][:1])
+                fall = next(a["fall"] for a in perf["actions"] if "fall" in a)
+                fall["impacts"] = []
+                perf["actions"] = [dict(actor="carrier", at=release, fall=fall)]
+                perf["attachments"] = [dict(prop=prop, at=release, to="carrier.hold", **{"from": owner})
+                                       for prop, owner in perf["props"].items()]
+                perf["sounds"] = []
+                metrics = cp.contact_metrics(LIBRARY, *cp.bake_scene(LIBRARY, perf))
+                drop = metrics["falls"]["carrier"]
+                self.assertIsNone(drop["ground_soles"])
+                self.assertEqual(drop["steps"]["before"] is None, release == 1)
+                self.assertIsNotNone(drop["steps"]["at"])
+                for name in ("after", "next"):
+                    self.assertEqual(drop["steps"][name] is None, release == last)
+                for transfer in metrics["handoffs"]:
+                    self.assertEqual(transfer["step_out"] is None, release == last)
+
     def test_planted_feet(self):
         self.assertEqual(set(METRICS["actors"]), {"milo", "juniper"})
         self.assertAlmostEqual(METRICS["actors"]["juniper"]["crouch"], 40, delta=0.01)
@@ -216,6 +238,20 @@ class InvalidContactTests(unittest.TestCase):
         project = dict(PROJECT, attachments=cp.attachments(self.perf, PROJECT["cues"], FRAMES))
         with self.assertRaisesRegex(ValueError, "attach each falling prop to carrier at the release frame"):
             cp.fall_request(LIBRARY, project, self.fall_spec(), ITEMS)
+
+    def test_carriers_cannot_overwrite_each_others_impact_cues(self):
+        self.perf["refs"]["other"] = self.perf["refs"]["carrier"]
+        second = dict(copy.deepcopy(self.release), actor="other")
+        second["fall"]["props"] = [self.release["fall"]["props"].pop()]
+        for move in self.perf["attachments"]:
+            if move["prop"] in second["fall"]["props"]:
+                for key in ("from", "to"):
+                    if move[key] == "carrier.hold":
+                        move[key] = "other.hold"
+        self.perf["actions"].append(second)
+        with patch.object(cp, "solve", side_effect=AssertionError("started solving before validating cues")):
+            with self.assertRaisesRegex(ValueError, "impact cue.*land"):
+                cp.bake_scene(LIBRARY, self.perf)
 
     def test_two_falls_on_one_carrier(self):
         self.perf["actions"].append(copy.deepcopy(self.release))

@@ -187,12 +187,12 @@ The solver accepts the shared biped hierarchy with a root at the origin, level h
           "friction": 0.8, "angular_damp": 6.0, "impacts": ["land", "bounce"]}}
 ```
 
-It is timed like any action (`at`, or `after` a cue plus `offset_frames`). The bake refuses a floor above the props at release.
+It is timed like any action (`at`, or `after` a cue plus `offset_frames`). The bake rejects a release more than 0.5 units below the floor. Each named impact needs a unique cue across all carriers. A duplicated name is refused before the first solver pass.
 
 - Godot Physics 2D (`godot_perform/fall.gd`, a `RigidBody2D` on a `WorldBoundaryShape2D`, 10 substeps per frame) runs from the props' world pose at release.
 - The body inherits the hand's linear and angular velocity, a backward difference over frames R-1 and R. Its collision shape is the convex hull of the prop drawings.
 - The answer keys the root of `cast/carrier@1`, an undrawn rig, and the props are attached to `carrier.hold` at release. The worker contract is therefore unchanged and every frame stays seekable.
-- Each grouped contact becomes a cue on the frame nearest its first touch. That frame shows the body's pose at the touch (a contact frame), not the pose sampled up to half a frame before or after it, so the picture and the sound meet on the same frame. Sounds and reactions may say `"at": "land"`. Moving the release therefore moves the landing, its sound and the reactions together.
+- The first contacts take the names listed in `impacts`, in order. A contact uses the nearest frame after release and the first contact pose assigned to that frame. This lets the picture and sound meet on the same frame. Sounds and reactions may say `"at": "land"`. Moving the release therefore moves the landing, its sound and the reactions together.
 
 ### Measured before rendering
 
@@ -207,6 +207,8 @@ These numbers come from `bake --metrics` with pinned Godot 4.7.1 on the editor m
 - **Original films.** `performance.json` baked byte-identically to the previous code for Milo (`77e90d8f…`) and the Juniper recast (`c5baf664…`).
 
 ### Remote check
+
+All five scene exports ran on the worker. A separate run of `tests.test_cartoon` generated temporary synthetic clips and audio locally. Those fixtures are excluded from these results. For data-only checks, use the test command below.
 
 Five jobs ran one at a time at priority -10 through the Farm CLI of release `04c9bdc`, pinned to worker-03 and ThorVG `fd5b8d95…`:
 
@@ -235,7 +237,7 @@ Worker revision `04c9bdc` and engine head `5b5f201` were recorded separately for
 
 - The biscuit's lowest point first reaches the floor on the land cue (140, or 152 after the edit) and never goes below its resting row.
 - Across the release, its centroid moved 1.1, 2.3, 2.3, 3.3, 6.6 and 2.0 px per frame: no jump.
-- After the walks, sole pixels moved 0 px in both shots, including the crouch. The whole foot band, including the ankle, changed by at most 2 px as Juniper's shin bends.
+- After the walks, the outer bounds of the sole masks stayed fixed in both shots, including the crouch. Tracking each foot separately on two rows near the floor gave a maximum horizontal centroid change of 0.24 px or less. The whole foot band, including the ankle, changed by at most 2 px as Juniper’s shin bent.
 
 **Earlier runs.** Three earlier full runs on the same worker were replaced:
 
@@ -249,13 +251,13 @@ Each was fixed in data or code and all five jobs were run again. The numbers abo
 
 - **Edits are not local after a fall.** Moving the transfer 12 frames later moved the landing from 140 to 152 and the bounce from 146 to 158, as intended. The edit also changed every later frame slightly, so frames [100, 336) differ rather than only the handoff. The body leaves the paw from a slightly different pose, and the biscuit's rest point shifts by 0.042 units. The cause is probably Juniper's breathing phase at the new release; this is not isolated.
 - **Collision is floor-only.** The biscuit does not collide with feet or other bodies. Its resting place is checked against the actors' feet, not solved.
-- **Contact frames.** The frame of each contact shows the pose at the touch, not the pose at that frame's sample time. This is a standard animation contact frame, at most half a frame off in time.
+- **Contact frames.** The contacts in this scene are within half a frame of the simulated touch. A touch in the first half-frame after release moves to the next frame to preserve the release pose. Two contacts assigned to one frame share the first pose.
 - **Heads overlap.** The overlap metric compares bounding boxes only.
   - At the handoff (111–119) the boxes overlap by up to 61 square units, and the noses nearly meet. After the handoff edit, they overlap by up to 148 at frames 122–132.
   - During the crouch (209–229) the overlap reaches 117. In decoded frames, Juniper's ear passes behind Milo's muzzle.
   - These overlaps are accepted for this test scene, not solved.
 - **Walks and crouches.** Each actor gets one walk, and a crouch may come only after that walk's last contact.
-- **Carrier rig.** A falling prop needs an attachment row to a carrier rig at the release frame.
+- **Carrier rig.** A falling prop needs an attachment row to a carrier rig at the release frame. In `--metrics`, a step outside the clip is `null`. A carrier-only scene reports `null` for ground soles.
 - **Staging.** Milo's idle near arm reads as a dark shape against his belly.
 - **Review.** The acting has been reviewed only on contact sheets decoded from the fetched movie, not watched at playback speed. There is no interactive viewer yet.
 
@@ -265,7 +267,10 @@ Bake and inspect with no drawing:
 
 ```sh
 export PYTHONPATH="$PWD:$PWD/resonance/src"
-LIB=/path/to/biscuit/library   # verified 1.3A Library plus this PR's new library files
+LIB=examples/biscuit/library
+mkdir -p "$HOME/.aether/verification"
+OUT=$(mktemp -d "$HOME/.aether/verification/contact.XXXXXXXX")
+mkdir "$OUT/contact"
 uv run --frozen --project resonance python -B -m director.cartoon_perform bake \
   "$LIB" examples/biscuit/contact.json "$OUT/contact/contact.json" --metrics "$OUT/contact-metrics.json"
 cp examples/biscuit/contact-film.json "$OUT/contact/film.json"

@@ -547,6 +547,9 @@ def bake_scene(root, perf):
     cues = dict(perf["cues"])
     specs = [fall_spec(perf, items, i, cues, frames) for i in falls.values()]
     for spec in specs:
+        for name in spec["impacts"]:
+            if name in cues:
+                raise ValueError(f"{spec['label']}: impact cue {name!r} already belongs to another fall")
         guess = min(spec["at"] + perf["fps"] // 2, frames - 1)  # half a second after the release, until solved
         cues.update({n: guess for n in spec["impacts"]})
     cache, picture, seen = {}, None, None
@@ -687,11 +690,14 @@ def contact_metrics(root, project, reqs, solves, falls):
         owners[prop] = [[row["at"], (rows[i + 1]["at"] if i + 1 < len(rows) else frames), row["owner"]]
                         for i, row in enumerate(rows)]
         for before, row in zip(rows, rows[1:]):
-            f, c = row["at"], [spot(g, props[prop]) for g in (row["at"] - 1, row["at"], row["at"] + 1)]
+            f = row["at"]
+            pos = spot(f, props[prop])
+            step_in = r(math.dist(spot(f - 1, props[prop]), pos))
+            step_out = r(math.dist(pos, spot(f + 1, props[prop]))) if f + 1 < frames else None
             handoffs.append(dict(prop=prop, frame=f, owner=[before["owner"], row["owner"]],
                                  giver_to_taker=r(math.dist(sock(before["owner"], f), sock(row["owner"], f))),
-                                 taker_to_prop=r(math.dist(sock(row["owner"], f), c[1])),
-                                 step_in=r(math.dist(c[0], c[1])), step_out=r(math.dist(c[1], c[2]))))
+                                 taker_to_prop=r(math.dist(sock(row["owner"], f), pos)),
+                                 step_in=step_in, step_out=step_out))
     actors = {}
     for actor, solved in solves.items():
         feet = {}
@@ -721,7 +727,7 @@ def contact_metrics(root, project, reqs, solves, falls):
     drops = {}
     for carrier, fall in falls.items():
         spec, R = fall["spec"], fall["spec"]["at"]
-        path = {f: spot(f, props[spec["props"][0]]) for f in range(R - 2, frames)}
+        path = {f: spot(f, props[spec["props"][0]]) for f in range(max(0, R - 2), frames)}
         lows = {f: max(extent(picture, worlds[f][props[p]])[3] for p in spec["props"]) for f in range(R, frames)}
         keyed = [a["at"] for a in project["actions"] if a["actor"] == carrier]
         rest = keyed[-1]
@@ -735,16 +741,21 @@ def contact_metrics(root, project, reqs, solves, falls):
                 gaps[f"{actor}/{foot}"] = r(max(fb[0] - prop_box[2], prop_box[0] - fb[2]))
         named = {n: project["cues"][n] for n in spec["impacts"]}
         sounds = {s["id"]: s["at"] for s in project["sounds"] if s["at"] in named}
-        step = lambda f: [b - a for a, b in zip(path[f - 1], path[f])]
+
+        def step(f):
+            if f - 1 not in path or f not in path:
+                return None
+            return r([b - a for a, b in zip(path[f - 1], path[f])])
+
         drops[carrier] = dict(
             release=R, props=spec["props"], inherited_velocity=r(fall["request"]["velocity"], 2),
-            steps=dict(before=r(step(R - 1)), at=r(step(R)), after=r(step(R + 1)), next=r(step(R + 2))),
+            steps=dict(before=step(R - 1), at=step(R), after=step(R + 1), next=step(R + 2)),
             impacts=[dict(frame=f, speed=r(i["speed"], 1), lowest_above_floor=r(spec["floor"] - lows[f]),
                           frame_before_above_floor=r(spec["floor"] - lows[f - 1]))
                      for f, i in zip(fall["impacts"], fall["solved"]["impacts"])],
             named=named, sounds={k: dict(cue=v, frame=named[v]) for k, v in sounds.items()},
             max_penetration=r(max(lows.values()) - spec["floor"]), rest_frame=rest, rest=r(path[rest]),
-            floor=spec["floor"], ground_soles=r([min(sole), max(sole)]), rest_gap_to_feet=gaps)
+            floor=spec["floor"], ground_soles=r([min(sole), max(sole)]) if sole else None, rest_gap_to_feet=gaps)
     held = [f for f in range(1, frames) if json.dumps(cartoon.evaluate(picture, f)["layers"]) ==
             json.dumps(cartoon.evaluate(picture, f - 1)["layers"])]
     return dict(actions=len(project["actions"]), frames=frames, fps=fps, owners=owners, handoffs=handoffs,
@@ -785,9 +796,10 @@ def main(argv=None):
         else:
             project, req, solved, swap = bake(Path(a.library), perf)
             measure = lambda: metrics(Path(a.library), project, req, solved, swap)
+        report = measure() if a.metrics else None
         Path(a.out).write_text(json.dumps(project, indent=1) + "\n")
         if a.metrics:
-            Path(a.metrics).write_text(json.dumps(measure(), indent=1) + "\n")
+            Path(a.metrics).write_text(json.dumps(report, indent=1) + "\n")
     except (ValueError, KeyError, OSError) as e:
         print(f"invalid: {e}", file=sys.stderr)
         return 2
