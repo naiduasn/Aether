@@ -15,7 +15,16 @@ from pathlib import Path
 
 from . import upgrade
 from .probe import capabilities, report
-from .render import LogStream, backends, clean_benchmark, execute, refresh_engine, workspace
+from .render import (
+    CACHE_LIMIT,
+    LogStream,
+    backends,
+    clean_benchmark,
+    execute,
+    housekeeping,
+    refresh_engine,
+    workspace,
+)
 from .transfer import Refused, request
 
 
@@ -57,6 +66,13 @@ def main():
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--allow-battery", action="store_true")
     parser.add_argument("--scratch", type=Path, default=Path.home())
+    parser.add_argument(
+        "--cache-limit",
+        type=int,
+        default=CACHE_LIMIT,
+        metavar="BYTES",
+        help="cap the Director frame cache under the scratch volume (0 keeps every frame)",
+    )
     parser.add_argument("--preview-python", default="resonance/.venv/bin/python")
     parser.add_argument("--production-python", default="build/linear/bin/python")
     args = parser.parse_args()
@@ -78,6 +94,10 @@ def main():
             "and select the original worker folder containing device.key, "
             "or extract a new enrollment package for a new worker."
         )
+    try:
+        housekeeping(args)
+    except (OSError, TypeError, ValueError) as exc:
+        print(f"Housekeeping skipped: {exc}", flush=True)
     config = json.loads((root / "worker.json").read_text())
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.load_verify_locations(cafile=str(root / "coordinator.pem"))
@@ -204,6 +224,10 @@ def poll(args, config, context, key, static, call, pool, stop=None):
                 print(error, flush=True)
                 success = False
             pending = None
+            try:
+                housekeeping(args, keep=claim.get("attempt"))
+            except (OSError, TypeError, ValueError) as exc:
+                print(f"Housekeeping skipped: {exc}", flush=True)
             if args.once:
                 raise SystemExit(0 if success else 1)
         elif args.once:

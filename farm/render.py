@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+import shutil
 import signal
 import stat
 import subprocess
@@ -32,6 +33,10 @@ BENCHMARKS = {
     "benchmark-scale": "examples.integration.longrun",
 }
 GPU_DISK = {"benchmark": 2, "benchmark-long": 50, "benchmark-scale": 36, "benchmark-film": 32}
+# Director's frame cache and finished attempt workspaces live under the scratch volume.
+# Both grow without bound otherwise: a 2560x1440 RGBA frame alone is about 14 MiB.
+CACHE_LIMIT = 24 * 1024**3
+STALE_ATTEMPT = 48 * 3600
 
 
 def head(root):
@@ -729,6 +734,77 @@ def workspace(args, claim):
     return args.scratch / ("aether-attempt-" + attempt)
 
 
+def discard(work):
+    """Best-effort removal of a finished attempt workspace. Published outputs already left it."""
+    try:
+        if not stat.S_ISDIR(work.lstat().st_mode):
+            return False
+        shutil.rmtree(work)
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        print(f"Could not remove {work}: {exc}", flush=True)
+        return False
+
+
+def prune_cache(cache, limit):
+    """Drop the oldest cached frames until Director's picture cache fits the byte limit."""
+    pictures = cache / "director" / "pictures"
+    if limit <= 0:
+        return 0
+    try:
+        shards = list(os.scandir(pictures))
+    except OSError:
+        return 0
+    entries, total = [], 0
+    for shard in shards:
+        if shard.is_symlink() or not shard.is_dir(follow_symlinks=False):
+            continue
+        with os.scandir(shard.path) as frames:
+            for frame in frames:
+                try:
+                    info = frame.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if not stat.S_ISREG(info.st_mode):
+                    continue
+                entries.append((info.st_mtime_ns, info.st_size, Path(frame.path)))
+                total += info.st_size
+    freed = 0
+    for _, size, path in sorted(entries):
+        if total <= limit:
+            break
+        try:
+            path.unlink()
+        except OSError:
+            continue
+        total -= size
+        freed += size
+    return freed
+
+
+def housekeeping(args, keep=None, now=None):
+    """Reclaim scratch between jobs: stale attempt workspaces, then the frame cache."""
+    now = time.time() if now is None else now
+    removed = 0
+    for path in args.scratch.glob("aether-attempt-*"):
+        try:
+            info = path.lstat()
+            if keep and path.name == "aether-attempt-" + keep:
+                continue
+            if not stat.S_ISDIR(info.st_mode) or now - info.st_mtime < STALE_ATTEMPT:
+                continue
+            if discard(path):
+                removed += 1
+        except OSError:
+            continue
+    limit = getattr(args, "cache_limit", CACHE_LIMIT)
+    freed = prune_cache(args.scratch / "aether-cache", limit)
+    print(f"Housekeeping: removed {removed} workspaces and {freed} cached bytes", flush=True)
+    return {"workspaces": removed, "bytes": freed}
+
+
 def execute(args, claim, call, stop, log):
     """Run one attempt in a fresh workspace. Returns True only after publication."""
     attempt, spec = claim["attempt"], claim["spec"]
@@ -765,13 +841,16 @@ def execute(args, claim, call, stop, log):
         call("POST", base + "/result", data={"files": files})
     except Cancelled:
         print(f"Stopped attempt {attempt}. The coordinator withdrew it.", flush=True)
+        discard(work)
         return False
     except Refused as exc:
         # A fenced attempt cannot report or publish. The coordinator already decided.
         print(exc, flush=True)
         if exc.status == 409:
+            discard(work)
             return False
         report_failure(call, base, work, exc, False, log)
+        discard(work)
         return False
     except (
         ValueError,
@@ -783,7 +862,11 @@ def execute(args, claim, call, stop, log):
         StopIteration,
     ) as exc:
         report_failure(call, base, work, exc, not isinstance(exc, ValueError), log)
+        discard(work)
         return False
+    # Benchmarks keep their workspace for the coordinator's verified EXR cleanup.
+    if spec["operation"] not in BENCHMARKS:
+        discard(work)
     print(f"Published attempt {attempt}", flush=True)
     return True
 
