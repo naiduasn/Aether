@@ -290,7 +290,7 @@ def report(scratch, library, head):
 
     # Sound: the stems returned with the directed export.
     paths = sorted((remote / "directed" / "stems").glob("shot-*/stem-bus-float64.wav"))
-    bus = sf.read(paths[0])[0]
+    bus = sf.read(paths[0])[0] if paths else np.zeros((0, 2))
     check("one score across every cut: each of the six shots carries the same full-length bus",
           len(paths) == len(SHOTS) and bus.shape == (FRAMES * STEP, 2) and all(np.array_equal(sf.read(p)[0], bus) for p in paths[1:]))
     raw = io.BytesIO()
@@ -331,7 +331,8 @@ def report(scratch, library, head):
         kind, name, version = project["refs"][d["clip"]].replace("@", "/").split("/")
         script = read(Path(library) / kind / name / f"{version}.json")["script"]
         span = next((v for t, v in shown.items() if t.endswith(script)), None)
-        ok = ok and hit[d["clip"]] is not None and span is not None and span[0] - 0.5 <= hit[d["clip"]]["onset_sample"] / RATE < span[1]
+        onset = hit[d["clip"]] and hit[d["clip"]]["onset_sample"] / RATE
+        ok = ok and onset is not None and span is not None and onset - 0.5 <= span[0] <= onset < span[1]
     check("captions: every line is on screen from its measured onset (at most 0.5 s early); the committed SRT and VTT match the bake",
           ok and caption_files(rows) == tuple((HERE / f"short.{x}").read_text(encoding="utf-8") for x in ("srt", "vtt")))
 

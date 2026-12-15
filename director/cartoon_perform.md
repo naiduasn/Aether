@@ -528,3 +528,120 @@ Fetch each into `$OUT/remote/KEY`, with `--stems` for base. Append each job's li
 ```sh
 uv run --frozen --project resonance python -B examples/biscuit/film_check.py report "$OUT" --library "$OUT/library" --engine-head <engine commit>
 ```
+
+## 1.4E · Quite calmly
+
+"Quite calmly" is an original 30-second park scene. It brings together the 1.4A acting beats, the 1.4B face views, the 1.4C SVG set kit and the 1.4D camera plans in one film, with a matched simple control. It runs 720 frames at 24 fps, with 1,440,000 samples per channel at 48 kHz in stereo, and is delivered at 1920×1080. [`short_check.py`](../examples/biscuit/short_check.py) builds the film, cuts it into six shots on one source clock and checks the fetched worker evidence.
+
+**Story.** Milo tells Juniper there is still one muffin left. She politely refuses with a paw on her chest, and her eyes slide back to it. He shrugs and takes it. Then, eyes shut and nose up, he turns to the audience to lecture: *"One should always eat muffins quite calmly."* While he holds the pose, she lifts the muffin out of his raised paw and bites it. He opens his eyes to an empty paw, double-takes at the camera and freezes in silence, then slowly turns to her. *"I am so glad,"* she says, chewing. He sighs. *"Do look happy."* He turns to the camera with a forced smile.
+
+| Shot | Frames | Picture |
+| --- | --- | --- |
+| wide | [0, 120) | Both walk to the park table and stop. A cake stand holds the muffin. The camera pushes in as Milo points it out |
+| refuse | [120, 240) | Juniper turns a polite three-quarter to refuse. Milo shrugs and takes the muffin from the stand |
+| lecture | [240, 372) | Milo, close, with his eyes shut, turns to front. The camera widens to Juniper listening as she leans in |
+| steal | [372, 456) | Two-shot held still: the handoff from his paw to hers, then her bite in profile |
+| empty | [456, 576) | Milo and his empty raised paw. A double take to the camera. The music stops. The camera widens to her |
+| payoff | [576, 720) | Full two-shot for her lines and his sigh, then a push onto his forced smile |
+
+**How it is built.** The source is split so that the control and the directed take share everything except the acting:
+- **Shared.** [`short.json`](../examples/biscuit/short.json) holds the blocking: walks, reaches, contact, the bite, blinks and speech. [`short_sound.json`](../examples/biscuit/short_sound.json) holds the dialogue, Foley, ambience and the ducked `tune` score. Together they form the **control**: faces stay in profile, and one static camera frames the table.
+- **Directed.** It adds four layers, in this order:
+  1. [`short_acting.json`](../examples/biscuit/short_acting.json): beats (`nod`, `listen`, `surprise`, `sigh`), gaze, expressions and body keys. These are expanded with `cartoon_acting` and then **baked**.
+  2. [`short_views.json`](../examples/biscuit/short_views.json): flattened by `cartoon_face` onto the baked poses.
+  3. [`short_camera.json`](../examples/biscuit/short_camera.json): framed by `cartoon_camera` on the final poses.
+- **The result.** Each layer writes ordinary F0 keys. Plain F0, fixed absolute time and every edit stay in JSON.
+
+**Set, cast and voices.**
+- **Set.** `sets/park_tea@1` is C's park layout, built from the same pieces, plus one new original CC0 piece, `sets/cake_stand@1`. Its socket sits 9 units over the plate, because a muffin's grip is the top of its paper case. The piece was imported with `cartoon_kit` and was not edited by hand.
+- **Cast.** The cast are the listener rigs `milo_listener@1` and `juniper_listener@1`, the only rigs with face tables.
+- **Props.** The muffin halves and bite pieces are from Tea-cake.
+- **Voices.** The five lines are the existing pinned LibriVox clips: `milo_one_left`, `juniper_couldnt`, `milo_calmly@1`, `juniper_so_glad` and `juniper_look_happy`. They are rebuilt by [`scene_voices.py`](../examples/biscuit/scene_voices.py). They are **public domain in the USA only**, not cleared for worldwide release, and they are a working cast.
+- **Release.** No public release.
+
+**Captions.** [`short.srt`](../examples/biscuit/short.srt) and [`short.vtt`](../examples/biscuit/short.vtt) are generated from the bake with Tea-cake's merge rule. They carry speaker labels and sound notes, including "[Music stops]".
+
+### Measured before rendering
+
+Both films come from pinned Godot 4.7.1, headless, with no drawing (`short_check.py build --metrics`). The bake, faces and camera together take about 16 seconds on this Mac.
+- **Feet.** Planted ankles drifted at most 0.018 units in both films. `head_clash` is empty in both.
+- **Contact.**
+  - The muffin has one owner on every frame: the stand until 198, Milo's paw until 392, Juniper's paw after that.
+  - The bite piece goes to Juniper's cheek at 414 and is fully inside her head, with an interior score of 0.44.
+  - The steal lands with a 9.3-unit grip offset, the authored 5 plus about 4 of arm reach. Arm IK misses by at most 4.9 units.
+  - These numbers are identical in the control and the directed take, because the shared blocking places the contacts.
+- **Faces.**
+  - Juniper's turned view ends at 168, and she stays in profile from 6 frames before her bite to the end. That is the profile-bite rule.
+  - Milo's lecture and his double take turn through three-quarter. His closing smile turns to front.
+- **Camera.** 114 keys and 108 moving frames. No cut is flagged as a jump. Every hold keeps its 5% clearance.
+- **Edit.** The isolated edit moves Milo's double take (his views after `look_paw`) 6 frames later. It predicts drawn-layer changes on frames 486–499 only, inside the empty-paw shot.
+
+### Remote check
+
+Worker-03 rendered every job serially at priority -10 with ThorVG `a6c135d9…`, worker release `04c9bdc`, on engine `73bb9c2`, the `main` that Farm pinned at submission (#62 merged). Before each job a gate checked four things: the farm was idle, worker-03 was online with that ThorVG identity, `main` had not moved, and the worker's free disk was at least twice the raw frame bytes plus 3 GiB. The worker received only baked JSON and the pinned Library.
+
+| Job | Frames | Width | Worker render | Submit through publish |
+| --- | --- | ---: | ---: | ---: |
+| directed, with stems | 0–720 | 960 | 9.9 s | 28.7 s |
+| control | 0–720 | 960 | 8.1 s | 17.9 s |
+| edit | 0–720 | 960 | 8.6 s | 18.0 s |
+| seek | 440–470 | 960 | 3.5 s | 12.6 s |
+| fresh (cold keys) | 0–720 | 960 | 8.6 s | 18.0 s |
+| directed | 0–720 | 1920 | 20.7 s | 34.1 s |
+
+These are single runs. All 20 [evidence checks](../examples/biscuit/short_check.py) passed on the fetched files:
+- **Format.** Every full export has 720 frames and 1,440,000 samples per channel. HD is 1920×1080.
+- **Sound preserved.** Control, directed, edit, fresh and HD carry the same PCM (`7ccc3fd2…`). Only the picture differs.
+- **Repeat.** The fresh export reused 0 frames and reproduced the directed raw frames, MP4 and PCM.
+- **Seek.** The absolute range [440, 470), across the cut to the empty paw, matches the directed frames. Its PCM is the matching slice of the returned bus.
+- **Isolated edit.** Exactly frames 486–499 changed (12 frames), the predicted set. The audio is unchanged.
+- **One score.** All six shots carry the same full-length bus, which reproduces the PCM receipt.
+- **Dialogue.** Every line started on its scheduled sample. Dialogue sat 17–23 dB over the music under each line.
+- **Silent reaction.** Music and dialogue are both silent (below -70 dB) from 462 to 572.
+- **Stereo.** The decoded channels are within 0.3 dB of each other.
+- **Captions.** Every line is on screen from its measured onset. The committed SRT and VTT match the bake.
+- **Cuts.** Decoded at 64×36, every cut is a mean absolute change of 36.0–39.1. The 99th percentile of in-shot steps is 13.5. The largest in-shot step is 25.0, at 676→677, the push onto Milo's forced smile.
+
+**Muted look.** The first look (job `ba19564b`, 960 wide) was decoded into contact sheets and checked for the gag reading in sequence:
+- Milo's closed eyes in the front-view lecture.
+- Juniper's paw lifting the muffin from his.
+- His raised paw, empty and in frame, as he looks at it and double-takes.
+
+That look found one fix: his closing "forced smile" used the open `mouth_wide`, which read as a gasp. It is now `mouth_smile`. The HD stills show Juniper's three-quarter line with the mouth under the muzzle and the scarf intact.
+
+### Limits
+
+- **Voices and rights.** The voices are US public domain only and a working cast. Final casting, worldwide rights and **normal-speed creative approval, muted and with sound, are still open**. The checks above are measurements, not approval.
+- **Views.** Head turns are stepped drawing swaps, and torsos stay in profile while a head faces front (1.4B). Juniper must stay in profile after her bite, because the bite piece rests on her cheek. Gaze in front view reads as a tilt.
+- **Arm reach.** The steal needs Juniper to lean 12° and hold a 9-unit grip offset. The arms cannot reach farther, so the actors stand 108 units apart behind a low table.
+- **Scale.** The muffin is small in the wide shot, about 12 stage units. The story relies on the closer shots to show it.
+- **Control.** The matched control is deliberately plain: no beats, gaze or views, and one camera. It shares blocking and contacts, so Milo's eyes are open during the steal in the control. It is a timing and sound match, not a performance.
+- **Reviews.** The decoded review covered contact sheets and stills. Nobody has watched the film at normal speed yet.
+
+### Reproduce
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+py() { uv run --frozen --project resonance python -B "$@"; }
+OUT=$(mktemp -d "$HOME/.aether/verification/short14e.XXXXXXXX")
+cargo +1.95.0 build --locked --manifest-path director/svg_art/Cargo.toml --target-dir build/svg-art
+py examples/biscuit/short_check.py library "$OUT/library" VOICE_LIBRARY     # VOICE_LIBRARY: see scene_voices.py
+py examples/biscuit/short_check.py build "$OUT/library" "$OUT/bake" --metrics
+py examples/biscuit/short_check.py captions "$OUT/bake/directed/short.json" examples/biscuit/short "$OUT/library"
+py -m unittest tests.test_cartoon_short -v
+```
+
+Submit each job through the Farm CLI, one at a time, with `--library "$OUT/library" --worker worker-03 --backend thorvg --backend-identity "$THORVG" --priority -10`:
+- `$OUT/bake/directed/film.json`, full, with `--outputs stems` (directed)
+- `$OUT/bake/control/film.json` (control)
+- `$OUT/bake/edit/film.json` (edit)
+- the directed film with `--frames 440:470` (seek)
+- `$OUT/bake/fresh/film.json` (fresh)
+- the directed film at `--width 1920` (hd)
+
+Then:
+1. Fetch each job into `$OUT/remote/KEY`, with `--stems` for directed.
+2. Append each job's line to `$OUT/remote/runs.jsonl`.
+3. Keep each job's `status` JSON as `$OUT/check/KEY.state.json`.
+4. Write worker-03's tools to `$OUT/remote/tools.json`.
+5. Run `py examples/biscuit/short_check.py report "$OUT" --library "$OUT/library" --engine-head <engine commit>`.
