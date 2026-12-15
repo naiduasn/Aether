@@ -559,7 +559,7 @@ uv run --frozen --project resonance python -B examples/biscuit/film_check.py rep
 - **Voices.** The five lines are the existing pinned LibriVox clips: `milo_one_left`, `juniper_couldnt`, `milo_calmly@1`, `juniper_so_glad` and `juniper_look_happy`. They are rebuilt by [`scene_voices.py`](../examples/biscuit/scene_voices.py). They are **public domain in the USA only**, not cleared for worldwide release, and they are a working cast.
 - **Release.** No public release.
 
-**Captions.** [`short.srt`](../examples/biscuit/short.srt) and [`short.vtt`](../examples/biscuit/short.vtt) are generated from the bake with Tea-cake's merge rule. They carry speaker labels and sound notes, including "[Music stops]".
+**Captions.** [`short.srt`](../examples/biscuit/short.srt) and [`short.vtt`](../examples/biscuit/short.vtt) are generated from the bake with Tea-cake's merge rule. They carry speaker labels and sound notes, including "[Music stops]" at 18.6 s, where the theme's last note ends.
 
 ### Measured before rendering
 
@@ -597,7 +597,7 @@ These are single runs. All 20 [evidence checks](../examples/biscuit/short_check.
 - **Isolated edit.** Exactly frames 486–499 changed (12 frames), the predicted set. The audio is unchanged.
 - **One score.** All six shots carry the same full-length bus, which reproduces the PCM receipt.
 - **Dialogue.** Every line started on its scheduled sample. Dialogue sat 17–23 dB over the music under each line.
-- **Silent reaction.** Music and dialogue are both silent (below -70 dB) from 462 to 572.
+- **Silent reaction.** Music, dialogue and effects are all silent (below -70 dB) from 462 to 572. Only the ambience plays.
 - **Stereo.** The decoded channels are within 0.3 dB of each other.
 - **Captions.** Every line is on screen from its measured onset. The committed SRT and VTT match the bake.
 - **Cuts.** Decoded at 64×36, every cut is a mean absolute change of 36.0–39.1. The 99th percentile of in-shot steps is 13.5. The largest in-shot step is 25.0, at 676→677, the push onto Milo's forced smile.
@@ -608,6 +608,20 @@ These are single runs. All 20 [evidence checks](../examples/biscuit/short_check.
 - His raised paw, empty and in frame, as he looks at it and double-takes.
 
 That look found one fix: his closing "forced smile" used the open `mouth_wide`, which read as a gasp. It is now `mouth_smile`. The HD stills show Juniper's three-quarter line with the mouth under the muzzle and the scarf intact.
+
+**Independent check (Claude Sonnet 5.5).** It worked from the raw fetched files.
+- **Muted description.** Before reading any script, it described the joke from the muted HD contact sheets as "the pompous speaker is so absorbed in his speech (eyes closed) that she takes the muffin out of his paw and he only notices afterwards." It also confirmed that the closed eyes, the take and the empty paw read in order.
+- **Re-derived evidence.** It re-derived the hashes, frame counts, identical PCM, the seek, the zero-reuse repeat, the 12 changed edit frames, the onsets, the silence and the captions. Speaker pitch medians were plausible: Milo 124–159 Hz, Juniper 216–293 Hz.
+- **Fixes from its findings.**
+  - The edit check now requires exactly the predicted frames.
+  - The silence check includes effects.
+  - The dialogue check requires exactly one onset per line.
+  - The music captions follow the measured stem.
+- **Open, not fixed.** These are creative notes:
+  - Milo finds the loss by looking at Juniper, not down at his paw, which is raised at head height.
+  - The silent smug hold before the steal (314–392) may feel long.
+  - The reaction shots crop Juniper's muffin paw near the bottom edge.
+  - The 2-frame face turns were not measured for popping.
 
 ### Limits
 
