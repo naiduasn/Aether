@@ -1,0 +1,26 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "SYNTHETIC stand-in made by examples/biscuit/speech_synth.py (formant synthesis, take 2). Not a recording. Cues from Rhubarb Lip Sync 1.14.0 (phonetic recognizer) built from the v1.14.0 source tag."
+ },
+ "speaker": "milo",
+ "script": "What biscuit?",
+ "audio": "2.wav",
+ "audio_sha256": "89dcb0f0d365aa4c661a70c46a516b37a97acec05ffe22f08c09308a606f4597",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "phonetic",
+  "cues": [
+   [0, "X"],
+   [1440, "B"],
+   [3360, "D"],
+   [8640, "A"],
+   [23040, "B"],
+   [39360, "A"],
+   [48000, "X"]
+  ]
+ }
+}

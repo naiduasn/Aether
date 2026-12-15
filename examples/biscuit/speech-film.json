@@ -1,0 +1,12 @@
+{
+ "sequence": 1,
+ "clips": [
+  {"id": "wide", "project": "speech.json", "first": 0, "end": 96},
+  {"id": "medium", "project": "speech.json", "first": 96, "end": 192,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "close", "project": "speech.json", "first": 192, "end": 264,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}},
+  {"id": "reply", "project": "speech.json", "first": 264, "end": 360,
+   "transition": {"kind": "cut", "frames": 0, "audio": "incoming"}, "continuity": {"camera": "reset", "subjects": {}}}
+ ]
+}

@@ -1,0 +1,304 @@
+{
+ "cartoon": 1,
+ "title": "The Biscuit (speech)",
+ "description": "The Biscuit with Rhubarb-timed mouth cues from a synthetic stand-in take of Milo's reply. biscuit.json stays the F0 control.",
+ "fps": 24,
+ "sample_rate": 48000,
+ "duration_s": 15,
+ "time_unit": "source_frame",
+ "canvas": {
+  "width": 960,
+  "height": 540,
+  "background": "#f2dcb3"
+ },
+ "refs": {
+  "table": "sets/kitchen@1",
+  "milo": "cast/milo@2",
+  "biscuit": "props/biscuit@1",
+  "mum_call_01": "dialogue/mum_call_01@1",
+  "milo_reply_01": "dialogue/milo_reply_01@2"
+ },
+ "props": {
+  "biscuit": "table.plate"
+ },
+ "cues": {
+  "step_1": 40,
+  "spot": 60,
+  "step_2": 80,
+  "cut_medium": 96,
+  "check_left": 110,
+  "check_right": 126,
+  "reach": 146,
+  "pickup": 168,
+  "lift": 172,
+  "cut_close": 192,
+  "mum_calls": 204,
+  "hide": 236,
+  "cut_reply": 264,
+  "smile": 268,
+  "reply": 276,
+  "crumb": 330,
+  "crumb_lands": 341
+ },
+ "camera": [
+  {
+   "at": 0,
+   "center": [
+    480,
+    270
+   ],
+   "zoom": 1
+  },
+  {
+   "at": "cut_medium",
+   "center": [
+    580,
+    360
+   ],
+   "zoom": 1.8
+  },
+  {
+   "at": "cut_close",
+   "center": [
+    560,
+    330
+   ],
+   "zoom": 3
+  },
+  {
+   "at": "cut_reply",
+   "center": [
+    560,
+    350
+   ],
+   "zoom": 2.2
+  }
+ ],
+ "actions": [
+  {
+   "actor": "milo",
+   "pose": "stand",
+   "at": 0,
+   "joints": {
+    "root": {
+     "x": 150,
+     "y": 470
+    }
+   }
+  },
+  {
+   "actor": "milo",
+   "joints": {
+    "root": {
+     "x": 560
+    }
+   },
+   "at": 1,
+   "frames": 79
+  },
+  {
+   "actor": "milo",
+   "pose": "stride_a",
+   "at": 4,
+   "frames": 12
+  },
+  {
+   "actor": "milo",
+   "pose": "planted",
+   "at": 34,
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "stride_b",
+   "at": 46,
+   "frames": 12
+  },
+  {
+   "actor": "milo",
+   "pose": "planted",
+   "at": 74,
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "spot",
+   "at": "spot"
+  },
+  {
+   "actor": "milo",
+   "pose": "look_down",
+   "after": "spot",
+   "offset_frames": 6,
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "look_left",
+   "at": "check_left",
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "look_right",
+   "at": "check_right",
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "reach",
+   "at": "reach",
+   "frames": 20
+  },
+  {
+   "actor": "milo",
+   "pose": "lift",
+   "at": "lift",
+   "frames": 10
+  },
+  {
+   "actor": "milo",
+   "pose": "ears_up",
+   "after": "mum_calls",
+   "offset_frames": 3,
+   "frames": 3
+  },
+  {
+   "actor": "milo",
+   "pose": "freeze",
+   "after": "mum_calls",
+   "offset_frames": 6,
+   "frames": 2
+  },
+  {
+   "actor": "milo",
+   "pose": "hide",
+   "at": "hide",
+   "frames": 8
+  },
+  {
+   "actor": "milo",
+   "pose": "smile",
+   "at": "smile",
+   "frames": 6
+  },
+  {
+   "actor": "milo",
+   "pose": "crumb_drop",
+   "at": "crumb",
+   "frames": 12
+  },
+  {
+   "actor": "milo",
+   "drawings": {
+    "mouth": "mouth_smile"
+   },
+   "after": "reply",
+   "offset_frames": 28
+  }
+ ],
+ "attachments": [
+  {
+   "prop": "biscuit",
+   "from": "table.plate",
+   "to": "milo.paw_l",
+   "at": "pickup"
+  }
+ ],
+ "dialogue": [
+  {
+   "speaker": "mum",
+   "clip": "mum_call_01",
+   "at": "mum_calls",
+   "end": "cut_reply",
+   "pan": -0.4
+  },
+  {
+   "speaker": "milo",
+   "clip": "milo_reply_01",
+   "at": "reply",
+   "end": 360
+  }
+ ],
+ "sounds": [
+  {
+   "id": "room_tone",
+   "generator": "wind",
+   "at": 0,
+   "frames": 360,
+   "seed": 1,
+   "args": {
+    "seconds": 15,
+    "intensity": 0.05
+   },
+   "gain_db": -30,
+   "stem": "ambience"
+  },
+  {
+   "id": "step_1",
+   "generator": "impact",
+   "at": "step_1",
+   "frames": 8,
+   "seed": 2,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.3
+   },
+   "gain_db": -8,
+   "pan": -0.3
+  },
+  {
+   "id": "step_2",
+   "generator": "impact",
+   "at": "step_2",
+   "frames": 8,
+   "seed": 3,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.3
+   },
+   "gain_db": -8,
+   "pan": -0.1
+  },
+  {
+   "id": "plate_tap",
+   "generator": "impact",
+   "at": "pickup",
+   "frames": 8,
+   "seed": 4,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.6
+   },
+   "gain_db": -4,
+   "pan": 0.2
+  },
+  {
+   "id": "crumb_land",
+   "generator": "impact",
+   "at": "crumb_lands",
+   "frames": 6,
+   "seed": 5,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.1,
+    "size": 0.4
+   },
+   "gain_db": -16
+  }
+ ],
+ "library": {
+  "cartoon_lock": 1,
+  "files": {
+   "cast/milo/2.json": "fcc366e8495af343c8e595326a10b87a11201ebc26e8c0bb3de00724959bf14b",
+   "dialogue/milo_reply_01/2.json": "7b6d000dd321ab83c9e0f9ad89ee2f485a95be52a095afdc1b2d1e13163a6c1c",
+   "dialogue/milo_reply_01/2.wav": "89dcb0f0d365aa4c661a70c46a516b37a97acec05ffe22f08c09308a606f4597",
+   "dialogue/mum_call_01/1.json": "590bb4b6ef6a412a4a13d00b55bce43feb7be6af3db2f84f8dbf8dcd11b28e36",
+   "dialogue/mum_call_01/1.wav": "ec8a0c0f4b13cb7c20d8c9e3f5292af1850e536b568853e8819ee9c673d8bb7b",
+   "library.json": "b462f881561f587009c62f68ae02ebe41f85516702bc25b1b7b520baf451b529",
+   "props/biscuit/1.json": "c26a2335f4f56277365b57ad1fbcf51bf1660d4e7d1e048161d33d3706b9e7ca",
+   "sets/kitchen/1.json": "8966884c037ad3b8c96bfa48c9f1154e04ff60ef87d98c3796b5edebd246fc2e"
+  },
+  "digest": "7d33c2d617037d3e35b3fb3fe9edca1c980098b4ed0884c9c1f109f95081c1ba"
+ }
+}
