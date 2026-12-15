@@ -18,7 +18,7 @@ import subprocess
 import sys
 import time
 
-from . import cartoon
+from . import cartoon, cartoon_perform
 from .revision import digest
 
 FRAMES = 360
@@ -69,21 +69,27 @@ def predicted(library, base, project):
     return [f for f in range(FRAMES) if a[f] != b[f]]
 
 
-def variants(source, library, out, titles, suffix=""):
-    """Write film.json and speech.json for each title and edit, and the frames each edit should change."""
-    base = json.loads((Path(source) / "speech.json").read_text())
+def variants(source, library, out, titles, suffix="", perform=False):
+    """Write film.json and speech.json for each title and edit, and the frames each edit should change.
+
+    With perform, the source is performance.json: each edit is made to its high-level actions and cues, then
+    Godot solves the edited performance again (director.cartoon_perform) before anything is compared.
+    """
+    base = json.loads((Path(source) / ("performance.json" if perform else "speech.json")).read_text())
     film = (Path(source) / "speech-film.json").read_text()
+    solve = (lambda p: cartoon_perform.bake(Path(library), p)[0]) if perform else (lambda p: p)
     changes = {}
     for title in titles:
         for edit in EDITS:
             d = Path(out) / slug(title) / edit
             d.mkdir(parents=True, exist_ok=True)
-            p = edited(base, edit, title + suffix, library)
+            p = solve(edited(base, edit, title + suffix, library))
             cartoon.prepare(Path(library), p, 960, 540)  # refuses an invalid edit before anything is submitted
             (d / "speech.json").write_text(json.dumps(p, indent=1) + "\n")
             (d / "film.json").write_text(film)
+    solved = solve(base)
     for edit in EDITS:
-        changes[edit] = predicted(library, base, edited(base, edit, base["title"], library))
+        changes[edit] = predicted(library, solved, solve(edited(base, edit, base["title"], library)))
     return changes
 
 
@@ -197,8 +203,37 @@ def recovery_plan():
                  first=0, end=FRAMES, width=2560) for k in ("interrupt", "resume", "control")]
 
 
-def recovered(out, pins):
+def engine(out, pins):
+    """The engine head every receipt must carry: engine.json when the run pinned one, else the worker revision."""
+    path = Path(out) / "engine.json"
+    return read(path)["head"] if path.is_file() else pins["worker_revision"]
+
+
+def recovery_inputs(out, submitted=False):
+    """Match the recovery performances to the actual baseline. Only the nondrawn title may differ."""
+    def inputs(folder, state=None):
+        film = (folder / "film.json").read_bytes()
+        project = (folder / "speech.json").read_bytes()
+        if state is not None:
+            files = read(state)["spec"]["files"]
+            for name, data in (("film.json", film), ("speech.json", project)):
+                if hashlib.sha256(data).hexdigest() != files["project/" + name]:
+                    raise ValueError(f"{state.name}: {name} differs from the submitted file")
+        data = json.loads(project)
+        data.pop("title", None)
+        return film, data
+
+    base = inputs(out / "variants" / slug("F5 full") / "base", out / "full-thorvg-base.state")
+    root = out / "recovery"
+    for job in recovery_plan():
+        state = root / (job["key"] + ".state") if submitted else None
+        if inputs(root / slug(job["title"]) / "base", state) != base:
+            raise ValueError("recovery must use the same film and performance as the main trials; check --perform")
+
+
+def recovered(out, pins, head=None):
     """Check the cancelled attempt, partial cache reuse and an independent cold export."""
+    head = head or pins["worker_revision"]
     stopped, retry, fresh = (read(out / f"{j['key']}.state") for j in recovery_plan())
     if not (read(out / "tools.json") == pins and stopped["state"] == "cancelled"
             and stopped["worker"] == "worker-03" and retry["spec"] != fresh["spec"]
@@ -215,7 +250,7 @@ def recovered(out, pins):
                 and state["worker"] == attempt["worker"] == "worker-03"
                 and attempt["cartoon"] == dict(backend="thorvg", identity=pins["thorvg"])
                 and rec["cartoon_backend"] == "thorvg" and rec["cartoon"] == pins["thorvg"]
-                and rec["engine"]["head"] == pins["worker_revision"] and not rec["decoded"]["failures"]
+                and rec["engine"]["head"] == head and not rec["decoded"]["failures"]
                 and rec["decoded"]["video"][1:4] == [2560, 1440, FRAMES] and len(frames) == FRAMES
                 and hashlib.sha256((d / "frames.json").read_bytes()).hexdigest() == rec["frames_sha256"]
                 and hashlib.sha256((d / "movie.mp4").read_bytes()).hexdigest() == rec["mp4_sha256"]
@@ -294,6 +329,7 @@ def report(out, changes, library):
     out = Path(out)
     runs = {r["key"]: r for r in map(json.loads, (out / "runs.jsonl").read_text().splitlines())}
     pins = read(out / "tools.json")
+    head = engine(out, pins)
     checks, failures, gaps = {}, [], []
 
     def check(name, ok, detail=None):
@@ -320,7 +356,7 @@ def report(out, changes, library):
               and s["worker"] == a["worker"] == "worker-03" and len(s["attempts"]) == 1
               and a["cartoon"] == dict(backend=r["backend"], identity=pins[r["backend"]])
               and rec["cartoon_backend"] == r["backend"] and rec["cartoon"] == pins[r["backend"]]
-              and rec["engine"]["head"] == pins["worker_revision"] and not rec["decoded"]["failures"]
+              and rec["engine"]["head"] == head and not rec["decoded"]["failures"]
               and len(frames(key)) == r["end"] - r["first"] and rec["plan"]["settings"]["width"] == r["width"])
         check(f"job {key}: published on worker-03 with the pinned identity", ok)
         jobs[key] = dict(id=r["id"], backend=r["backend"], kind=r["kind"], edit=r["edit"], frames=[r["first"], r["end"]],
@@ -349,8 +385,9 @@ def report(out, changes, library):
         resumed = jobs[f"resume-{b}-base"]["reused_frames"]
         if b == "thorvg" and (out / "recovery").is_dir():
             root = out / "recovery"
+            recovery_inputs(out, submitted=True)
             check("thorvg: 1440p partial recovery equals an independent cold film",
-                  recovered(root, pins) and read(root / "resume/receipt.json")["range_pcm_sha256"]
+                  recovered(root, pins, head) and read(root / "resume/receipt.json")["range_pcm_sha256"]
                   == receipt("full-thorvg-base")["range_pcm_sha256"],
                   dict(reused=sum(s["reused_frames"] for s in read(root / "resume/timing.json")["shots"].values())))
         elif interrupted["state"] == "published":  # finished before the worker saw the cancel (up to ~10 s)
@@ -429,7 +466,7 @@ def report(out, changes, library):
                     reused_frames=sorted({j["reused_frames"] for j in rows}))
     mouth = {f: next(l["drawing"] for l in json.loads(state[f])["layers"] if l["id"] == "milo/mouth")
              for f in range(SHOTS["reply"][0], FRAMES)}
-    result = dict(revision=pins["worker_revision"], worker="worker-03", identities=pins, predicted=changes,
+    result = dict(revision=pins["worker_revision"], engine=head, worker="worker-03", identities=pins, predicted=changes,
                   closed_mouth=[f for f, d in mouth.items() if d.endswith("/mouth_a")], mouth=mouth,
                   failures=failures, gaps=gaps, checks=checks, timings=timings, jobs=jobs)
     (out / "report.json").write_text(json.dumps(result, indent=1) + "\n")
@@ -464,6 +501,9 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="evidence folder")
     ap.add_argument("--release", help="folder holding farm/.venv for the farm CLI")
     ap.add_argument("--trials", type=int, default=3)
+    ap.add_argument("--perform", action="store_true", help="variants from performance.json, each re-solved by Godot")
+    ap.add_argument("--engine", help="full engine commit every receipt must report, when the worker renders a "
+                                     "refreshed checkout rather than its advertised worker_revision")
     a = ap.parse_args(argv)
     out = Path(a.out)
     jobs = plan(a.trials)
@@ -471,7 +511,8 @@ def main(argv=None):
         titles = sorted({j["title"] for j in jobs})
         if (out / "runs.jsonl").exists():
             ap.error("use run to resume, or a fresh directory for new variants")
-        changes = variants(a.source, a.library, out / "variants", titles, suffix=f" {time.time_ns()}")
+        changes = variants(a.source, a.library, out / "variants", titles, suffix=f" {time.time_ns()}",
+                           perform=a.perform)
         (out / "predicted.json").write_text(json.dumps(changes) + "\n")
         print({k: span(v) for k, v in changes.items()})
     elif a.command == "plan":
@@ -480,6 +521,11 @@ def main(argv=None):
     elif a.command in ("run", "recovery"):
         if not a.release:
             ap.error("Farm jobs need --release")
+        if a.engine:
+            pinned = out / "engine.json"
+            if pinned.is_file() and read(pinned)["head"] != a.engine:
+                ap.error("this evidence folder pins another engine; start a new one")
+            pinned.write_text(json.dumps(dict(head=a.engine)) + "\n")
         if a.command == "run":
             Farm(a.release, a.library, out / "variants", out).run(jobs)
         else:
@@ -489,9 +535,12 @@ def main(argv=None):
             root = out / "recovery"
             jobs = recovery_plan()
             if not (root / "runs.jsonl").exists():
-                variants(a.source, a.library, root, {j["title"] for j in jobs}, suffix=f" {time.time_ns()}")
+                variants(a.source, a.library, root, {j["title"] for j in jobs}, suffix=f" {time.time_ns()}",
+                         perform=a.perform)
+            recovery_inputs(out)
             Farm(a.release, a.library, root, root).run(jobs, interrupt_after=5.0, expected_pins=pins)
-            if not recovered(root, pins):
+            recovery_inputs(out, submitted=True)
+            if not recovered(root, pins, engine(out, pins)):
                 sys.exit("ThorVG partial recovery not verified")
     else:
         r = report(out, read(out / "predicted.json"), a.library)
