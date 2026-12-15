@@ -1,0 +1,33 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "John Fricker (as Algernon), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 3, catalog 6346, 2012), Act II, https://archive.org/download/importanceofbeingearnest_1205_librivox/importanceofbeingearnest_2_wilde.mp3 (sha256 5cecaf649393883c72cc9e03ffcb45abab889c3fb971ac529c68350b1e159a47). Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 10:43.140-10:45.260, 48 kHz samples 30870720-30972480 (Algernon, answering Cecily's 'You are looking a little worse.'; only Algernon and Cecily are on stage)."
+ },
+ "speaker": "milo",
+ "script": "That is because I am hungry.",
+ "audio": "1.wav",
+ "audio_sha256": "e62f1a29152a873e1a5fda722dca46a712f5dc45a811121e4db6d270a33b39b8",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [0, "X"],
+   [14880, "B"],
+   [19680, "C"],
+   [23040, "B"],
+   [29760, "A"],
+   [33600, "C"],
+   [47040, "B"],
+   [50400, "C"],
+   [53760, "B"],
+   [57120, "C"],
+   [60480, "A"],
+   [64320, "C"],
+   [74400, "B"],
+   [91200, "X"]
+  ]
+ }
+}

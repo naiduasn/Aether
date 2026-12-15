@@ -1,0 +1,30 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "Arielle Lipshaw (as Cecily), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 3, catalog 6346, 2012), Act II, https://archive.org/download/importanceofbeingearnest_1205_librivox/importanceofbeingearnest_2_wilde.mp3 (sha256 5cecaf649393883c72cc9e03ffcb45abab889c3fb971ac529c68350b1e159a47). Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 42:05.200-42:07.200, 48 kHz samples 121209600-121305600 (Cecily, offering Gwendolen cake at tea)."
+ },
+ "speaker": "juniper",
+ "script": "Cake? Or bread and butter?",
+ "audio": "1.wav",
+ "audio_sha256": "a7665f8442d402efc017c2a614fb8868f0fa5d9734d41e87d658721b1d7892f9",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [0, "X"],
+   [13440, "C"],
+   [20160, "B"],
+   [40320, "E"],
+   [46080, "A"],
+   [50880, "B"],
+   [60960, "A"],
+   [64800, "C"],
+   [68160, "B"],
+   [71520, "E"],
+   [84960, "X"]
+  ]
+ }
+}

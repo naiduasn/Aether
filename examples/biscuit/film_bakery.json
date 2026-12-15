@@ -1,0 +1,1405 @@
+{
+ "cartoon": 1,
+ "title": "Tea-cake \u00b7 bakery",
+ "description": "1.3F-G. The bakery half of a 60-second two-location short on one source clock. Juniper offers tea-cake; Milo refuses it, spots the last muffin and she hands it across the counter. Dialogue, music and effects are shared with film_terrace.json through film_sound.json, so both halves carry the same full-length score.",
+ "fps": 24,
+ "sample_rate": 48000,
+ "duration_s": 60,
+ "time_unit": "source_frame",
+ "canvas": {
+  "width": 960,
+  "height": 540,
+  "background": "#f2dcb3"
+ },
+ "refs": {
+  "room": "sets/bakery@1",
+  "milo": "cast/milo@5",
+  "juniper": "cast/juniper@4",
+  "muffin_left": "props/muffin_left@1",
+  "muffin_right": "props/muffin_right@1",
+  "muffin_left_bite_1": "props/muffin_left_bite_1@1",
+  "muffin_left_bite_2": "props/muffin_left_bite_2@1",
+  "muffin_right_bite_1": "props/muffin_right_bite_1@1",
+  "muffin_right_bite_2": "props/muffin_right_bite_2@1",
+  "teacake_plate": "props/teacake_plate@1",
+  "teacake": "props/teacake@1",
+  "teacake_bite": "props/teacake_bite@1",
+  "juniper_cake": "dialogue/juniper_cake@1",
+  "milo_tea_cake": "dialogue/milo_tea_cake@1",
+  "milo_one_left": "dialogue/milo_one_left@1",
+  "juniper_couldnt": "dialogue/juniper_couldnt@1",
+  "juniper_oh_no": "dialogue/juniper_oh_no@1",
+  "juniper_look_happy": "dialogue/juniper_look_happy@1",
+  "milo_hungry": "dialogue/milo_hungry@1",
+  "juniper_so_glad": "dialogue/juniper_so_glad@1"
+ },
+ "props": {
+  "muffin_left": "room.stand",
+  "muffin_right": "room.stand",
+  "muffin_left_bite_1": "room.stand",
+  "muffin_left_bite_2": "room.stand",
+  "muffin_right_bite_1": "room.stand",
+  "muffin_right_bite_2": "room.stand",
+  "teacake_plate": "room.plate_spot",
+  "teacake": "room.plate_spot",
+  "teacake_bite": "room.plate_spot"
+ },
+ "camera": [
+  {
+   "at": 0,
+   "center": [
+    480,
+    290
+   ],
+   "zoom": 1.0
+  },
+  {
+   "at": "cut_offer",
+   "center": [
+    592,
+    356
+   ],
+   "zoom": 2.0
+  },
+  {
+   "at": "cut_close_j",
+   "center": [
+    636,
+    334
+   ],
+   "zoom": 3.0
+  },
+  {
+   "at": "cut_hand",
+   "center": [
+    590,
+    350
+   ],
+   "zoom": 2.2
+  },
+  {
+   "at": "cut_terrace",
+   "center": [
+    480,
+    290
+   ],
+   "zoom": 1.0
+  }
+ ],
+ "attachments": [
+  {
+   "prop": "teacake_plate",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "lift_plate"
+  },
+  {
+   "prop": "teacake",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "lift_plate"
+  },
+  {
+   "prop": "teacake_bite",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "lift_plate"
+  },
+  {
+   "prop": "teacake_plate",
+   "from": "juniper.paw_l",
+   "to": "room.plate_spot",
+   "at": "plate_down"
+  },
+  {
+   "prop": "teacake",
+   "from": "juniper.paw_l",
+   "to": "room.plate_spot",
+   "at": "plate_down"
+  },
+  {
+   "prop": "teacake_bite",
+   "from": "juniper.paw_l",
+   "to": "room.plate_spot",
+   "at": "plate_down"
+  },
+  {
+   "prop": "muffin_left",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_right",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_left_bite_1",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_left_bite_2",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_right_bite_1",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_right_bite_2",
+   "from": "room.stand",
+   "to": "juniper.paw_l",
+   "at": "muffin_up"
+  },
+  {
+   "prop": "muffin_left",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "muffin_right",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "muffin_left_bite_1",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "muffin_left_bite_2",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "muffin_right_bite_1",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "muffin_right_bite_2",
+   "from": "juniper.paw_l",
+   "to": "milo.paw_l",
+   "at": "transfer_b"
+  },
+  {
+   "prop": "teacake_plate",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "plate_up"
+  },
+  {
+   "prop": "teacake",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "plate_up"
+  },
+  {
+   "prop": "teacake_bite",
+   "from": "room.plate_spot",
+   "to": "juniper.paw_l",
+   "at": "plate_up"
+  }
+ ],
+ "actions": [
+  {
+   "actor": "milo",
+   "at": 0,
+   "pose": "stand",
+   "joints": {
+    "root": {
+     "x": 136,
+     "y": 470
+    }
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 0,
+   "breath": {
+    "angle": 0.5,
+    "every": 60
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 1,
+   "walk": {
+    "to_x": 526,
+    "every": 8,
+    "sync": [
+     "m_step_1",
+     "m_step_2",
+     "m_step_3",
+     "m_step_4",
+     "m_step_5",
+     "milo_stop"
+    ]
+   },
+   "until": "milo_stop"
+  },
+  {
+   "actor": "milo",
+   "at": 44,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 60,
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 3,
+    "frames": 8
+   },
+   "until": 116
+  },
+  {
+   "actor": "milo",
+   "at": 104,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 0,
+   "pose": "stand",
+   "joints": {
+    "root": {
+     "x": 742,
+     "y": 470
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_down"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 0,
+   "breath": {
+    "angle": 0.6,
+    "every": 52
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 4,
+   "walk": {
+    "to_x": 652,
+    "every": 9,
+    "sync": [
+     "juniper_stop"
+    ]
+   },
+   "until": "juniper_stop"
+  },
+  {
+   "actor": "juniper",
+   "at": 8,
+   "joints": {
+    "ear_l": {
+     "angle": 12,
+     "y": -6
+    },
+    "ear_r": {
+     "angle": -12,
+     "y": -6
+    }
+   },
+   "frames": 4,
+   "ease": "back_out"
+  },
+  {
+   "actor": "juniper",
+   "at": "look_up",
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 3,
+    "frames": 8
+   },
+   "until": 120
+  },
+  {
+   "actor": "juniper",
+   "at": 46,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 46,
+   "joints": {
+    "brow": {
+     "y": -3
+    },
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 70,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 108,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 122,
+   "joints": {
+    "body": {
+     "angle": -4
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 124,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "room.plate_spot",
+     "offset": [
+      0,
+      -6
+     ]
+    },
+    {
+     "socket": "room.plate_spot",
+     "offset": [
+      2,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": "lift_plate",
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     612,
+     372
+    ],
+    [
+     596,
+     376
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": "lift_plate",
+   "joints": {
+    "body": {
+     "angle": -8
+    },
+    "head": {
+     "angle": -4
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 136,
+   "drawings": {
+    "mouth": "mouth_rest"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 138,
+   "joints": {
+    "brow": {
+     "y": -5
+    }
+   },
+   "frames": 4,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 120,
+   "gaze": {
+    "target": {
+     "prop": "teacake"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": "sniff"
+  },
+  {
+   "actor": "milo",
+   "at": 124,
+   "joints": {
+    "brow": {
+     "y": -2
+    }
+   },
+   "frames": 4,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": "sniff",
+   "joints": {
+    "body": {
+     "angle": 4
+    },
+    "ear_l": {
+     "angle": -4
+    },
+    "ear_r": {
+     "angle": -4
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": "sniff",
+   "joints": {
+    "head": {
+     "angle": 6
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": "sniff",
+   "drawings": {
+    "eyes": "eyes_half"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 172,
+   "drawings": {
+    "eyes": "eyes_front"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 174,
+   "joints": {
+    "body": {
+     "angle": -2
+    },
+    "head": {
+     "angle": -3
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 176,
+   "joints": {
+    "brow": {
+     "y": 1,
+     "angle": 10
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 186,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     566,
+     362
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 186,
+   "joints": {
+    "ear_l": {
+     "angle": -14,
+     "y": 3
+    },
+    "ear_r": {
+     "angle": -8,
+     "y": 3
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 230,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     556,
+     392
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 232,
+   "joints": {
+    "brow": {
+     "y": 0,
+     "angle": 0
+    },
+    "head": {
+     "angle": 0
+    },
+    "body": {
+     "angle": 0
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": "droop",
+   "joints": {
+    "ear_l": {
+     "angle": -16,
+     "y": 4
+    },
+    "ear_r": {
+     "angle": 16,
+     "y": 4
+    },
+    "brow": {
+     "y": 1,
+     "angle": -12
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": "droop",
+   "drawings": {
+    "mouth": "mouth_closed"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 248,
+   "joints": {
+    "body": {
+     "angle": -2
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 250,
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "room.plate_spot",
+     "offset": [
+      0,
+      -4
+     ]
+    },
+    {
+     "socket": "room.plate_spot"
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 260,
+   "blink": 4
+  },
+  {
+   "actor": "juniper",
+   "at": 268,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     646,
+     392
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": "spot",
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 3,
+    "frames": 8
+   },
+   "until": 300
+  },
+  {
+   "actor": "milo",
+   "at": 274,
+   "pose": "ears_up",
+   "frames": 4,
+   "ease": "back_out"
+  },
+  {
+   "actor": "milo",
+   "at": 274,
+   "joints": {
+    "brow": {
+     "y": -5
+    }
+   },
+   "frames": 4,
+   "ease": "back_out"
+  },
+  {
+   "actor": "milo",
+   "at": 286,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     574,
+     366
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 308,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     556,
+     392
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 308,
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 8
+   },
+   "until": 384
+  },
+  {
+   "actor": "milo",
+   "at": 318,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 302,
+   "joints": {
+    "brow": {
+     "y": -2
+    },
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 280,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 2,
+    "frames": 6
+   },
+   "until": 330
+  },
+  {
+   "actor": "juniper",
+   "at": 330,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 1,
+    "frames": 5
+   },
+   "until": 344
+  },
+  {
+   "actor": "juniper",
+   "at": 344,
+   "gaze": {
+    "target": {
+     "prop": "muffin_left"
+    },
+    "lead": 1,
+    "frames": 4
+   },
+   "until": 356
+  },
+  {
+   "actor": "juniper",
+   "at": 356,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 1,
+    "frames": 5
+   },
+   "until": 384
+  },
+  {
+   "actor": "juniper",
+   "at": 338,
+   "joints": {
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    },
+    "brow": {
+     "y": -3,
+     "angle": 0
+    }
+   },
+   "frames": 8,
+   "ease": "back_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 340,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "juniper",
+   "at": 348,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 352,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "room.stand",
+     "offset": [
+      2,
+      -8
+     ]
+    },
+    {
+     "socket": "room.stand",
+     "offset": [
+      2,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 352,
+   "joints": {
+    "body": {
+     "angle": -6
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 368,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     610,
+     352
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 384,
+   "joints": {
+    "body": {
+     "angle": -6
+    },
+    "head": {
+     "angle": -4
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 386,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     598,
+     368
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 392,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_out",
+   "path": [
+    [
+     578,
+     372
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 392,
+   "joints": {
+    "body": {
+     "angle": 4
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 404,
+   "joints": {
+    "body": {
+     "angle": 7
+    },
+    "head": {
+     "angle": 3
+    },
+    "arm_l": {
+     "x": 6
+    },
+    "brow": {
+     "y": -4
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 404,
+   "drawings": {
+    "eyes": "eyes_wide"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 404,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     582,
+     370
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 412,
+   "joints": {
+    "body": {
+     "angle": -9
+    },
+    "arm_l": {
+     "x": -6
+    },
+    "brow": {
+     "y": -5
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 412,
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     588,
+     371
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 422,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "juniper.paw_l",
+     "at": "transfer_b",
+     "offset": [
+      -8,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 436,
+   "ik": "arm_l",
+   "frames": 10,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     636,
+     392
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 436,
+   "joints": {
+    "body": {
+     "angle": -3
+    },
+    "head": {
+     "angle": 0
+    },
+    "arm_l": {
+     "x": 0
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 438,
+   "ik": "arm_l",
+   "frames": 14,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     560,
+     386
+    ]
+   ]
+  },
+  {
+   "actor": "milo",
+   "at": 438,
+   "joints": {
+    "body": {
+     "angle": 0
+    },
+    "head": {
+     "angle": 0
+    },
+    "arm_l": {
+     "x": 0
+    }
+   },
+   "frames": 12,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 444,
+   "drawings": {
+    "eyes": "eyes_front",
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 446,
+   "pose": "ears_up",
+   "frames": 4,
+   "ease": "back_out"
+  },
+  {
+   "actor": "milo",
+   "at": 446,
+   "joints": {
+    "brow": {
+     "y": -3
+    }
+   },
+   "frames": 4,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "milo",
+   "at": 462,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 480,
+   "joints": {
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 456,
+   "blink": 3
+  },
+  {
+   "actor": "juniper",
+   "at": 470,
+   "joints": {
+    "brow": {
+     "y": -2
+    }
+   },
+   "frames": 6,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 500,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    {
+     "socket": "room.plate_spot",
+     "offset": [
+      0,
+      -5
+     ]
+    },
+    {
+     "socket": "room.plate_spot"
+    }
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": 500,
+   "joints": {
+    "body": {
+     "angle": -5
+    }
+   },
+   "frames": 10,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 518,
+   "ik": "arm_l",
+   "frames": 12,
+   "ease": "sine_in_out",
+   "path": [
+    [
+     630,
+     376
+    ]
+   ]
+  },
+  {
+   "actor": "juniper",
+   "at": "window",
+   "gaze": {
+    "target": [
+     555,
+     150
+    ],
+    "lead": 2,
+    "frames": 8
+   },
+   "until": 576
+  },
+  {
+   "actor": "milo",
+   "at": 536,
+   "gaze": {
+    "target": [
+     555,
+     150
+    ],
+    "lead": 3,
+    "frames": 8
+   },
+   "until": 584
+  },
+  {
+   "actor": "milo",
+   "at": 548,
+   "drawings": {
+    "mouth": "mouth_smile"
+   }
+  },
+  {
+   "actor": "milo",
+   "at": 550,
+   "pose": "ears_up",
+   "frames": 4,
+   "ease": "back_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 572,
+   "joints": {
+    "body": {
+     "angle": -2
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  },
+  {
+   "actor": "juniper",
+   "at": 576,
+   "gaze": {
+    "target": {
+     "part": "milo.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 8
+   },
+   "until": 624
+  },
+  {
+   "actor": "milo",
+   "at": 584,
+   "gaze": {
+    "target": {
+     "part": "juniper.head",
+     "offset": [
+      0,
+      -30
+     ]
+    },
+    "lead": 2,
+    "frames": 8
+   },
+   "until": 624
+  },
+  {
+   "actor": "juniper",
+   "at": 594,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 600,
+   "blink": 3
+  },
+  {
+   "actor": "milo",
+   "at": 590,
+   "joints": {
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    }
+   },
+   "frames": 8,
+   "ease": "sine_in_out"
+  }
+ ],
+ "cues": {
+  "bell": 1,
+  "milo_stop": 97,
+  "juniper_stop": 40,
+  "look_up": 30,
+  "cut_offer": 120,
+  "lift_plate": 134,
+  "cake": 140,
+  "sniff": 160,
+  "tea_cake": 194,
+  "droop": 248,
+  "plate_down": 266,
+  "spot": 270,
+  "one_left": 280,
+  "cut_close_j": 312,
+  "muffin_up": 366,
+  "cut_hand": 384,
+  "transfer_b": 434,
+  "plate_up": 516,
+  "window": 530,
+  "cut_terrace": 624,
+  "milo_t_stop": 746,
+  "juniper_t_stop": 704,
+  "plate_table": 720,
+  "cut_two": 756,
+  "offer_t": 760,
+  "couldnt": 772,
+  "insist": 814,
+  "transfer_t": 834,
+  "back": 850,
+  "slip": 870,
+  "oh_no": 874,
+  "cut_low": 912,
+  "each_other": 924,
+  "decide": 990,
+  "cut_recover": 1008,
+  "crouch": 1000,
+  "pickup_floor": 1030,
+  "rise": 1036,
+  "dust": 1050,
+  "share": 1074,
+  "look_happy": 1086,
+  "bite_j": 1130,
+  "bite_m": 1150,
+  "cut_gobble": 1200,
+  "gobble": 1214,
+  "set_down": 1226,
+  "consider": 1236,
+  "take": 1290,
+  "cut_payoff": 1296,
+  "bite_t": 1314,
+  "brow": 1322,
+  "brow_sting": 1322,
+  "caught": 1338,
+  "hungry": 1346,
+  "so_glad": 1402,
+  "m_step_1": 17,
+  "m_step_2": 33,
+  "m_step_3": 49,
+  "m_step_4": 65,
+  "m_step_5": 81,
+  "mt_1": 650,
+  "mt_2": 674,
+  "mt_3": 698,
+  "mt_4": 714,
+  "mt_5": 730,
+  "jt_1": 668,
+  "jt_2": 686
+ }
+}

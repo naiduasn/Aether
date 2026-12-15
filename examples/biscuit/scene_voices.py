@@ -1,4 +1,4 @@
-"""Rebuild the voice WAVs of "One muffin left" (scene.json) from public LibriVox recordings, byte for byte.
+"""Rebuild the voice WAVs of "One muffin left" (scene.json) and "Tea-cake" (film_*.json) from public LibriVox recordings, byte for byte.
 
     python3 examples/biscuit/scene_voices.py LIBRARY [--sources DIR]
 
@@ -50,6 +50,15 @@ CLIPS = {
                          "60509fab8874128f8770741ff43f5bd68d3b76ee74446ec96684ee5322c63c1f"),
     ("juniper_so_glad", 1): ("v3_act2.mp3", 87907920, 87976560, "I am so glad.",
                              "31667a618927acb5a22ac7d613d96352c0b524599b3fec273d4448881ad41c76"),
+    # 1.3F-G "Tea-cake". Speakers checked against Wilde's text: Cecily offers Gwendolen cake (Act II tea scene);
+    # Algernon: "I wish you would have tea-cake instead. I don't like tea-cake."; Algernon to Cecily: "That is
+    # because I am hungry." (only Algernon and Cecily are on stage). Each range starts and ends in silence.
+    ("juniper_cake", 1): ("v3_act2.mp3", 121209600, 121305600, "Cake? Or bread and butter?",
+                          "a7665f8442d402efc017c2a614fb8868f0fa5d9734d41e87d658721b1d7892f9"),
+    ("milo_tea_cake", 1): ("v3_act2.mp3", 144710400, 144808320, "I don't like tea-cake.",
+                           "89cd367967fed26030ea178f9540bebd080e7e474cd2c0ae48e764525eaeffab"),
+    ("milo_hungry", 1): ("v3_act2.mp3", 30870720, 30972480, "That is because I am hungry.",
+                         "e62f1a29152a873e1a5fda722dca46a712f5dc45a811121e4db6d270a33b39b8"),
 }
 
 

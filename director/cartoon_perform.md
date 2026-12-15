@@ -380,3 +380,151 @@ AETHER_SCENE_LIBRARY="$OUT/library" uv run --frozen --project resonance python -
 ```
 
 Submit `$OUT/v/base/film.json` (full, `--outputs stems`), a copy with a different title (fresh), `--frames 480:530` (the seek across the cut at 502), `$OUT/v/replace/film.json` (full, stems) and the base at `--width 1920`. Run each through the Farm CLI one at a time, with `--worker worker-03 --backend thorvg --backend-identity "$THORVG" --priority -10`. Fetch into `$OUT/remote/KEY` (with `--stems` where requested). Write each job's line to `$OUT/remote/runs.jsonl` and worker-03's `farm workers --json` entry to `$OUT/remote/tools.json`. Copy `predicted.json` into `$OUT`, keep each job's Farm `status` JSON as `$OUT/KEY.state.json`, then run `scene_check.py report "$OUT" --library "$OUT/library" --engine-head <the engine commit worker-03 runs>`. The report refuses to run without the base, fresh, seek and replace evidence.
+
+## 1.3F–G · Tea-cake
+
+"Tea-cake" is an original 60-second, two-location short that continues Milo and Juniper from [One muffin left](#13ce--one-muffin-left). It runs 1,440 frames at 24 fps, with 2,880,000 samples per channel at 48 kHz, and it is delivered at 1920×1080. Two performances, [`film_bakery.json`](../examples/biscuit/film_bakery.json) and [`film_terrace.json`](../examples/biscuit/film_terrace.json), share one sound plan, [`film_sound.json`](../examples/biscuit/film_sound.json). [`film_check.py`](../examples/biscuit/film_check.py) bakes both halves, then cuts them into ten shots on one source clock:
+
+| Set | Shots |
+| --- | --- |
+| Bakery | wide [0, 120), offer [120, 312), close [312, 384), handoff [384, 624) |
+| Terrace | terrace [624, 756), two [756, 912), low [912, 1008), recover [1008, 1200), gobble [1200, 1296), payoff [1296, 1440) |
+
+**Story.**
+- **Bakery.** The shop bell rings. Milo walks up to the counter. Juniper lifts a plate of tea-cakes: *"Cake? Or bread and butter?"* Milo droops: *"I don't like tea-cake."* She sets the plate down and he spots the stand: *"There is still one muffin left."* In close-up, she lifts the muffin and hands it across the counter. She picks the plate up again.
+- **Terrace.** The film cuts to the garden terrace behind the shop. Juniper carries the plate out and sets it on the bistro table while Milo walks in. He offers her the muffin: *"Oh, I couldn't possibly."* He insists. The handoff slips and the muffin falls under Godot physics: *"Oh, no."* A low shot holds four silent seconds as they look down, then at each other.
+- **Sharing.** Milo picks the muffin up, dusts it and snaps it in half to share: *"Do look happy."* They each take a bite. He takes a big second bite, chews, and sets the rest beside the tea-cakes. His look goes from the tea-cakes to Juniper and back, the change of heart reading on mute. Then he takes one.
+- **Payoff.** He bites the tea-cake. Juniper's eyebrow goes up and he freezes, caught: *"That is because I am hungry."* *"I am so glad."*
+
+**Sets, props and cast.** [`film_art.py`](../examples/biscuit/film_art.py) generates the new original CC0 art deterministically:
+- **Sets.** `sets/bakery@1` has wallpaper, loaf shelves, a window, a chalkboard, two doors and a counter part that hides whoever stands behind it. `sets/terrace@1` has sky, trees, a picket fence, the bakery's back wall with an open door, flagstones and a bistro table.
+- **Props.** `teacake_plate@1`, `teacake@1` and `teacake_bite@1`.
+- **Cast.** `cast/milo@5` and `cast/juniper@4` keep the art of @4 and @3: Milo the otter, and Juniper the red squirrel with her teal scarf. Each adds one `brow` part (z 6.1) for listening, worry and the raised eyebrow.
+- **Earlier versions.** The generator refuses to change any existing file, so earlier rigs and sets stay byte-identical.
+
+**Voices and lip sync.**
+- **Source and readers.** The voices are temporary, from the same LibriVox dramatic reading of Wilde's *The Importance of Being Earnest*, version 3, Act II, as 1.3C–E. Milo is John Fricker's Algernon and Juniper is Arielle Lipshaw's Cecily.
+- **New lines.** Three new ranges are pinned in [`scene_voices.py`](../examples/biscuit/scene_voices.py): `juniper_cake@1`, `milo_tea_cake@1` and `milo_hungry@1`. Each speaker was checked against Wilde's text. "I don't like tea-cake" and "That is because I am hungry" are both Algernon's. The second is spoken when only Algernon and Cecily are on stage. "Cake or bread and butter?" is Cecily's, and its F0 (about 305 Hz) matches her other lines.
+- **Reused lines.** The five other lines are reused from 1.3C–E.
+- **Rights.** As before, the recordings are public domain in the USA only.
+- **Lip sync.** Rhubarb 1.14.0, built for arm64 from its source, reproduced the stored cues of three existing lines exactly before it cued the new ones.
+
+**Sound.** One plan serves both halves, so every shot plays the same full-length mastered bus and the score carries across the change of set without a seam. The music uses the [`tune`](cartoon.md#music) instrument from #57:
+- **Bakery.** An F-major theme on pluck, bass and mallet pad runs 0–612. A rising sting marks the cut to the terrace.
+- **Terrace.** A brighter C-major theme runs 648–864.
+- **The slip.** A tumbling figure plays at the slip. Then the score stops, so the reaction has a quiet beat from about 890 to 1000.
+- **Recovery and payoff.** A recovery theme runs 1000–1196. The music then rests through the gobble and the tea-cake, apart from a dry two-note comment on the raised eyebrow (1322–1344). It is silent under "hungry" and returns as a small cadence under the last line (from 1404).
+- **Ducking.** Melody, bass and pad all duck under every line.
+- **Juniper's level.** Juniper's recordings sit about 5 dB under Milo's, so her lines carry +3 to +6 dB of `gain_db`, with peaks still below -2 dBFS.
+- **Event and note windows.** Every note starts inside its event's frame window. Events are centered and note pans stay within [-1, 1].
+- **Effects and ambience.** Effects are Foley footsteps, taps, the land and bounce on Godot's impact frames, a snap, bites, chews and a crunch. A tuned shop bell rings at frame 1. Ambience is a room tone in the bakery and garden air on the terrace.
+
+**Captions.**
+- **Files.** [`film.srt`](../examples/biscuit/film.srt) and [`film.vtt`](../examples/biscuit/film.vtt) are sidecar captions, generated from the bake. They carry speaker labels, sound descriptions and music notes.
+- **Timing.** A cue that would overlap the next one shares a two-line caption instead, so nothing flashes by.
+- **Master.** The master itself stays clean. Burn-in or a selectable in-file track would need a Farm or Director change, and local muxing is out of scope.
+
+### Measured before rendering
+
+Pinned Godot 4.7.1, headless, no drawing (`film_check.py build --metrics`). Both halves bake in about 90 seconds:
+- **Owners and handoffs.** Every prop had one owner on every frame. In the bakery the plate goes to Juniper at 134, back to the counter at 266 and up again at 516. The muffin halves come off the stand at 366 and pass to Milo at 434. On the terrace they pass back at 834, then to the fall carrier at 870. He picks them up at 1030 and shares one half at 1074. The remainder goes onto the table at 1226 and the tea-cake into his paw at 1290.
+- **Fall.** The release at 870 was continuous. The muffin landed at 878 (630 units/s) and bounced at 883, with maximum penetration 0.179. It came to rest at frame 885.
+- **Feet and heads.** Planted ankles drifted at most 0.015 units. `head_clash` was empty in both halves. Arm reach missed by at most 6.6 units, during the slip itself.
+- **Bites.** Every bitten piece lay inside the eater's head at its bite frame. The interior scores were 0.798, 0.188, 0.298 and 0.377. A whole muffin half cannot fit inside Milo's head, so he sets the rest down instead of gobbling it.
+- **Edit isolation.** The eyebrow and its music sting use separate cues (`brow` and `brow_sting`) on the same frame. Holding the eyebrow 12 frames later moves picture only.
+
+### Remote check
+
+Worker-03 rendered the baked film with worker release `04c9bdc` and ThorVG `a6c135d9…`. The parent approved that identity: #57 changed the identity input, `cartoon.py`, so the earlier `fd5b8d95…` no longer applies. The engine was `82573c1`, the `main` that Farm pinned at submission. That commit changes Farm only relative to `590edf0` and leaves Director untouched.
+
+Every job ran serially at priority -10, behind the same gates:
+- the farm idle
+- worker-03 online with the approved identity
+- `main` unchanged
+- free disk of at least twice the raw frame bytes plus 3 GiB
+
+| Export | Resolution | Worker render phase | Submit through publish | Fetch |
+| --- | --- | ---: | ---: | ---: |
+| Base with stems | 960×540 | 15.33 s | 72.54 s | 4.94 s (1.39 GB) |
+| Fresh picture keys | 960×540 | 17.57 s | 23.56 s | 0.42 s |
+| Frames [600, 660) | 960×540 | 6.12 s | 18.14 s | 0.40 s |
+| Eyebrow +12 frames | 960×540 | 13.64 s | 29.18 s | 0.45 s |
+| Full HD | 1920×1080 | 34.61 s | 50.71 s | 0.41 s |
+| HD, cold keys, cancelled | 1920×1080 | 13.7 s, then cancelled | — | — |
+| HD, the same job resubmitted | 1920×1080 | 34.38 s | 45.06 s | 0.42 s |
+
+These are single runs.
+
+All 23 [evidence checks](../examples/biscuit/film_check.py) passed:
+- **Format.** 1,440 frames and 2,880,000 samples per channel.
+- **Determinism.** The fresh export reused zero frames and matched the base raw frames, MP4 (`44e002ab…`) and PCM. The seek across the location cut matched the corresponding base frames and PCM slice.
+- **Score.** All ten shots carried the same full-length bus, which reproduced the PCM receipt. That is one score across both sets.
+- **Cuts.** Each cut changed the decoded picture by a mean absolute 38–64, against an in-shot 99th percentile of 2.8. The largest in-shot step was 3.8.
+- **Speech timing.** Every line started on its scheduled sample.
+- **Music and quiet.** The music stem sat at -34 dB in the bakery and -33 dB on the terrace. It was silent from 906 to 996, as was the dialogue.
+- **Balance.** Dialogue sat 14–23 dB over the music for each line's full length, wherever music played under it. There is no music under "hungry". The decoded channels were within 0.2 dB of each other.
+- **Captions.** Every spoken line was on screen from its scheduled onset.
+- **Edit isolation.** The eyebrow edit changed only frames 1322–1340 (19 frames) and left the PCM identical.
+- **Recovery.** The cold-key HD job was cancelled after 13.7 s. Its resubmission reused 1,200 finished frames, and the result was byte-identical to the base HD (`bac1601f…`, 11.3 MB).
+
+Whisper base, run on the decoded HD audio with every stem mixed, recognized 32 of 35 script words. Its only misses were "happy" (heard as "at") and "I am" (heard as "I'm"). The first round of the same suite failed one real check: Juniper's lines sat only 6–9 dB over the music. Her recordings are about 5 dB quieter than Milo's, and only the melody had ducked. The mix fixes above brought that to 14–23 dB. The parent's look and an accidental duplicate look were byte-identical.
+
+An independent check (Claude Sonnet 5.5), run on the fetched files, reproduced the stream facts, the frame and audio hashes, the isolation and the 32-of-35 recognition. It confirmed the speakers by pitch: Milo 113–159 Hz, Juniper 215–336 Hz. It also raised these points:
+- **A caption shown too early.** A merged caption put Milo's "hungry" line on screen 1.65 s before he spoke. Sound notes now give way to a following line whenever they can still show for a second, so the line starts on time.
+- **A meaningless margin.** The "dialogue over music" margin was undefined where no music plays. The report now says "no music" instead.
+- **Breath before speech.** Several clips begin with up to 0.44 s of quiet breath, so audible speech starts after the scheduled sample.
+- **A hard trim.** The reused "Do look happy" clip ends hard on "-py".
+- **Creative notes (not fixed).** The two creative notes below are left for review.
+
+**Labor and resources.** This session ran from 20:40 to 22:05 IST on 15 December 2026, about 85 minutes elapsed, with one agent plus two helper agents. The time also covers the engine PR #57 (music) and waits for two worker repairs.
+- **Picture retakes.** The bake was rebuilt about 15 times to fix gaze conflicts, reach, head clashes, bite cover and the set-down.
+- **Worker jobs.** 16 jobs ran on the worker:
+  - one failed on a dirty worker checkout
+  - two identical looks
+  - two full rounds of the suite: the second after the mix fix, with one cancel each
+- **Worker time.** About 2 minutes of render phase per suite round.
+- **Disk.** Free space on worker-03 fell from 126.4 GB to 84.7 GB over the session, mostly cached frames. Local scratch peaked at about 1.7 GB, of which 1.3 GB is the base stems.
+
+**Interruptions.**
+- Compiled modules disappeared from three Python environments on this Mac during the session: the release's Farm CLI venv, a private copy of it, and the worktree's Resonance venv. Each was reinstalled from the uv cache. The running coordinator was unaffected.
+- A session restart interrupted the second suite. Its running base job was fetched by hand instead of being resubmitted.
+
+### Limits
+
+- **Voice rights.** The voices are US public domain only and are a working cast. Final casting, worldwide rights and normal-speed creative approval are still open.
+- **Captions.** Captions are sidecar files only. No caption track is muxed in and there is no burned-in version.
+- **Collision and bites.** Collision is floor-only. The bite trick depends on the eater's head covering the piece. It is checked at the bite frames, not solved.
+- **Intelligibility.** Speech recognition was Whisper base on the decoded mix. It is a proxy, not a listening test. Whisper heard "I am so glad" as "I'm so glad"; the caption keeps the script's wording.
+- **Creative review.**
+  - **The eyebrow.** Juniper's raised eyebrow is timed correctly but subtle. Her brow sits high between the ears and can read as a forehead mark.
+  - **Her design.** At a glance Juniper's pointed ears and narrow muzzle read as a fox. Only her tail says squirrel. That design is inherited from 1.3B.
+  - **Milo's mouth.** His mouth dash can look detached while he chews (about 1228–1244).
+  - **Next step.** These are candidates for the normal-speed review, not fixed here.
+
+### Reproduce
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+OUT=$(mktemp -d "$HOME/.aether/verification/film.XXXXXXXX")
+cp -R examples/biscuit/library "$OUT/library"
+python3 examples/biscuit/scene_voices.py "$OUT/library" --sources "$OUT/sources"   # downloads, then writes the pinned WAVs
+python3 examples/biscuit/film_art.py "$OUT/library"                               # refuses to change existing art
+uv run --frozen --project resonance python -B examples/biscuit/film_check.py build "$OUT/library" "$OUT/bake" --metrics
+uv run --frozen --project resonance python -B examples/biscuit/film_check.py variants "$OUT/library" "$OUT/bake"
+uv run --frozen --project resonance python -B examples/biscuit/film_check.py captions "$OUT/bake/terrace.json" examples/biscuit/film --library "$OUT/library"
+uv run --frozen --project resonance python -B -m unittest tests.test_cartoon_film -v
+```
+
+Submit each job through the Farm CLI, one at a time, with `--worker worker-03 --backend thorvg --backend-identity "$THORVG" --priority -10`:
+- `$OUT/bake/film.json`, full, with `--outputs stems` (base)
+- `$OUT/bake/v/fresh/film.json`, full (fresh)
+- the base with `--frames 600:660` (a seek across the location cut)
+- `$OUT/bake/v/brow/film.json`, full (brow)
+- the base at `--width 1920` (hd)
+- the fresh variant at 1920, cancelled mid-render and then resubmitted (hd_fresh)
+
+Fetch each into `$OUT/remote/KEY`, with `--stems` for base. Append each job's line to `$OUT/remote/runs.jsonl`, keep its `status` JSON as `$OUT/check/KEY.state.json`, and save the cancelled job's status as `$OUT/check/hd_cut.state.json`. Write worker-03's `farm workers --json` entry to `$OUT/remote/tools.json`, copy `$OUT/bake/terrace.json` to `$OUT/terrace.json`, then run:
+
+```sh
+uv run --frozen --project resonance python -B examples/biscuit/film_check.py report "$OUT" --library "$OUT/library" --engine-head <engine commit>
+```
