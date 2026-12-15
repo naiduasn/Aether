@@ -83,4 +83,5 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 
 - The dialogue WAVs are **synthetic test fixtures** made by [synth.py](../examples/biscuit/synth.py), not recordings. A short rights-cleared recorded line remains a pending check. Mouth cues are hand-authored, and Rhubarb arrives in F3.
 - The synthetic renderer proves timing, ownership and order. It does not judge the look. It is point-sampled, CPU-only and has no anti-aliasing. A 960 × 540 export of 360 frames takes about 15 seconds on an M-series Mac, including H.264.
+- `--instruments`, `--samples` and `--shutter` have no effect on cartoon shots. Receipts record `library_commit` as the Library folder's git HEAD, so `--expect` across a restored folder differs only in that field. Compare `rgba_sha256`, `range_pcm_sha256`, `frames.json` and `sources` instead.
 - No Godot, ThorVG, Studio, farm bundle or GPU path yet. Farm bundles do not carry cartoon Libraries until F4. A cartoon project needs `--aspect` that matches its canvas. `--seeks` and `--instruments` do not apply.

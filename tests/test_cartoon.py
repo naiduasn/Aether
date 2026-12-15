@@ -201,6 +201,9 @@ class Contract(unittest.TestCase):
         self.refused(edit(lambda q: q["sounds"][0].update(stem="bogus")), "a stem in")
         self.refused(edit(lambda q: q["sounds"][0].update(args=[])), "an args object")
         self.refused(edit(lambda q: q["actions"][0].update(at=[])), "lies outside")
+        self.refused(edit(lambda q: q["sounds"][1]["args"].update(bogus=1)), "impact takes no ['bogus']")
+        self.refused(edit(lambda q: q["dialogue"][0].update(pan=5)), "pan must lie in [-1, 1]")
+        self.refused(edit(lambda q: q["sounds"][2].update(id="step_1")), "duplicate sound id 'step_1'")
 
         lib = self.tmp / "lib"
         shutil.copytree(LIB, lib)
@@ -252,6 +255,7 @@ class Contract(unittest.TestCase):
         (dest / "props/biscuit/1.json").write_text("{}")
         with self.assertRaisesRegex(ValueError, "props/biscuit/1.json does not match"):
             cartoon.restore(dest, FIXTURE / "biscuit.json", self.tmp / "again")
+        self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), ["restored"])  # nothing partial left
 
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "needs FFmpeg")

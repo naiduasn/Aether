@@ -15,6 +15,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shutil
 import sys
 import wave
 
@@ -28,6 +29,24 @@ BLENDED = ("angle", "x", "y")  # linear between keys; z and drawing step
 GENERATORS = {"impact", "rustle", "flow", "wind", "rain"}  # resonance.foley calls a cartoon may schedule
 STEMS = ("effects", "music", "ambience")  # Foley stems; dialogue has its own
 CLIPS = {}  # sha256 -> verified WAV bytes, filled by prepare, read by preview.score
+
+
+def pan(value, label):
+    if not -1 <= finite(value, label) <= 1:
+        raise ValueError(f"{label}: pan must lie in [-1, 1]")
+    return value
+
+
+def foley_args(generator, args, label):
+    """Refuse argument names the generator does not take, when Resonance is importable (always in preview)."""
+    try:
+        from inspect import signature
+        from resonance import foley
+    except ImportError:
+        return
+    allowed = set(signature(getattr(foley, generator)).parameters) - {"rng", "rate"}
+    if set(args) - allowed:
+        raise ValueError(f"{label}: {generator} takes no {sorted(set(args) - allowed)}")
 
 
 def keys(obj, required, optional=(), label="object"):
@@ -372,7 +391,7 @@ def prepare(root, project, width, height, pinned=True):
         plan.append(dict(instance=f"line_{i}_{d['clip']}", call="director.clip", clip=item["ref"],
                          sha256=item["sha256"], speaker=d["speaker"], script=item["script"],
                          start_sample=start * step, samples=facts["samples"], gain_db=finite(d.get("gain_db", 0), label),
-                         pan=finite(d.get("pan", 0), label), stem="dialogue"))
+                         pan=pan(d.get("pan", 0), label), stem="dialogue"))
         lines[f"line_{i}_{d['clip']}"] = start
         speaker = figures.get(d["speaker"])
         if speaker is not None:
@@ -394,13 +413,16 @@ def prepare(root, project, width, height, pinned=True):
                 s["seed"] < 0 or not isinstance(s["args"], dict) or s.get("stem", "effects") not in STEMS):
             raise ValueError(f"{label}: expected a Foley generator {sorted(GENERATORS)}, frames, a seed, "
                              f"an args object and a stem in {STEMS}")
+        foley_args(s["generator"], s["args"], label)
+        if any(e["instance"] == s["id"] for e in plan):
+            raise ValueError(f"{label}: duplicate sound id {s['id']!r}")
         start = when(s, label)
         if start + s["frames"] > frames:
             raise ValueError(f"{label}: overruns the shot")
         plan.append(dict(instance=name(s["id"]), call=f"resonance.foley.{s['generator']}", seed=s["seed"],
                          args=s["args"], start_sample=start * step, end_sample=(start + s["frames"]) * step,
                          fade_in_samples=0, fade_out_samples=min(step, s["frames"] * step),
-                         gain_db=finite(s.get("gain_db", 0), label), pan=finite(s.get("pan", 0), label),
+                         gain_db=finite(s.get("gain_db", 0), label), pan=pan(s.get("pan", 0), label),
                          **({"stem": s["stem"]} if "stem" in s else {})))
 
     for rows in tracks.values():
@@ -619,13 +641,20 @@ def restore(root, project_path, dest):
         raise ValueError("project has no cartoon lock")
     source = Library(root, lock)
     dest = Path(dest)
-    dest.mkdir(parents=True, exist_ok=False)
-    for rel in lock["files"]:
-        data = source.read(rel)
-        target = dest / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-    resolve(dest, project)  # the restored folder must reproduce the pin on its own
+    if dest.exists():
+        raise ValueError(f"{dest} exists; restore into a new folder")
+    stage = dest.with_name(f".{dest.name}.partial")
+    shutil.rmtree(stage, ignore_errors=True)
+    try:
+        for rel in lock["files"]:
+            data = source.read(rel)
+            target = stage / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(data)
+        resolve(stage, project)  # the restored folder must reproduce the pin on its own
+        stage.rename(dest)
+    finally:
+        shutil.rmtree(stage, ignore_errors=True)
     return lock["digest"]
 
 

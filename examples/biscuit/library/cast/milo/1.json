@@ -23,7 +23,7 @@
  },
  "parts": {
   "root": {"parent": null, "at": [0, 0], "z": 0, "drawing": null},
-  "tail": {"parent": "root", "at": [-30, -40], "z": 1, "drawing": "tail"},
+  "tail": {"parent": "root", "at": [-16, -40], "z": 1, "drawing": "tail"},
   "leg_b": {"parent": "root", "at": [-12, -46], "z": 2, "drawing": "leg"},
   "arm_r": {"parent": "body", "at": [-8, -58], "z": 2.5, "drawing": "arm"},
   "body": {"parent": "root", "at": [0, -46], "z": 3, "drawing": "body"},
