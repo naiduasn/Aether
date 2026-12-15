@@ -18,7 +18,7 @@ from examples.biscuit import face_demo, listener_art
 
 REPO = Path(__file__).resolve().parents[1]
 # A Library holding the pinned Tea-cake WAVs (examples/biscuit/scene_voices.py). Demo tests skip without them.
-VOICES = Path(os.environ.get("AETHER_VOICES", "/Users/sabarim/.aether/verification/film13fg.F82kaBor/library"))
+VOICES = Path(os.environ.get("AETHER_VOICES", REPO / "examples/biscuit/library"))
 FACE_PARTS = ("head", "eyes", "brow", "ear_l", "ear_r", "mouth")
 OFFSETS = {
     "milo": {"profile": (0, 0), "quarter": (-11, -5), "front": (-26, -5)},
