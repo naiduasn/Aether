@@ -336,24 +336,31 @@ Pinned Godot 4.7.1, no drawing (`bake --metrics`), about 53 seconds:
 
 ### Remote check
 
-Pending. Worker-03 had 1.48 GB free and the suite needs about 30 GB, so the base, fresh, seek, replace and 1080p jobs have not run on this version. [`scene_check.py`](../examples/biscuit/scene_check.py) `report` defines the checks. It reads only fetched receipts, frame hashes, stems and decoded MP4s:
+Worker-03 rendered the baked scene on engine `85e9297`, worker release `04c9bdc` and ThorVG `fd5b8d95…`. After the preview cache was cleared, six jobs ran serially. The earlier failed staging attempt ran out of disk and is excluded from these timings.
 
-- identities;
-- a fresh export equal to the base;
-- a seek across the mid-sentence cut equal to the base slice;
-- stems reproducing the PCM receipts;
-- the cut line sitting once, sample-exact, in the dialogue stem and correlating once in the decoded movie;
-- both channels audible, including Juniper's last line panned right;
-- the replacement changing exactly the predicted frames and only the replaced line's dialogue.
+| Export | Resolution | Worker render phase | Submit through verified fetch |
+| --- | --- | ---: | ---: |
+| Revised look | 960×540 | 11.71 s | 24.28 s |
+| Base with stems | 960×540 | 7.03 s | 35.56 s |
+| Fresh picture keys | 960×540 | 9.85 s | 22.24 s |
+| Frames [480, 530) | 960×540 | 3.82 s | 10.71 s |
+| Alternate line with stems | 960×540 | 9.80 s | 43.55 s |
+| Full HD | 1920×1080 | 23.24 s | 34.71 s |
 
-An earlier draft (before the bites and a reframing) rendered on worker-03 in 33.7 seconds from submission to fetch and passed decoded verification.
+These are individual runs. The worker phase includes encoding and verification. The two stem jobs each returned about 418 MB.
+
+All 27 [evidence checks](../examples/biscuit/scene_check.py) passed. The base reused 720 picture frames and the fresh job reused zero. Both movies and the revised look had the same SHA-256. The 50-frame seek matched the corresponding raw frames and PCM from the full film.
+
+Milo’s line starts at sample 940,000 and crosses the cut at frame 502 (sample 1,004,000). All 122,640 samples matched the recording exactly in both dialogue channels. The decoded AAC correlation peaked at the scheduled sample. The alternate line changed 65 picture frames within [484, 558) and only the corresponding dialogue interval. Music, ambience and effects were identical. The old mouth correction was rejected.
+
+The 1080p movie decoded to 720 frames at 24 fps. It had the same master PCM and decoded audio as the base. The HD movie SHA-256 was `811fb7b122d20c505ecd1b0c3094aa95ab16e09c0c329f2e41dbcad76209bb4d`.
 
 ### Limits
 
 - **Voice rights.** The voices are US public domain only and are a test cast, not final casting.
 - **Bite pieces.** The bite trick depends on the eater's head covering the piece. Its geometry is checked at the bite frames, not solved, and it needs the piece in the paw at the mouth.
 - **Collision.** As in 1.3B, collision is floor-only.
-- **Review.** Review uses decoded contact sheets and frame analysis. Nobody has watched it at normal speed in an interactive player yet.
+- **Review.** Decoded frames show the fall, the exchanged look and the split. The bite marks are easier to see in close-up. The floor shot leaves little room above the ears. Speech recognition recovered all six lines. Normal-speed acting review muted and with sound remains open.
 
 ### Reproduce
 
