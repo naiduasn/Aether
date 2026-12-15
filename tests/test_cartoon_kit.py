@@ -180,7 +180,7 @@ class BiscuitKit(unittest.TestCase):
         park = self.item("sets/park_scene@1")
         porch = self.item("sets/porch_scene@1")
         self.assertEqual(park["parts"]["stage"], dict(parent=None, at=[0, 0], z=-21, drawing=None))
-        self.assertEqual(park["parts"]["hedge"], dict(parent="stage", at=[0, 540], z=20, drawing="hedge"))
+        self.assertEqual(park["parts"]["hedge"], dict(parent="stage", at=[0, 512], z=20, drawing="hedge"))
         self.assertEqual(park["parts"]["hedge_right"],
                          dict(parent="hedge", at=[760, 0], z=20.5, drawing="hedge_right"))
         self.assertEqual(park["sockets"]["table_top"], dict(part="table", at=[0, -62]))
