@@ -187,12 +187,15 @@ def feed(proc, chunks, errors):
     try:
         for chunk in chunks:
             proc.stdin.write(chunk)
-        proc.stdin.close()
     except BrokenPipeError:  # the adapter refused the scene; its exit status says why
         pass
     except Exception as e:  # noqa: BLE001 - re-raised by the caller
         errors.append(e)
         proc.kill()
+    try:
+        proc.stdin.close()
+    except BrokenPipeError:
+        pass
 
 
 def render(picture, width, height, frames, stdout):
