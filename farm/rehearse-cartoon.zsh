@@ -73,7 +73,7 @@ lib=examples/biscuit/library
 submit() { farmctl submit "$@" 2>>"$work/transfers.jsonl"; }
 
 note "--- refusals at the editor and the coordinator"
-refused "does not advertise the godot backend" farmctl submit sequence examples/biscuit/film.json --library $lib --backend godot --worker a
+refused "does not advertise the thorvg backend" farmctl submit sequence examples/biscuit/film.json --library $lib --backend thorvg --worker a
 refused "needs --library" farmctl submit preview examples/biscuit/biscuit.json --worker a
 refused "not --instruments" farmctl submit preview examples/biscuit/biscuit.json --library $lib --instruments "$work" --worker a
 mkdir "$work/bad"
@@ -184,4 +184,24 @@ print("fetched == local:", same)
 assert all(same.values()), same
 assert (work / "fetched/frames.json").read_bytes() == (work / "control/frames.json").read_bytes()
 PY
+
+godot=$("$fp" -c 'import json,sys; print(json.load(open(sys.argv[1]))[0]["report"]["tools"].get("cartoon_godot", ""))' "$work/workers.json")
+if [[ -n $godot ]]; then
+    note "--- godot ${godot[1,12]}: pinned identity, close-up range, fetched == local"
+    job=$(submit sequence examples/biscuit/film.json --library $lib --worker a --frames 192:264 --backend godot --backend-identity "$godot")
+    worker --once
+    farmctl fetch "$job" "$work/godot" 2>>"$work/transfers.jsonl" >/dev/null
+    PYTHONPATH="$work/editor:$work/editor/resonance/src" "$py" -B -m director.sequence $lib examples/biscuit/film.json "$work/godot-control" --aspect 16:9 --frames 192:264 --backend godot >/dev/null
+    "$fp" - "$work" <<'PY' | tee -a "$work/evidence.log"
+import json, sys
+from pathlib import Path
+work = Path(sys.argv[1])
+a, b = (json.loads((work / d / "receipt.json").read_text()) for d in ("godot", "godot-control"))
+same = {k: a[k] == b[k] for k in ("rgba_sha256", "range_pcm_sha256", "frames_sha256", "cartoon", "cartoon_backend")}
+print("godot fetched == local:", same, a["cartoon_backend"])
+assert all(same.values()), same
+PY
+else
+    note "godot: not advertised on this Mac, skipped"
+fi
 note "OK"

@@ -15,6 +15,25 @@ from director import cartoon, cartoon_backend, picture_cache, preview
 from .test_cartoon import FIXTURE, LIB, run
 
 
+
+def hidden(test):
+    """Hide installed adapters (F1 Godot is on main), so absence is tested whatever this Mac has.
+    Only these two entries change: restoring all of sys.modules would unload NumPy mid-run."""
+
+    def wrapper(self):
+        names = ("director.cartoon_godot", "director.cartoon_thorvg")
+        saved = {n: sys.modules[n] for n in names if n in sys.modules}
+        sys.modules.update(dict.fromkeys(names))
+        try:
+            return test(self)
+        finally:
+            for n in names:
+                sys.modules.pop(n)
+            sys.modules.update(saved)
+
+    return wrapper
+
+
 class Dispatch(unittest.TestCase):
     def test_unknown_backend_is_refused(self):
         with self.assertRaisesRegex(ValueError, "unknown cartoon backend"):
@@ -22,6 +41,7 @@ class Dispatch(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown cartoon backend"):
             cartoon_backend.command("custom", "picture.json", 320, 180, 2, 5)
 
+    @hidden
     def test_missing_adapters_are_unavailable_without_fallback(self):
         for backend in ("godot", "thorvg"):
             with self.subTest(backend=backend), self.assertRaisesRegex(ValueError, "unavailable"):
@@ -69,6 +89,7 @@ class PreviewBackend(unittest.TestCase):
         return run(preview.main, LIB, project, out, "--width", 160, "--aspect", "16:9",
                    "--frames", "0:24", *options)
 
+    @hidden
     def test_preview_missing_backend_writes_no_receipt(self):
         out = self.root / "missing"
         code, error = self.preview(out, "--backend", "godot")
@@ -76,6 +97,7 @@ class PreviewBackend(unittest.TestCase):
         self.assertIn("cartoon backend godot is unavailable", error)
         self.assertFalse((out / "receipt.json").exists())
 
+    @hidden
     def test_preview_check_rejects_missing_backend(self):
         out = self.root / "check"
         code, error = self.preview(out, "--check", "--backend", "godot")
