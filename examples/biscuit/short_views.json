@@ -1,0 +1,58 @@
+{
+ "milo": [
+  {
+   "at": 248,
+   "view": "quarter"
+  },
+  {
+   "at": 250,
+   "view": "front"
+  },
+  {
+   "at": 384,
+   "view": "quarter"
+  },
+  {
+   "at": 386,
+   "view": "profile"
+  },
+  {
+   "after": "look_paw",
+   "offset_frames": 16,
+   "view": "quarter"
+  },
+  {
+   "after": "look_paw",
+   "offset_frames": 18,
+   "view": "front"
+  },
+  {
+   "after": "look_paw",
+   "offset_frames": 22,
+   "view": "quarter"
+  },
+  {
+   "after": "look_paw",
+   "offset_frames": 24,
+   "view": "profile"
+  },
+  {
+   "at": 678,
+   "view": "quarter"
+  },
+  {
+   "at": 680,
+   "view": "front"
+  }
+ ],
+ "juniper": [
+  {
+   "at": 130,
+   "view": "quarter"
+  },
+  {
+   "at": 168,
+   "view": "profile"
+  }
+ ]
+}
