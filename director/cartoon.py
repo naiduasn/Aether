@@ -27,6 +27,7 @@ FORMAT = 1
 KINDS = {"cast": "rig", "sets": "set", "props": "prop", "dialogue": "dialogue"}
 BLENDED = ("angle", "x", "y")  # linear between keys; z and drawing step
 GENERATORS = {"impact", "rustle", "flow", "wind", "rain"}  # resonance.foley calls a cartoon may schedule
+MUSIC = {"tune"}  # resonance.tune calls: a self-contained pitched instrument, on the music stem by default
 STEMS = ("effects", "music", "ambience")  # Foley stems; dialogue has its own
 CLIPS = {}  # sha256 -> verified WAV bytes, filled by prepare, read by preview.score
 
@@ -39,16 +40,24 @@ def pan(value, label):
 
 def foley_args(generator, args, label):
     """Refuse argument names the generator does not take, when Resonance is importable (always in preview)."""
-    if generator in {"flow", "wind", "rain"} and "seconds" not in args:
+    if generator in {"flow", "wind", "rain", "tune"} and "seconds" not in args:
         raise ValueError(f"{label}: {generator} requires seconds")
+    if generator == "tune" and "notes" not in args:
+        raise ValueError(f"{label}: tune requires notes")
     try:
         from inspect import signature
-        from resonance import foley
+        from resonance import foley, tune
     except ImportError:
         return
-    allowed = set(signature(getattr(foley, generator)).parameters) - {"rng", "rate"}
+    module = tune if generator in MUSIC else foley
+    allowed = set(signature(getattr(module, generator)).parameters) - {"rng", "rate"}
     if set(args) - allowed:
         raise ValueError(f"{label}: {generator} takes no {sorted(set(args) - allowed)}")
+    if generator == "tune":
+        try:
+            tune.check(args["seconds"], args["notes"], args.get("instrument", "mallet"))
+        except ValueError as e:
+            raise ValueError(f"{label}: {e}") from None
 
 
 def keys(obj, required, optional=(), label="object"):
@@ -435,9 +444,9 @@ def prepare(root, project, width, height, pinned=True):
     for i, s in enumerate(project["sounds"]):
         label = f"sounds[{i}]"
         keys(s, {"id", "generator", "at", "frames", "seed", "args"}, {"gain_db", "pan", "stem"}, label=label)
-        if (s["generator"] not in GENERATORS or not positive(s["frames"]) or type(s["seed"]) is not int or
+        if (s["generator"] not in GENERATORS | MUSIC or not positive(s["frames"]) or type(s["seed"]) is not int or
                 s["seed"] < 0 or not isinstance(s["args"], dict) or s.get("stem", "effects") not in STEMS):
-            raise ValueError(f"{label}: expected a Foley generator {sorted(GENERATORS)}, frames, a seed, "
+            raise ValueError(f"{label}: expected a generator {sorted(GENERATORS | MUSIC)}, frames, a seed, "
                              f"an args object and a stem in {STEMS}")
         foley_args(s["generator"], s["args"], label)
         if any(e["instance"] == s["id"] for e in plan):
@@ -445,7 +454,7 @@ def prepare(root, project, width, height, pinned=True):
         start = when(s, label)
         if start + s["frames"] > frames:
             raise ValueError(f"{label}: overruns the shot")
-        plan.append(dict(instance=name(s["id"]), call=f"resonance.foley.{s['generator']}", seed=s["seed"],
+        plan.append(dict(instance=name(s["id"]), call=f"resonance.{'tune' if s['generator'] in MUSIC else 'foley'}.{s['generator']}", seed=s["seed"],
                          args=s["args"], start_sample=start * step, end_sample=(start + s["frames"]) * step,
                          fade_in_samples=0, fade_out_samples=min(step, s["frames"] * step),
                          gain_db=finite(s.get("gain_db", 0), label), pan=pan(s.get("pan", 0), label),

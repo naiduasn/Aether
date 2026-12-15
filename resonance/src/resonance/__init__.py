@@ -5,6 +5,7 @@ Generator per stable event ID and purpose, so an edit to one event cannot change
 composer keeps a locked motif apart from harmony, tempo, phrasing and instruments.
 conductor maps authored emotional beats on the picture clock to arrangement, orchestration, dynamics and silence.
 foley synthesizes droplet impacts, rustle, rain, a stream, wind and thunder.
+tune (import resonance.tune) plays scheduled notes on a small self-contained pitched instrument.
 spatial places a source along exported paths: panning, distance, Doppler, delay and reflections.
 studio exports post-gain, pre-master stems that sum to the bus, rebuilds a mix from them and checks the result.
 """
