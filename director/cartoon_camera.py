@@ -132,6 +132,8 @@ def fit(box, spec, canvas, bounds, label):
     zoom = min(max(zoom, spec["min_zoom"]), spec["max_zoom"])
     if bounds:
         zoom = max(zoom, W / (bounds[2] - bounds[0]), H / (bounds[3] - bounds[1]))
+        if zoom > spec["max_zoom"]:
+            fail(label, "staying inside bounds requires exceeding max_zoom")
     vw, vh = W / zoom, H / zoom
     # Look room goes on the side the subjects face (sign of look); headroom stays fixed and slack falls below.
     center = [(box[0] + box[2]) / 2 + look * vw / 2, box[1] - (safe + head) * vh + vh / 2]
@@ -163,7 +165,13 @@ def direct(root, project, plan):
         raise ValueError(f"camera plan defaults: expected frame fields other than subjects, from {sorted(FIT - {'subjects'})}")
     defaults = dict(dict(held=True, safe=0.05, headroom=0.06, look=0.0, min_zoom=0.5, max_zoom=4.0),
                     **plan.get("defaults", {}))
-    plan_bounds = plan.get("bounds") and rect(plan["bounds"], "camera plan bounds")
+    plan_bounds = rect(plan["bounds"], "camera plan bounds") if "bounds" in plan else None
+
+    def check_bounds(f, bounds, label):
+        shown = view(*values[f], canvas)
+        if min(shown[0] - bounds[0], shown[1] - bounds[1], bounds[2] - shown[2],
+               bounds[3] - shown[3]) < -TOLERANCE:
+            fail(label, f"frame {f} shows past the bounds {bounds}")
 
     def when(spec, label, default=None):
         at = spec.get("at", default)
@@ -200,6 +208,8 @@ def direct(root, project, plan):
             for f in range(start, end):
                 c = cartoon.stepped(original, f, None)
                 values[f] = (list(c["center"]), c["zoom"])  # exactly as authored
+                if plan_bounds:
+                    check_bounds(f, plan_bounds, label)
             report.append(dict(name=shot["name"], start=start, end=end, keep=True))
             continue
         keys = []
@@ -225,7 +235,7 @@ def direct(root, project, plan):
                                  f"{'the next move' if b else 'the cut at ' + str(end)}; moves may not spill across cuts")
         shot_report = dict(name=shot["name"], start=start, end=end, keys=[])
         for j, k in enumerate(keys):
-            bounds = k.get("bounds") and rect(k["bounds"], k["label"] + " bounds") or plan_bounds
+            bounds = rect(k["bounds"], k["label"] + " bounds") if "bounds" in k else plan_bounds
             entry = dict(start=k["start"], land=k["land"], hold=[k["land"], k["hold_end"]], curve=k["curve"])
             if "frame" in k:
                 spec = dict(defaults, **k["frame"])
@@ -270,10 +280,7 @@ def direct(root, project, plan):
         for j, (k, entry) in enumerate(zip(keys, shot_report["keys"])):
             if k["bounds"]:
                 for f in range(k["start"], k["hold_end"]):
-                    shown = view(*values[f], canvas)
-                    if min(shown[0] - k["bounds"][0], shown[1] - k["bounds"][1], k["bounds"][2] - shown[2],
-                           k["bounds"][3] - shown[3]) < -TOLERANCE:
-                        fail(k["label"], f"frame {f} shows past the bounds {k['bounds']}")
+                    check_bounds(f, k["bounds"], k["label"])
             if "track" not in k:
                 continue
             layers, actors, held, safe = k["track"]

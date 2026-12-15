@@ -314,8 +314,19 @@ class CartoonCameraTests(unittest.TestCase):
         bounds = [170, 220, 650, 490]
         unbounded = self.picture(head_plan(held=False, max_zoom=2))
         self.assertNotEqual(view(cartoon.evaluate(unbounded, 0)["camera"]), tuple(bounds))
-        bounded = self.picture(head_plan(held=False, max_zoom=2, bounds=bounds))
+        scoped = head_plan(held=False, max_zoom=2)
+        scoped["shots"][0]["keys"][0]["bounds"] = bounds
+        bounded = self.picture(scoped)
         self.assertEqual([view(c) for c in self.cameras(bounded, range(40))], [tuple(bounds)] * 40)
+
+    def test_bounds_respect_zoom_limit_and_kept_shots(self):
+        bounds = [170, 220, 650, 490]
+        with self.assertRaisesRegex(ValueError, "exceeding max_zoom"):
+            self.direct(head_plan(held=False, max_zoom=1.9, bounds=bounds))
+        with self.assertRaisesRegex(ValueError, "shows past the bounds"):
+            self.direct(plan(dict(at=0, keep=True), bounds=bounds))
+        with self.assertRaisesRegex(ValueError, "expected bounds"):
+            self.direct(plan(dict(at=0, keep=True), bounds=[]))
 
     def test_impossible_framing_refuses_crop(self):
         with self.assertRaisesRegex(ValueError, "crops its subjects at frame"):
