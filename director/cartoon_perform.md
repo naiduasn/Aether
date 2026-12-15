@@ -351,7 +351,7 @@ These are individual runs. The worker phase includes encoding and verification. 
 
 All 27 [evidence checks](../examples/biscuit/scene_check.py) passed. The base reused 720 picture frames and the fresh job reused zero. Both movies and the revised look had the same SHA-256. The 50-frame seek matched the corresponding raw frames and PCM from the full film.
 
-Milo’s line starts at sample 940,000 and crosses the cut at frame 502 (sample 1,004,000). All 122,640 samples matched the recording exactly in both dialogue channels. The decoded AAC correlation peaked at the scheduled sample. The alternate line changed 65 picture frames within [484, 558) and only the corresponding dialogue interval. Music, ambience and effects were identical. The old mouth correction was rejected.
+Milo’s line starts at sample 940,000 and crosses the cut at frame 502 (sample 1,004,000). All 122,640 samples matched the recording exactly in both dialogue channels. The decoded AAC correlation peaked at the scheduled sample. The alternate line changed 65 raw picture frames within [484, 558) and only the corresponding dialogue interval. Decoding the two H.264 exports also showed small pixel differences outside those frames, spanning frames 463–597. Use the raw frame hashes to measure which source pictures changed. Music, ambience and effects were identical. The old mouth correction was rejected.
 
 The 1080p movie decoded to 720 frames at 24 fps. It had the same master PCM and decoded audio as the base. The HD movie SHA-256 was `811fb7b122d20c505ecd1b0c3094aa95ab16e09c0c329f2e41dbcad76209bb4d`.
 
@@ -363,6 +363,8 @@ The 1080p movie decoded to 720 frames at 24 fps. It had the same master PCM and 
 - **Review.** Decoded frames show the fall, the exchanged look and the split. The bite marks are easier to see in close-up. The floor shot leaves little room above the ears. Speech recognition recovered all six lines. Normal-speed acting review muted and with sound remains open.
 
 ### Reproduce
+
+In `predicted.json`, `mouth`, `closures` and `mouth_drawn` describe the base performance only. The replacement uses the cues in `milo_calmly@2` without the base correction. The `changed` list compares both takes frame by frame.
 
 ```sh
 export PYTHONPATH="$PWD:$PWD/resonance/src"
