@@ -39,7 +39,7 @@ refused() {  # refused PATTERN COMMAND...: the command must fail and say PATTERN
     shift
     if out=$("$@" 2>&1); then note "UNEXPECTED SUCCESS: $*"; return 1; fi
     print -r -- "$out" | grep -q -- "$pattern" || { note "wrong refusal for $*: $out"; return 1; }
-    note "refused ($pattern): ${${out//$'\n'/ }[1,160]}"
+    note "refused ($pattern): ${${(f)out}[-1][1,200]}"
 }
 
 git init -q --bare -b main "$work/aether.git"
@@ -170,6 +170,7 @@ farmctl status "$job" >"$work/status.json"
 "$fp" -c 'import json,sys; s=json.load(open(sys.argv[1])); print("attempts:", [(a.get("state"), (a.get("error") or "")[:60]) for a in s.get("attempts", [])])' "$work/status.json" | tee -a "$work/evidence.log"
 farmctl fetch "$job" "$work/fetched" 2>>"$work/transfers.jsonl"
 "$fp" -c 'import json,sys; a=json.load(open(sys.argv[1])); print("attempt:", a["cartoon"], a["inputs"], a["build"])' "$work/fetched/attempt.json" | tee -a "$work/evidence.log"
+"$fp" -c 'import json,sys; t=json.load(open(sys.argv[1])); print("retry reused frames from the killed attempt:", {k: v["reused_frames"] for k, v in t["shots"].items()})' "$work/fetched/timing.json" | tee -a "$work/evidence.log"
 
 note "--- the fetched film equals a direct local export"
 PYTHONPATH="$work/editor:$work/editor/resonance/src" "$py" -B -m director.sequence $lib examples/biscuit/film.json "$work/control" --aspect 16:9 >/dev/null
