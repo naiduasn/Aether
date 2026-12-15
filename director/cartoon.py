@@ -15,8 +15,8 @@ import json
 import math
 from pathlib import Path
 import re
-import shutil
 import sys
+from tempfile import TemporaryDirectory
 import wave
 
 from .connected import name, order
@@ -39,6 +39,8 @@ def pan(value, label):
 
 def foley_args(generator, args, label):
     """Refuse argument names the generator does not take, when Resonance is importable (always in preview)."""
+    if generator in {"flow", "wind", "rain"} and "seconds" not in args:
+        raise ValueError(f"{label}: {generator} requires seconds")
     try:
         from inspect import signature
         from resonance import foley
@@ -116,7 +118,7 @@ class Library:
         self.pins = None
         if lock is not None:
             keys(lock, {"cartoon_lock", "files", "digest"}, label="library lock")
-            if lock["cartoon_lock"] != FORMAT or not isinstance(lock["files"], dict):
+            if type(lock["cartoon_lock"]) is not int or lock["cartoon_lock"] != FORMAT or not isinstance(lock["files"], dict):
                 raise ValueError("unknown cartoon lock")
             if digest(lock["files"]) != lock["digest"]:
                 raise ValueError("library lock digest does not match its files (tampered pin)")
@@ -124,7 +126,7 @@ class Library:
         self.files = {}
         meta = parse(self.read("library.json"), "library.json")
         keys(meta, {"cartoon_library", "title", "rights"}, label="library.json")
-        if meta["cartoon_library"] != FORMAT:
+        if type(meta["cartoon_library"]) is not int or meta["cartoon_library"] != FORMAT:
             raise ValueError(f"{root} is not a version {FORMAT} cartoon Library")
 
     def read(self, rel):
@@ -475,6 +477,8 @@ def prepare(root, project, width, height, pinned=True):
         held = mul(socket_world(picture, current["owner"], at), current["grip"])
         rows.append(dict(at=at, owner=a["to"], grip=mul(inverse(socket_world(picture, a["to"], at)), held)))
     events = {k: dict(frame=f, cue_sample=f * step) for k, f in cues.items()}
+    if cues.keys() & lines.keys():
+        raise ValueError(f"cue conflicts with dialogue event {sorted(cues.keys() & lines.keys())}")
     events.update({k: dict(frame=f, cue_sample=f * step) for k, f in lines.items()})
     schedule = dict(fps=[fps, 1], sample_rate_hz=rate, frames=frames, samples_per_channel=frames * step,
                     events=dict(sorted(events.items())))
@@ -628,7 +632,7 @@ def identity():
 
 def load_picture(path):
     picture = parse(Path(path).read_bytes(), str(path))
-    if picture.get("cartoon_picture") != FORMAT:
+    if type(picture.get("cartoon_picture")) is not int or picture["cartoon_picture"] != FORMAT:
         raise ValueError(f"{path} is not a version {FORMAT} cartoon picture")
     return picture
 
@@ -639,22 +643,23 @@ def restore(root, project_path, dest):
     lock = project.get("library")
     if lock is None:
         raise ValueError("project has no cartoon lock")
-    source = Library(root, lock)
     dest = Path(dest)
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         raise ValueError(f"{dest} exists; restore into a new folder")
-    stage = dest.with_name(f".{dest.name}.partial")
-    shutil.rmtree(stage, ignore_errors=True)
-    try:
-        for rel in lock["files"]:
+    # Only copy files actually reached from the project. Verify the exact pin set on both sides.
+    _, source = resolve(root, project)
+    source.lock()
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix=f".{dest.name}.", dir=dest.parent) as tmp:
+        stage = Path(tmp) / "library"
+        for rel in sorted(source.files):
             data = source.read(rel)
             target = stage / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        resolve(stage, project)  # the restored folder must reproduce the pin on its own
+        _, restored = resolve(stage, project)
+        restored.lock()
         stage.rename(dest)
-    finally:
-        shutil.rmtree(stage, ignore_errors=True)
     return lock["digest"]
 
 

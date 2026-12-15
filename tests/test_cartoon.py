@@ -198,6 +198,9 @@ class Contract(unittest.TestCase):
         self.refused(p, "does not match the 960:540 canvas", aspect="160:67")
         self.refused(edit(lambda q: q.update(cartoon=2)), "expected cartoon 1")
         self.refused(edit(lambda q: q.update(cartoon=True)), "expected cartoon 1")
+        self.refused(edit(lambda q: q["library"].update(cartoon_lock=True)), "unknown cartoon lock")
+        self.refused(edit(lambda q: q["cues"].update(line_0_mum_call_01=1)), "cue conflicts")
+        self.refused(edit(lambda q: q["sounds"][0]["args"].pop("seconds")), "wind requires seconds")
         self.refused(edit(lambda q: q["sounds"][0].update(stem="bogus")), "a stem in")
         self.refused(edit(lambda q: q["sounds"][0].update(args=[])), "an args object")
         self.refused(edit(lambda q: q["actions"][0].update(at=[])), "lies outside")
@@ -243,6 +246,25 @@ class Contract(unittest.TestCase):
                 cartoon.prepare(lib, self.project, W, H, pinned=False)
             with self.assertRaisesRegex(ValueError, "cast/milo/1.json does not match the project's pin"):
                 cartoon.prepare(lib, self.project, W, H)
+
+    def test_restore_preserves_unrelated_sibling_and_refuses_unused_pin(self):
+        sibling = self.tmp / ".restored.partial"
+        sibling.mkdir()
+        marker = sibling / "my_file"
+        marker.write_bytes(b"keep")
+        cartoon.restore(LIB, FIXTURE / "biscuit.json", self.tmp / "restored")
+        self.assertEqual(marker.read_bytes(), b"keep")
+
+        lib = self.tmp / "lib"
+        shutil.copytree(LIB, lib)
+        (lib / "extra").write_bytes(b"abc")
+        project = deepcopy(self.project)
+        lock = project["library"]
+        lock["files"]["extra"] = cartoon.sha256(b"abc").hexdigest()
+        lock["digest"] = cartoon.digest(lock["files"])
+        with self.assertRaisesRegex(ValueError, "unused files"):
+            cartoon.restore(lib, self.write(project), self.tmp / "other")
+        self.assertFalse((self.tmp / "other").exists())
 
     def test_offline_restore_reproduces_inputs(self):
         dest = self.tmp / "restored"

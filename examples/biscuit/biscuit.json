@@ -282,7 +282,7 @@
  "library": {
   "cartoon_lock": 1,
   "files": {
-   "cast/milo/1.json": "4c93f21ee920a10aeb7e73c7fa76867959984f58a5685a7142d67cb14c5ba30d",
+   "cast/milo/1.json": "b4eadd1e2bf5e02ae16715fcd5a1a73e1b2f97537f2e926bbfbe227b7c04cadb",
    "dialogue/milo_reply_01/1.json": "904ba5599aefa895d1fd3bcc2d890b0f37384ceb35d6a26a5246da4ac19270f8",
    "dialogue/milo_reply_01/1.wav": "4834e0754da37a16f1b8882528f125ba95bdd7930841ef6b08062d03f07de40f",
    "dialogue/mum_call_01/1.json": "590bb4b6ef6a412a4a13d00b55bce43feb7be6af3db2f84f8dbf8dcd11b28e36",
@@ -291,6 +291,6 @@
    "props/biscuit/1.json": "c26a2335f4f56277365b57ad1fbcf51bf1660d4e7d1e048161d33d3706b9e7ca",
    "sets/kitchen/1.json": "8966884c037ad3b8c96bfa48c9f1154e04ff60ef87d98c3796b5edebd246fc2e"
   },
-  "digest": "909a6cc793497d2efb1b96c5c535c5abf407bec1344308c28f52465e812da237"
+  "digest": "4b0fa108bb7921bbbdb4720df4f2ba02736ac8fb321318c49fc77623a685a753"
  }
 }
