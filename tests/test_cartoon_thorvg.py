@@ -101,7 +101,7 @@ class Svg(unittest.TestCase):
             (b'<path d="M0 0 L1 @" fill="#abc"/>', "unreadable path data"),
             (b'<path d="0 0 L1 0 L1 1" fill="#abc"/>', "path must start with M"),
             (b'<g x:otherhref="#a"/>', "references"),
-            (b'<g id="\xff"/>', "not well-formed"),
+            (b'<g id="\xff"/>', "must be UTF-8"),
             (b'<g></path>', "mismatched tag"),
         ]:
             with self.subTest(body=body), self.assertRaisesRegex(ValueError, why):
@@ -109,19 +109,16 @@ class Svg(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unsupported element"):
             tv.svg(b'<g xmlns="http://www.w3.org/2000/svg"><svg/></g>')
 
-    @unittest.expectedFailure
     def test_path_rejects_initial_lineto(self):
         # A leading L supplies vertices without ever performing the required moveto.
         with self.assertRaises(ValueError):
             tv.svg_path("L0 0 1 0 1 1", "path")
 
-    @unittest.expectedFailure
     def test_path_rejects_trailing_command_without_coordinates(self):
         # The token loop reaches EOF after reading the last L without checking its operands.
         with self.assertRaises(ValueError):
             tv.svg_path("M0 0 L1 0 L1 1 L", "path")
 
-    @unittest.expectedFailure
     def test_svg_rejects_non_utf8_document(self):
         # ElementTree auto-detects UTF-16 when the adapter passes it the raw bytes.
         art = '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="0" cy="0" r="1" fill="#abc"/></svg>'

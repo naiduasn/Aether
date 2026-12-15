@@ -62,7 +62,7 @@ Document order is paint order. The converter refuses everything else and names t
 
 - any `href` or `url(…)`, `<use>`, `<image>`, `<script>`, `<style>`, `<foreignObject>`, `<text>`, a DOCTYPE or entity
 - strokes, gradients, patterns, `clip-path`, `mask`, filters, `transform`, `class`, `style` and event attributes
-- named colours, `none`, units such as `px`, curves (`C S Q T A`), several subpaths, NaN, and files over 1 MiB
+- named colours, `none`, units such as `px`, curves (`C S Q T A`), several subpaths, a path not starting with `M` or with a command missing its coordinates, NaN, non-UTF-8 input, and files over 1 MiB
 
 The output still passes F0's shape check.
 

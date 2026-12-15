@@ -277,11 +277,16 @@ def svg_path(d, where):
     tokens = re.findall(rf"[A-Za-z]|{NUMBER}", d)
     if "".join(tokens).replace(" ", "") != re.sub(r"[\s,]", "", d):
         raise ValueError(f"{where}: unreadable path data")
-    pts, cmd, i, x, y = [], None, 0, 0.0, 0.0
+    pts, cmd, i, x, y, pending = [], None, 0, 0.0, 0.0, False
     while i < len(tokens):
         if tokens[i].isalpha():
+            if pending:
+                raise ValueError(f"{where}: {cmd} needs coordinates")
             cmd = tokens[i]
             i += 1
+            if not pts and cmd not in "Mm":
+                raise ValueError(f"{where}: path must start with M")
+            pending = cmd not in "Zz"
             if cmd not in "MmLlHhVvZz":
                 raise ValueError(f"{where}: path command {cmd!r} unsupported; curves and arcs are refused")
             if cmd in "Mm" and pts:
@@ -293,7 +298,7 @@ def svg_path(d, where):
             continue
         if cmd is None:
             raise ValueError(f"{where}: path must start with M")
-        rel = cmd.islower()
+        rel, pending = cmd.islower(), False
         if cmd in "MmLl":
             if i + 1 >= len(tokens) or tokens[i + 1].isalpha():
                 raise ValueError(f"{where}: {cmd} needs x y")
@@ -309,6 +314,8 @@ def svg_path(d, where):
             else:
                 y = y + v if rel else v
         pts.append([x, y])
+    if pending:
+        raise ValueError(f"{where}: {cmd} needs coordinates")
     return pts
 
 
@@ -316,6 +323,13 @@ def svg(data, label="svg"):
     """Shapes for one Library drawing, from a constrained SVG. Refuses anything outside the documented subset."""
     if len(data) > 1 << 20:
         raise ValueError(f"{label}: larger than 1 MiB")
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{label}: SVG must be UTF-8") from None
+    m = re.match(rb"<\?xml[^>]*encoding=[\"']([^\"']*)", data)
+    if m and m[1].lower() not in (b"utf-8", b"utf8"):
+        raise ValueError(f"{label}: SVG must be UTF-8")
     if re.search(rb"<!(DOCTYPE|ENTITY)", data, re.I):
         raise ValueError(f"{label}: DOCTYPE and entities are refused")
     try:
