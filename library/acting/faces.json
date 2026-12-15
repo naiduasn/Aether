@@ -1,0 +1,17 @@
+{
+ "acting_faces": 1,
+ "rigs": {
+  "cast/milo_listener@1": {
+   "views": ["profile", "quarter", "front"],
+   "drawings": {"head": "{drawing}_{view}", "eyes": "{drawing}_{view}", "brow": "{drawing}_{view}",
+                "ear_l": "ear_l_{view}", "ear_r": "ear_r_{view}"},
+   "mouth": {"quarter": {"at": [-11, -5]}, "front": {"at": [-26, -5]}}
+  },
+  "cast/juniper_listener@1": {
+   "views": ["profile", "quarter", "front"],
+   "drawings": {"head": "{drawing}_{view}", "eyes": "{drawing}_{view}", "brow": "{drawing}_{view}",
+                "ear_l": "ear_l_{view}", "ear_r": "ear_r_{view}"},
+   "mouth": {"quarter": {"at": [10, -6], "z": 5.45}, "front": {"at": [26, -6], "z": 5.45}}
+  }
+ }
+}
