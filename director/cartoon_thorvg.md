@@ -35,7 +35,7 @@ ffmpeg -f rawvideo -pix_fmt rgba -s 1920x1080 -r 24 -i $OUT/close-1080.rgba -fra
 uv run --frozen --project resonance python -B -m unittest tests.test_cartoon_thorvg -v
 ```
 
-A full export at 960 × 540 is 360 × 2,073,600 = 746,496,000 bytes. The `[192, 264)` range is 72 frames, or 149,299,200 bytes. `hashes` accepts frame numbers and `A:B` ranges in any order and renders them in one adapter process. `render` with a one-frame range is the fresh-process seek. F4 owns `--backend thorvg` dispatch through `director.preview` and `director.sequence`. Until then, encode with FFmpeg as above.
+A full export at 960 × 540 is 360 × 2,073,600 = 746,496,000 bytes. The `[192, 264)` range is 72 frames, or 149,299,200 bytes. `hashes` accepts frame numbers and `A:B` ranges in any order and renders them in one adapter process. `render` with a one-frame range is the fresh-process seek. For a scored preview or sequence, pass `--backend thorvg` to `director.preview` or `director.sequence`.
 
 ### Failure semantics
 
@@ -92,4 +92,4 @@ Measured on a local Apple M2 with 16 GB, macOS 27.2.1 and Apple clang 21.0.0. Th
 | Independent check of `10c32e4` by a Claude Sonnet 5.5 helper | Every documented byte count, hash, camera-cut, owner and hide claim held. Over all 360 frames, 0.102–0.256 % of pixels differed from the synthetic renderer by more than 32. It found fail-open paths, now fixed and covered by tests (see "Failure semantics"). |
 | F3 compatibility (`98ad9dc`, `speech.json`, frames 264:360, 480 × 270) | The lowercase `milo/mouth_a`… drawings come straight from the evaluator. Worst edge fraction 0.48 %; shuffled seeks matched. |
 
-Remote evidence is pending. The parent and F4 schedule it. Running it needs Xcode CLT, network access or a staged tarball, and `uv` with the Resonance environment on the worker. It needs about 40 MB of internal SSD for the build. A full 960 × 540 raw export needs 0.75 GB, so hash or encode the stream instead of storing it.
+Remote evidence is pending. Running it needs Xcode CLT, network access or a staged tarball, and `uv` with the Resonance environment on the worker. It needs about 40 MB of internal SSD for the build. A full 960 × 540 raw export needs 0.75 GB, so hash or encode the stream instead of storing it.

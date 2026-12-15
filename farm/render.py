@@ -5,6 +5,7 @@ import hashlib
 import http.client
 import io
 import json
+import math
 import os
 import re
 import signal
@@ -83,8 +84,19 @@ def strict_json(data, label):
     def constant(name):
         raise ValueError(f"{label}: non-finite number {name}")
 
+    def finite(token):
+        number = float(token)
+        if not math.isfinite(number):
+            constant(token)
+        return number
+
     try:
-        value = json.loads(data.decode("utf-8"), object_pairs_hook=unique, parse_constant=constant)
+        value = json.loads(
+            data.decode("utf-8"),
+            object_pairs_hook=unique,
+            parse_constant=constant,
+            parse_float=finite,
+        )
     except UnicodeDecodeError as exc:
         raise ValueError(f"{label}: not UTF-8") from exc
     check(isinstance(value, dict), f"{label}: expected a JSON object")
@@ -108,6 +120,7 @@ def check_wav(data, label):
                 clip.getcomptype() == "NONE" and width == 2 and 1 <= channels <= 2,
                 f"{label}: expected 16-bit PCM",
             )
+            check(count > 0 and clip.getframerate() > 0, f"{label}: empty WAV or invalid rate")
             check(
                 len(clip.readframes(count + 1)) == count * width * channels, f"{label}: truncated"
             )

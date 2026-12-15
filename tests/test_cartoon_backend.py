@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from director import cartoon, cartoon_backend, picture_cache, preview
 
-from .test_cartoon import FIXTURE, LIB, run
+from tests.test_cartoon import FIXTURE, LIB, run
 
 
 

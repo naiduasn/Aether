@@ -47,11 +47,11 @@ def snapshot(operation="preview", project=None, library=LIBRARY, options=()):
     return job.model_dump(), {name: path.read_bytes() for name, path in paths.items()}
 
 
-def wav_bytes(sample_width):
+def wav_bytes(sample_width, size=8):
     stream = io.BytesIO()
     with wave.open(stream, "wb") as clip:
         clip.setparams((1, sample_width, 48000, 0, "NONE", "not compressed"))
-        clip.writeframes(bytes(8 * sample_width))
+        clip.writeframes(bytes(size * sample_width))
     return stream.getvalue()
 
 
@@ -225,9 +225,15 @@ class CartoonInputs(unittest.TestCase):
             "static",
         )
 
+    def test_nonfinite_json_numbers_are_refused(self):
+        for token in ("1e999", "-1e999", "Infinity", "NaN"):
+            with self.subTest(token=token), self.assertRaisesRegex(ValueError, "non-finite"):
+                render.strict_json(('{"n": ' + token + "}").encode(), "shot")
+
     def test_rejects_invalid_or_misplaced_wav(self):
         spec, files = snapshot()
         for rel, data, error in (
+            (WAV, wav_bytes(2, 0), "empty WAV"),
             (WAV, wav_bytes(2)[:-2], "truncated"),
             (WAV, wav_bytes(1), "expected 16-bit PCM"),
             ("props/biscuit/1.wav", wav_bytes(2), "audio outside dialogue"),
