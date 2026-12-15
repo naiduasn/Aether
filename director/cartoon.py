@@ -263,13 +263,22 @@ def resolve(root, project, pinned=True):
         if item.get("kind") != KINDS[kind]:
             raise ValueError(f"{rel}: expected kind {KINDS[kind]!r}")
         if kind == "dialogue":
-            keys(item, {"kind", "rights", "speaker", "script", "audio", "audio_sha256", "mouth"}, label=rel)
+            # F0 lines carry hand-authored frame cues ("mouth"); F3 lines carry generated sample cues ("lipsync").
+            timing = "lipsync" if "lipsync" in item else "mouth"
+            keys(item, {"kind", "rights", "speaker", "script", "audio", "audio_sha256", timing}, label=rel)
             keys(item["rights"], {"license", "author", "note"}, label=f"{rel} rights")
             audio = f"{Path(rel).parent.as_posix()}/{item['audio']}"
             data = lib.read(audio)
             if sha256(data).hexdigest() != item["audio_sha256"]:
                 raise ValueError(f"{audio} does not match its recorded clip hash")
             item = dict(item, facts=clip(data, audio), sha256=item["audio_sha256"], data=data)
+            if timing == "lipsync":
+                from . import speech
+                keys(item["lipsync"], {"generator", "version", "recognizer", "cues"}, label=f"{rel} lipsync")
+                if (item["lipsync"]["generator"] != "rhubarb" or item["lipsync"]["version"] != speech.RHUBARB["version"]
+                        or item["lipsync"]["recognizer"] not in speech.RECOGNIZERS):
+                    raise ValueError(f"{rel}: unknown lipsync generator, version or recognizer")
+                speech.checked(item["lipsync"]["cues"], item["facts"]["samples"], f"{rel} lipsync cues")
         else:
             figure(item, rel)
         items[name(iid)] = dict(item, ref=ref)
@@ -279,7 +288,8 @@ def resolve(root, project, pinned=True):
 def prepare(root, project, width, height, pinned=True):
     """Validate a cartoon project and prepare its picture, sound plan and schedule before any rendering."""
     keys(project, {"cartoon", "title", "fps", "sample_rate", "duration_s", "time_unit", "canvas", "refs", "props",
-                   "cues", "camera", "actions", "attachments", "dialogue", "sounds"}, {"library", "description"},
+                   "cues", "camera", "actions", "attachments", "dialogue", "sounds"},
+         {"library", "description", "mouth_overrides"},
          label="cartoon project")
     if type(project["cartoon"]) is not int or project["cartoon"] != FORMAT or project["time_unit"] != "source_frame":
         raise ValueError(f"expected cartoon {FORMAT} with time_unit source_frame")
@@ -372,6 +382,14 @@ def prepare(root, project, width, height, pinned=True):
             key(f"{a['actor']}/{part}", "drawing", at, drawing, None, label)
 
     # Dialogue: place verified clips on the source clock and add the speaker's mouth cues.
+    from . import speech
+    overrides = project.get("mouth_overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("mouth_overrides: expected an object keyed by dialogue clip")
+    for k in overrides:
+        if "lipsync" not in items.get(k, {}):
+            raise ValueError(f"mouth_overrides: {k!r} is not a dialogue clip with generated lipsync")
+        speech.effective(items[k], overrides[k], f"mouth_overrides.{k}")  # stale or bad edits fail even offscreen
     plan, mouth, lines = [], [], {}
     for i, d in enumerate(project["dialogue"]):
         label = f"dialogue[{i}]"
@@ -399,14 +417,19 @@ def prepare(root, project, width, height, pinned=True):
         if speaker is not None:
             if speaker["kind"] != "rig" or "mouth" not in speaker["parts"]:
                 raise ValueError(f"{label}: speaker {d['speaker']!r} has no mouth joint")
-            for cue in item["mouth"]:
+            if "lipsync" in item:  # sample cues, corrections applied, converted to frames here
+                shown = speech.frames(speech.effective(item, overrides.get(d["clip"]), f"mouth_overrides.{d['clip']}"), step)
+            else:
+                shown = item["mouth"]
+            for cue in shown:
                 offset, shape = cue if isinstance(cue, list) and len(cue) == 2 else (None, None)
                 if type(offset) is not int or not 0 <= offset <= -(-facts["samples"] // step):
                     raise ValueError(f"{label}: mouth cue offset {offset!r} lies outside the clip")
-                if f"mouth_{shape}" not in speaker["drawings"]:
-                    raise ValueError(f"{label}: missing drawing 'mouth_{shape}'")
+                drawing = f"mouth_{shape.lower() if 'lipsync' in item else shape}"  # Rhubarb A draws mouth_a
+                if drawing not in speaker["drawings"]:
+                    raise ValueError(f"{label}: missing drawing {drawing!r}")
                 mouth.append([start + offset, d["speaker"], shape, d["clip"]])
-                key(f"{d['speaker']}/mouth", "drawing", start + offset, f"mouth_{shape}", None, label)
+                key(f"{d['speaker']}/mouth", "drawing", start + offset, drawing, None, label)
 
     for i, s in enumerate(project["sounds"]):
         label = f"sounds[{i}]"
