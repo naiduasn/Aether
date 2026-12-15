@@ -138,12 +138,18 @@ def verify_winner(folder, raw):
         (trial["mode"] for trial in comparison["trials"]),
         key=lambda mode: comparison["summary"][mode]["median_s"],
     )
-    info = load(folder / "render.json")["benchmark"]
+    render = load(folder / "render.json")
+    info = render["benchmark"]
     check(
         info["comparison_sha256"] == hashlib.sha256(raw).hexdigest() and info["mode"] == winner,
         "film does not match winning benchmark",
     )
-    control = [r for chunk in comparison["trials"][0]["chunks"] for r in chunk["rows"]]
+    chunks = comparison["trials"][0]["chunks"]
+    check(
+        all(chunk["spec"]["shared"] == render["shared"] for chunk in chunks),
+        "film renderer or inputs differ from benchmark",
+    )
+    control = [r for chunk in chunks for r in chunk["rows"]]
     film = [json.loads(line) for line in (folder / "ready.jsonl").read_bytes().splitlines()]
     sample = [r for r in film if any(a <= r["frame"] < b for a, b in LONG)]
     for a, b in zip(control, sample, strict=True):

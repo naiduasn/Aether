@@ -75,12 +75,26 @@ def compare(root, scale=False):
 
 
 def film(root, report):
-    data = json.loads(report.read_bytes())
-    if data["matched_serial"] is not True or len(data["trials"]) != 18:
-        raise ValueError("require completed long comparison")
-    mode = min(MODES, key=lambda m: data["summary"][m]["median_s"])
+    raw = report.read_bytes()
+    data = json.loads(raw)
+    match = next(
+        (
+            modes
+            for modes in (MODES, SCALE)
+            if set(data["summary"]) == set(modes)
+            and len(data["trials"]) == 3 * len(modes)
+        ),
+        None,
+    )
+    if data["matched_serial"] is not True or match is None:
+        raise ValueError("require completed long or scaling comparison")
+    mode = min(match, key=lambda name: data["summary"][name]["median_s"])
     job = recovery.plan()
-    result, identities = benchmark.trial(root, [job["range"]], *MODES[mode])
+    spec = recovery.manifest(job, 2, 15, 1)
+    spec["shared"]["renderer"] = recovery.Timeouts(300, 0).identity("film")
+    if data["trials"][0]["chunks"][0]["spec"]["shared"] != spec["shared"]:
+        raise ValueError("renderer or render inputs differ from comparison")
+    result, identities = benchmark.trial(root, [job["range"]], *match[mode])
     reference = [r for c in data["trials"][0]["chunks"] for r in c["rows"]]
     subset = [
         row for row in identities if any(a <= row[0] < b for a, b in benchmark.LONG)
@@ -88,8 +102,6 @@ def film(root, report):
     if subset != benchmark.identities(reference):
         raise ValueError("film differs from serial comparison")
     start = time.monotonic()
-    spec = recovery.manifest(job, 2, 15, 1)
-    spec["shared"]["renderer"] = recovery.Timeouts(300, 0).identity("film")
     rows, paths, common, shaders = [], {}, {}, {}
     for chunk in result["chunks"]:
         a, b = chunk["spec"]["range"]
@@ -112,7 +124,7 @@ def film(root, report):
     encoding_s = excerpt.export(paths, root / "movie.mp4")
     spec["benchmark"] = {
         "mode": mode,
-        "comparison_sha256": core.digest(report.read_bytes()),
+        "comparison_sha256": core.digest(raw),
         "render_s": result["elapsed_s"],
         "audit_s": audit_s,
         "encoding_s": encoding_s,

@@ -65,7 +65,7 @@ The long preset measures both complete joins in [420,468) and [1004,1052), with 
 
 ### Process scaling
 
-Run `job=$(farmctl submit benchmark-scale --worker worker-03)` with an updated coordinator and a worker advertising `gpu_benchmark_scale` on AC with 36 GiB free. Fetch the published report with `farmctl fetch "$job" "./scale-$job"`. This comparison uses the same long windows and settings. Each round starts with serial, then rotates 4, 6 and 8 processes across the three positions. All 12 trials must match serial including every witness. This preset measures scaling only. The film operation still requires the original 18-trial comparison.
+Run `job=$(farmctl submit benchmark-scale --worker worker-03)` with an updated coordinator and a worker advertising `gpu_benchmark_scale` on AC with 36 GiB free. Fetch the published report with `farmctl fetch "$job" "./scale-$job"`. This comparison uses the same long windows and settings. Each round starts with serial, then rotates 4, 6 and 8 processes across the three positions. All 12 trials must match serial including every witness. Use the published scaling job ID with `farmctl submit benchmark-film "$job" --worker worker-03` to render with its fastest mode. The scaling report can come from an earlier commit. The worker checks that the renderer and render inputs match before starting, and the coordinator checks that the sampled frames and witnesses match before publication.
 
 ### Benchmark cleanup
 

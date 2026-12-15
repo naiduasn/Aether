@@ -724,6 +724,12 @@ class Jobs(unittest.TestCase):
         self.assertEqual(film_claim["reference"], sha(b"test"))
         ref = f"/v1/work/{film_claim['attempt']}/blobs/{film_claim['reference']}"
         self.assertEqual(self.api.get(ref, headers=worker).content, b"test")
+        with self.registry.connect() as db:
+            db.execute(
+                "UPDATE jobs SET spec=? WHERE id=?",
+                (json.dumps(spec | {"operation": "benchmark-scale"}), job),
+            )
+        self.assertEqual(submit(**film, project=job, engine="b" * 40).status_code, 200)
 
 
 class Migration(unittest.TestCase):

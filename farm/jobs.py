@@ -354,12 +354,17 @@ def install(api, registry):
                         "SELECT spec FROM jobs WHERE id=? AND worker=? AND state='published'",
                         (spec.project, spec.worker),
                     ).fetchone()
+                    comparison = json.loads(source["spec"]) if source else {}
+                    # A scaling report may predate film support. The worker checks
+                    # the renderer identity and the serial hashes for its windows.
                     require(
-                        source
-                        and json.loads(source["spec"])["operation"] == "benchmark-long"
-                        and json.loads(source["spec"])["engine"] == spec.engine,
+                        comparison.get("operation") == "benchmark-scale"
+                        or (
+                            comparison.get("operation") == "benchmark-long"
+                            and comparison["engine"] == spec.engine
+                        ),
                         409,
-                        "need a published long benchmark on this worker and revision",
+                        "need a published scaling or same-revision long benchmark on this worker",
                     )
                 if spec.operation in GPU_DISK:
                     require(
