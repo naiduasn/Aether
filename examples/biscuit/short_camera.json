@@ -1,0 +1,178 @@
+{
+ "cartoon_camera": 1,
+ "bounds": [
+  0,
+  0,
+  960,
+  540
+ ],
+ "defaults": {
+  "safe": 0.05,
+  "headroom": 0.08,
+  "max_zoom": 3.4
+ },
+ "shots": [
+  {
+   "name": "wide",
+   "at": 0,
+   "keys": [
+    {
+     "center": [
+      520,
+      318
+     ],
+     "zoom": 1.25
+    },
+    {
+     "at": "spot_m",
+     "offset": 20,
+     "ease": 36,
+     "frame": {
+      "subjects": {
+       "milo": "root",
+       "juniper": "root",
+       "muffin_left": "half"
+      },
+      "max_zoom": 2.0
+     }
+    }
+   ]
+  },
+  {
+   "name": "refuse",
+   "at": "cut_two",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": "head",
+       "juniper": [
+        "head",
+        "body"
+       ]
+      },
+      "look": -0.06
+     }
+    },
+    {
+     "at": "shrug",
+     "offset": 8,
+     "ease": 14,
+     "frame": {
+      "subjects": {
+       "milo": [
+        "head",
+        "body"
+       ],
+       "juniper": "head",
+       "muffin_left": "half"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "lecture",
+   "at": "cut_lecture",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": "head"
+      },
+      "look": 0.1
+     }
+    },
+    {
+     "at": "calmly",
+     "offset": 10,
+     "ease": 30,
+     "frame": {
+      "subjects": {
+       "milo": "head",
+       "juniper": "head"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "steal",
+   "at": "cut_steal",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": [
+        "head",
+        "body"
+       ],
+       "juniper": [
+        "head",
+        "body"
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "at": "cut_empty",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": [
+        "head",
+        "paw_l"
+       ]
+      },
+      "held": false,
+      "look": 0.12
+     }
+    },
+    {
+     "at": "to_her",
+     "ease": 18,
+     "frame": {
+      "subjects": {
+       "milo": [
+        "head",
+        "paw_l"
+       ],
+       "juniper": "head"
+      },
+      "held": false
+     }
+    }
+   ]
+  },
+  {
+   "name": "payoff",
+   "at": "cut_payoff",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": "root",
+       "juniper": "root"
+      },
+      "max_zoom": 2.1
+     }
+    },
+    {
+     "at": "smile",
+     "offset": -2,
+     "ease": 10,
+     "curve": "out",
+     "frame": {
+      "subjects": {
+       "milo": "head"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
