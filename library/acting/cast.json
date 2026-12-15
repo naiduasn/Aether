@@ -1,0 +1,33 @@
+{
+ "acting_cast": 1,
+ "rigs": {
+  "cast/milo@4": {
+   "facing": "right",
+   "parts": {"brow": null},
+   "views": {
+    "forward": {
+     "eyes": {"open": "eyes_front", "wide": "eyes_wide", "half": "eyes_half", "closed": "eyes_closed", "down": "eyes_down"},
+     "mouth": {"open": "mouth_open", "closed": "mouth_closed", "smile": "mouth_smile", "wide": "mouth_wide"}
+    },
+    "back": {
+     "eyes": {"open": "eyes_back", "half": "eyes_half", "closed": "eyes_closed"},
+     "mouth": {"open": "mouth_open", "closed": "mouth_closed", "smile": "mouth_smile", "wide": "mouth_wide"}
+    }
+   },
+   "scale": {},
+   "timing": {"attack": 1.0, "pause": 0, "release": 1.0}
+  },
+  "cast/milo@3": {"base": "cast/milo@4"},
+  "cast/milo@5": {"base": "cast/milo@4", "parts": {"brow": "brow"}},
+  "cast/milo_listener@1": {"base": "cast/milo@5"},
+  "cast/juniper_listener@1": {"base": "cast/juniper@4"},
+  "cast/juniper@3": {
+   "base": "cast/milo@4",
+   "facing": "left",
+   "scale": {"body.angle": 0.85, "head.angle": 0.9},
+   "timing": {"attack": 0.75, "pause": 3, "release": 1.25}
+  },
+  "cast/juniper@2": {"base": "cast/juniper@3"},
+  "cast/juniper@4": {"base": "cast/juniper@3", "parts": {"brow": "brow"}}
+ }
+}
