@@ -2,7 +2,7 @@
 
 This record covers F5 of the [animation plan](../docs/roadmaps/animation/). Both adapters rendered the same film on the same farm worker. Every picture came from that worker. This machine only prepared the projects, analyzed receipts and decoded the fetched movies.
 
-**Decision: ship ThorVG as the 1.3 cartoon picture backend.** Both backends pass every correctness check. ThorVG wins on worker deployment, frame time and 1080p outline quality. Godot's rigging advantage, the plan's reason to prefer it, is not used by this pipeline and was not measured. This PR changes no defaults and removes no backend. `synthetic` remains the default, and Godot stays installed and advertised. Retiring the Godot prototype needs separate review.
+**Decision: ship ThorVG as the 1.3 cartoon picture backend, on one condition.** Close the ThorVG resume gap before the Godot prototype is retired. Both backends pass every check that ran. ThorVG wins on worker deployment, frame time and 1080p outline quality. Godot's rigging advantage, the plan's reason to prefer it, is not used by this pipeline and was not measured. This PR changes no defaults and removes no backend. `synthetic` remains the default, and Godot stays installed and advertised. Retiring the Godot prototype needs separate review.
 
 ## What ran
 
@@ -11,7 +11,7 @@ This record covers F5 of the [animation plan](../docs/roadmaps/animation/). Both
 | Worker | `worker-03`, Apple M4 Pro, engine `04c9bdc`, one job at a time, priority −10, pinned with `--worker` |
 | Identities | Godot 4.7.1 `75dbe40f…`, ThorVG 1.1.4 `fd5b8d95…`, both pinned with `--backend-identity` on every job |
 | Film | `examples/biscuit/speech.json` (F3 rig with Rhubarb mouths) through `speech-film.json`, 960 × 540, 24 fps, 48 kHz, 360 frames, four trims |
-| Jobs | 76 submitted, 75 published, 1 cancelled on purpose. Each job is a fresh worker process. |
+| Jobs | 76 submitted, 75 published, 1 cancelled on purpose. Each job is a separate farm attempt. |
 | Trials | Three trials. Trials 1 and 3 run Godot first, trial 2 runs ThorVG first, and the two backends alternate within each trial. Each trial has cold full film, warm repeat, five revisions and a 1080p close-up. |
 | Extras per backend | Five shuffled cold seeks, six fresh full exports (base and each edit), a cancel-and-resubmit resume test and a 1080p reply shot |
 
@@ -27,7 +27,7 @@ This record covers F5 of the [animation plan](../docs/roadmaps/animation/). Both
 | `voice` | reply `[264, 360)` | `milo_reply_01@2` → `@3`, an equal-length synthetic take with its own Rhubarb cues, relocked |
 | `camera` | close `[192, 264)` | Close-up key zoom 3 → 2.6 and a new center. No timing change. |
 
-## Correctness (all 162 automated checks pass on both backends)
+## Correctness (162 automated checks pass; the ThorVG resume is a recorded gap, not a pass)
 
 - **Repeatability.** Within each backend these all have identical raw RGBA frame hashes: the three cold trials, the three warm repeats and a fresh full export. So do the five shuffled fresh-process seeks stitched in frame order: `[192, 264)`, `[300, 360)`, `[0, 130)`, `[264, 300)` and `[130, 192)`. The resumed Godot job matches too. The three 1080p close-ups match each other.
 - **Edits change only what they should.** For each edit and backend, the frames that differ from the base film are exactly the frames where Director's evaluator state changes:
@@ -56,7 +56,7 @@ Times are medians with the range in brackets, in seconds, over three trials. Thr
 | Job | Godot Director | Godot pictures | Godot creator wait | ThorVG Director | ThorVG pictures | ThorVG creator wait |
 | --- | --- | --- | --- | --- | --- | --- |
 | Full film, cold pictures | 11.45 [11.39–14.21] | 9.45 [9.32–11.32] | 26.05 [25.74–26.50] | 3.17 [3.15–3.40] | 1.53 [1.49–1.59] | 17.55 [16.93–17.73] |
-| Full film, warm | 3.61 [3.45–3.99] | 1.56 | 17.97 [17.53–18.94] | 2.65 [2.51–3.61] | 0.90 | 16.55 [16.04–17.13] |
+| Full film, warm | 3.61 [3.45–3.99] | 1.56 [1.52–1.73] | 17.97 [17.53–18.94] | 2.65 [2.51–3.61] | 0.90 [0.87–0.90] | 16.55 [16.04–17.13] |
 | `spot+12`, 96 frames | 4.11 [3.85–5.49] | 2.64 | 18.84 [18.19–19.39] | 1.43 [1.42–1.49] | 0.37 | 15.79 [15.63–16.07] |
 | `mum+12`, 72 frames | 3.70 [3.47–3.94] | 2.21 | 18.39 [18.05–18.51] | 1.36 [1.25–1.37] | 0.34 | 15.34 [15.01–15.69] |
 | `reply+12`, 96 frames | 4.37 [3.79–5.57] | 2.50 | 19.56 [18.51–20.12] | 1.39 [1.34–2.34] | 0.41 | 15.51 [14.97–16.93] |
@@ -80,7 +80,10 @@ These come from decoded frames of the fetched movies, watched for planted feet, 
 - **Foot sliding in the walk.** Root `x` is one linear blend over frames 1–79. The `planted` poses at 34 and 74 do not hold it, so the feet slide while planted. The parent's decoded measurement shows the dark foot edge moving 26 px between frames 40 and 45.
 - **Paw and biscuit pop at 236.** `hide` steps `arm_l` and `paw_l` behind the body with no in-between. The biscuit vanishes in one frame instead of being tucked away.
 - **Lip sync is small in the reply framing.** At zoom 2.2 the mouth is only a few dozen pixels wide even at 1080p. The closed-mouth frames 280–286 and 295–299 read as a closed line at 1080p and are hard to read at 960 × 540.
-- **What the sheets show reading correctly.** The biscuit stays at Milo's paw from the pickup at 168 across the cut at 192. His ears rise after Mum's call (216–222). The independent verifier's frame-by-frame review of the freeze and the comic pause is recorded in the PR.
+- **Dead holds.** The freeze is pixel-identical for frames 211–235 (about 1 s), and the pause is pixel-identical for frames 304–329, before the crumb falls at 330–340. Neither hold has a blink or a breath, so they read stiff rather than comic.
+- **The walk.** It reads as a slow glide with little step cycle.
+- **What reads correctly.** The paw contacts the biscuit at 168, and the biscuit stays with the paw across the cut at 192. The eyes find the biscuit at 60–83. The ears rise after Mum's call (216–222).
+- **How this was reviewed.** The review used decoded frames and contact sheets. Nobody watched the movies at normal speed or muted, so a real-time viewing is still owed.
 
 **Renderer differences.**
 - At 1080p, Godot's ear, eye, nose and mouth outlines are visibly stair-stepped. Its adapter runs without MSAA or polygon antialiasing. ThorVG's edges are antialiased.
@@ -92,23 +95,24 @@ These come from decoded frames of the fetched movies, watched for planted feet, 
 | Rubric item | Godot | ThorVG |
 | --- | --- | --- |
 | Performance and acting | Passes. The defects are shared and authored. | Passes. The defects are shared and authored. |
-| Repeatability within a backend | Passes, including resume. | Passes. Resume was not exercised. |
+| Repeatability within a backend | Passes, including resume. | Incomplete. Full, seek and range hashes pass, but no resumed attempt was exercised. |
 | Editing | Passes. | Passes. |
 | Speed on the worker | Passes. | Passes. Director time is 2.7–3.6× faster on cold pictures. |
 | Speed end to end, under 10 s for a revised preview | Misses. | Misses because of queue latency. |
 | 1080p outline | Aliased. | Clean. |
-| Worker deployment | Needs a logged-in, unlocked GUI session with the display awake. Fails closed on a locked screen, a sleeping display or an occluded window. | CPU only and runs headless. Builds from a pinned tarball into the user cache. |
+| Worker deployment, per the [Godot](cartoon_godot.md) and [ThorVG](cartoon_thorvg.md) adapter docs (this run only shows that worker-03 rendered both) | Needs a logged-in, unlocked GUI session with the display awake. Fails closed on a locked screen, a sleeping display or an occluded window. | CPU only and runs headless. Builds from a pinned tarball into the user cache. |
 | Rigging and author time | Godot's cutout editor is not in this pipeline. Both backends render Director's JSON rig, so no author time was saved or measured. | Needs Aether-owned deformation, curves and pivot/socket tooling later (see the [ThorVG limits](cartoon_thorvg.md#limits-and-the-extra-work-thorvg-needs)). |
 
-The plan says to prefer Godot only if its rigging workflow saves author time. That has not been shown. ThorVG's simpler deployment and direct per-frame access outweigh its future rigging work for now. If a later Godot-editor authoring path proves real author savings, revisit this decision with a measured study.
+The plan says to prefer Godot only if its rigging workflow saves author time. That has not been shown. The choice therefore rests on measured speed, 1080p edge quality and the documented deployment requirements. On those, ThorVG's simpler deployment and direct per-frame access outweigh its future rigging work for now. If a later Godot-editor authoring path proves real author savings, revisit this decision with a measured study.
 
 ## Not measured, and limits
 
+- **Not checked directly.** Range PCM was not compared slice by slice against the full film's audio. The evidence is identical range PCM across jobs, identical whole-score hashes and sample-identical stems.
 - **Not measured.** Peak memory, scratch-space use, setup time and artist time to rig or revise. No worker-side resource metrics were collected, and no remote commands were run. No number above estimates them.
 - **Dialogue is synthetic.** Both of Milo's takes are formant-synthesized stand-ins with real Rhubarb 1.14.0 cues. They test timing, closures and replacement, not lip-sync quality on a human performance.
 - **Scope.** One film, one worker (M4 Pro), three trials. The medians are small samples. Timings include worker claim polling and editor CLI startup, as noted above.
 - **Godot settings.** Godot's aliasing reflects the adapter as pinned, which uses no MSAA. Antialiasing was not tried, because that would change the adapter identity and its exact-hash guarantees.
-- **Open gaps.** The ThorVG resume needs a longer ThorVG job, such as a much longer film, for a cancel to land mid-render. The idle claim latency should be fixed before claiming the 10-second creator target. The authored walk and the hide need animation fixes in the fixture.
+- **Open gaps.** The ThorVG resume needs a longer ThorVG job, such as a much longer film, for a cancel to land mid-render. Godot should not be retired until this passes. The idle claim latency should be fixed before claiming the 10-second creator target. The authored walk and the hide need animation fixes in the fixture.
 
 ## Reproduce
 
