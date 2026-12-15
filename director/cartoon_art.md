@@ -28,7 +28,7 @@ actions.extend(double_take("milo", at=42, hold=8))
 actions.extend(double_take("juniper", at=46, hold=12))
 ```
 
-Use the extra views during **silent listening**. The profile rig owns contacts and dialogue. A view changes drawings only. The original cheek socket and world transforms stay fixed. Do not switch while eating or holding a prop against the face. The banks include A–F and X mouth variants, but existing dialogue and solver-generated blinks still select profile art. Schedule a full synchronized bundle for each expression in a non-profile view and avoid concurrent gaze, blink, mouth or other drawing writers. These are data-tested designs awaiting visual review.
+Use the extra views during **silent listening**. The profile rig owns contacts and dialogue. A view changes drawings only. The original cheek socket and world transforms stay fixed. Do not switch while eating or holding a prop against the face. The banks include A–F and X mouth variants, but existing dialogue and solver-generated blinks still select profile art. Schedule a full synchronized bundle for each expression in a non-profile view and avoid concurrent gaze, blink, mouth or other drawing writers. These are data-tested designs awaiting visual review. To turn a face while it speaks, blinks or gazes, use a [view schedule](cartoon_face.md) instead of bundles.
 
 ## Import another drawing
 
