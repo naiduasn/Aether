@@ -15,9 +15,13 @@ class PrepareCartoon(unittest.TestCase):
             # Stop at the platform check if an invalid argument makes it past the parser.
             (Path(tmp) / ".zshenv").write_text("uname() { return 1; }\n")
             return subprocess.run(
-                ["/bin/zsh", *args], cwd=tmp,
+                ["/bin/zsh", *args],
+                cwd=tmp,
                 env={"HOME": tmp, "ZDOTDIR": tmp, "TMPDIR": tmp, "PATH": "/usr/bin:/bin"},
-                capture_output=True, text=True, timeout=5,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
             )
 
     def test_unknown_flag_prints_cartoon_usage(self):
@@ -30,7 +34,9 @@ class PrepareCartoon(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_parser_accepts_cartoon_and_existing_flags(self):
-        parser = re.search(r'^case "\$\{1:-\}" in\n(.*?)^esac$', SCRIPT.read_text(), re.MULTILINE | re.DOTALL)
+        parser = re.search(
+            r'^case "\$\{1:-\}" in\n(.*?)^esac$', SCRIPT.read_text(), re.MULTILINE | re.DOTALL
+        )
         self.assertIsNotNone(parser, "missing setup argument parser")
         accepted = {
             flag.strip()
