@@ -16,7 +16,9 @@
 //     l DRAWING A B C D E F MASK [MA MB MC MD ME MF]
 //                                      x' = A x + C y + E, y' = B x + D y + F in output pixels.
 //                                      MASK is -1 or a drawing whose alpha, at its own matrix, masks the layer.
-// Colors are straight-alpha display sRGB code values 0..255. Nothing else is accepted.
+//   end FRAMES                         required last line: the number of frames sent
+// Colors are straight-alpha display sRGB code values 0..255. Numbers are plain decimals. A layer wholly outside
+// the frame is skipped; a layer reaching beyond 1e6 pixels on any side is refused. Nothing else is accepted.
 
 #include <thorvg.h>
 
@@ -36,6 +38,7 @@ namespace {
 constexpr long kMaxSide = 16384;
 constexpr long kMaxCount = 1 << 20;
 constexpr uint32_t kMinAlpha = 240;
+constexpr float kMaxReach = 1e6f;  // output pixels; far larger coordinates stall the scanline rasterizer
 
 struct Shape {
     bool ellipse;
@@ -77,6 +80,7 @@ struct Reader {
     }
     float number() {
         word();
+        if (token.find_first_not_of("0123456789+-.eE") != std::string::npos) fail("bad number '" + token + "'");
         char* end = nullptr;
         errno = 0;
         double v = std::strtod(token.c_str(), &end);
@@ -93,6 +97,27 @@ struct Reader {
         return {m[0], m[2], m[4], m[1], m[3], m[5], 0, 0, 1};
     }
 };
+
+// Output-pixel bounds of a drawing: ellipse bounding-box corners or polygon points through the matrix.
+void bounds(const std::vector<Shape>& drawing, const tvg::Matrix& m, float box[4]) {
+    box[0] = box[1] = INFINITY;
+    box[2] = box[3] = -INFINITY;
+    auto add = [&](float x, float y) {
+        float X = m.e11 * x + m.e12 * y + m.e13, Y = m.e21 * x + m.e22 * y + m.e23;
+        box[0] = std::fmin(box[0], X), box[1] = std::fmin(box[1], Y);
+        box[2] = std::fmax(box[2], X), box[3] = std::fmax(box[3], Y);
+    };
+    for (const Shape& s : drawing) {
+        if (s.ellipse) {
+            for (int sx = -1; sx <= 1; sx += 2)
+                for (int sy = -1; sy <= 1; sy += 2) add(s.v[0] + sx * s.v[2], s.v[1] + sy * s.v[3]);
+        } else {
+            for (size_t i = 0; i < s.v.size(); i += 2) add(s.v[i], s.v[i + 1]);
+        }
+    }
+    for (int i = 0; i < 4; ++i)
+        if (!(std::fabs(box[i]) <= kMaxReach)) fail("layer reaches beyond 1e6 pixels");
+}
 
 tvg::Scene* build(const std::vector<Shape>& drawing, const tvg::Matrix& m) {
     auto scene = tvg::Scene::gen();
@@ -128,7 +153,8 @@ int render() {
     check(canvas->target(pixels.data(), width, width, height, tvg::ColorSpace::ABGR8888S), "target");
 
     long frames = 0;
-    while (in.next()) {
+    bool ended = false;
+    while (!ended && in.next()) {
         if (in.token == "d") {
             if (in.integer(0, kMaxCount) != long(drawings.size())) fail("drawings must be numbered in order");
             long count = in.integer(1, kMaxCount);
@@ -163,8 +189,14 @@ int render() {
                 long d = in.integer(0, long(drawings.size()) - 1);
                 tvg::Matrix m = in.matrix();
                 long mask = in.integer(-1, long(drawings.size()) - 1);
+                tvg::Matrix mm{};
+                if (mask >= 0) mm = in.matrix();
+                float box[4], mbox[4];
+                if (mask >= 0) bounds(drawings[size_t(mask)], mm, mbox);  // the mask's reach is bounded too
+                bounds(drawings[size_t(d)], m, box);
+                if (box[2] < 0 || box[3] < 0 || box[0] > float(width) || box[1] > float(height)) continue;
                 auto layer = build(drawings[size_t(d)], m);
-                if (mask >= 0) check(layer->mask(build(drawings[size_t(mask)], in.matrix()), tvg::MaskMethod::Alpha), "mask");
+                if (mask >= 0) check(layer->mask(build(drawings[size_t(mask)], mm), tvg::MaskMethod::Alpha), "mask");
                 check(canvas->add(layer), "add layer");
             }
             check(canvas->draw(true), "draw");
@@ -178,10 +210,15 @@ int render() {
             }
             if (std::fwrite(pixels.data(), 4, pixels.size(), stdout) != pixels.size()) fail("short write");
             ++frames;
+        } else if (in.token == "end") {
+            if (in.integer(0, kMaxCount) != frames) fail("frame count differs from the frames sent");
+            if (in.next()) fail("nothing may follow end");
+            ended = true;
         } else {
             fail("unexpected '" + in.token + "'");
         }
     }
+    if (!ended) fail("scene ended without 'end'");
     if (std::fflush(stdout)) fail("flush failed");
     delete canvas;
     tvg::Initializer::term();

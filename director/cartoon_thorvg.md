@@ -13,7 +13,7 @@ thorvg install                    # or: thorvg install /path/to/thorvg-1.1.4.tar
 thorvg probe                      # identity and build record; exit 3 if unavailable
 ```
 
-`install` needs Apple clang (Xcode command-line tools) and Python's `venv`. It downloads `v1.1.4.tar.gz` from GitHub unless given a local copy, and refuses any SHA-256 other than `efd81621…7b0d`. It installs pinned `meson==1.6.1` and `ninja==1.11.1.4` into a temporary venv, builds static ThorVG and links the adapter. The result goes in `~/Library/Caches/aether/thorvg/1.1.4-<build key>/` (override the parent with `AETHER_THORVG_HOME`). That folder holds `cartoon-thorvg`, `build.json` and ThorVG's MIT `THORVG-LICENSE`. Nothing goes in Git. The build key hashes the pins, options, C++ source and architecture. Changing any of them selects a new folder, so a stale binary is never used. ThorVG is built with the CPU engine only. It has no file loaders, savers, worker threads, OpenMP or partial redraw, and NEON SIMD stays on. A local cold install took 12 s on an Apple M2.
+`install` needs Apple clang (Xcode command-line tools) and Python's `venv`. It downloads `v1.1.4.tar.gz` from GitHub unless given a local copy, and refuses any SHA-256 other than `efd81621…7b0d`. It installs pinned `meson==1.6.1` and `ninja==1.11.1.4` into a temporary venv, builds static ThorVG and links the adapter. The result goes in `~/Library/Caches/aether/thorvg/1.1.4-<build key>/` (override the parent with `AETHER_THORVG_HOME`). That folder holds `cartoon-thorvg`, `build.json` and ThorVG's MIT `THORVG-LICENSE`. Nothing goes in Git. The build key hashes the pins, options, C++ source and architecture. Changing any of them selects a new folder, so a stale binary is never used. `runtime()` also re-checks every pin in `build.json`, the binary's SHA-256 and the probed ThorVG version before each use. The install folder is trusted like the adapter code: anyone who can rewrite both the binary and its record can still swap it. ThorVG is built with the CPU engine only. It has no file loaders, savers, worker threads, OpenMP or partial redraw, and NEON SIMD stays on. A local cold install took 12 s on an Apple M2.
 
 ## Commands
 
@@ -36,6 +36,10 @@ uv run --frozen --project resonance python -B -m unittest tests.test_cartoon_tho
 ```
 
 A full export at 960 × 540 is 360 × 2,073,600 = 746,496,000 bytes. The `[192, 264)` range is 72 frames, or 149,299,200 bytes. `hashes` accepts frame numbers and `A:B` ranges in any order and renders them in one adapter process. `render` with a one-frame range is the fresh-process seek. F4 owns `--backend thorvg` dispatch through `director.preview` and `director.sequence`. Until then, encode with FFmpeg as above.
+
+### Failure semantics
+
+The bridge evaluates every pose and builds the whole scene before the adapter starts. A bad picture is refused with exit 2 and empty stdout. Examples are an unknown colour, owner or drawing, a short grip, a non-finite or string value, or a zero canvas. The adapter itself refuses hex or other non-decimal numbers. It also refuses a stream without the trailing `end FRAMES` count and any layer that reaches beyond 10⁶ output pixels, which would otherwise stall ThorVG's scanline rasterizer. Layers wholly outside the frame are skipped. Such a refusal can come after earlier frames have been written. As with `director.cartoon render`, a caller must discard stdout whenever the exit status is nonzero. `hashes` and `rgba_frames` already check the frame count and byte length.
 
 ## Colour, alpha and stacking
 
@@ -62,7 +66,7 @@ Document order is paint order. The converter refuses everything else and names t
 
 - any `href` or `url(…)`, `<use>`, `<image>`, `<script>`, `<style>`, `<foreignObject>`, `<text>`, a DOCTYPE or entity
 - strokes, gradients, patterns, `clip-path`, `mask`, filters, `transform`, `class`, `style` and event attributes
-- named colours, `none`, units such as `px`, curves (`C S Q T A`), several subpaths, a path not starting with `M` or with a command missing its coordinates, NaN, non-UTF-8 input, and files over 1 MiB
+- named colours, `none`, units such as `px`, curves (`C S Q T A`), several subpaths, a path not starting with `M` or with a command missing its coordinates, NaN, non-ASCII digits, values beyond 10⁶, non-positive rect sizes, processing instructions (such as `xml-stylesheet`), nesting deeper than 32, non-UTF-8 input, and files over 1 MiB
 
 The output still passes F0's shape check.
 
@@ -81,9 +85,11 @@ Measured on a local Apple M2 with 16 GB, macOS 27.2.1 and Apple clang 21.0.0. Th
 
 | Check | Result |
 | --- | --- |
-| 360 frames, 960 × 540, to `/dev/null` | 0.29–0.30 s over three runs (synthetic renderer: 16.6 s) |
+| 360 frames, 960 × 540, to `/dev/null` | 0.29–0.30 s before scenes were prebuilt, 0.38–0.53 s at the final head (synthetic renderer: 16.6 s) |
 | `[192, 264)` at 1920 × 1080 | 0.26 s; all 360 frames at 1080p: 0.81 s |
 | Full vs shuffled seeks vs `[192, 264)` vs fresh single-frame processes at 167, 168, 220 and 236 | Identical SHA-256 per frame |
 | Every output pixel | Alpha 255 |
+| Independent check of `10c32e4` by a Claude Sonnet 5.5 helper | Every documented byte count, hash, camera-cut, owner and hide claim held. Over all 360 frames, 0.102–0.256 % of pixels differed from the synthetic renderer by more than 32. It found fail-open paths, now fixed and covered by tests (see "Failure semantics"). |
+| F3 compatibility (`98ad9dc`, `speech.json`, frames 264:360, 480 × 270) | The lowercase `milo/mouth_a`… drawings come straight from the evaluator. Worst edge fraction 0.48 %; shuffled seeks matched. |
 
 Remote evidence is pending. The parent and F4 schedule it. Running it needs Xcode CLT, network access or a staged tarball, and `uv` with the Resonance environment on the worker. It needs about 40 MB of internal SSD for the build. A full 960 × 540 raw export needs 0.75 GB, so hash or encode the stream instead of storing it.

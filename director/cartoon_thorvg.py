@@ -68,8 +68,12 @@ def runtime():
     try:
         record = json.loads((root / "build.json").read_text())
         binary = root / BINARY
-        if record.get("build_key") != build_key() or record.get("binary_sha256") != file_sha(binary):
-            raise Unavailable(f"{root}: build record does not match this adapter; reinstall")
+        pins = dict(build_key=build_key(), thorvg=THORVG, tarball_sha256=TARBALL_SHA256, tools=list(TOOLS),
+                    meson=list(MESON), cxxflags=list(CXXFLAGS), machine=platform.machine(),
+                    adapter_sha256=file_sha(SOURCE))
+        if not isinstance(record, dict) or any(record.get(k) != v for k, v in pins.items()) \
+                or record.get("binary_sha256") != file_sha(binary):
+            raise Unavailable(f"{root}: build record does not match this adapter's pins; reinstall")
         out = subprocess.run([str(binary), "probe"], capture_output=True, text=True, timeout=30)
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         raise Unavailable(f"no ThorVG {THORVG} runtime at {root} ({e}); run: python -B -m director.cartoon_thorvg "
@@ -173,6 +177,7 @@ def scene(picture, width, height, frames):
             m = cartoon.mul(view, layer["world"])
             lines.append(f"l {index[layer['drawing']]} " + " ".join(map(number, m)) + " -1")
         yield ("\n".join(lines) + "\n").encode()
+    yield f"end {len(frames)}\n".encode()
 
 
 def frames_of(picture, first, end):
@@ -182,31 +187,21 @@ def frames_of(picture, first, end):
     return range(first, end)
 
 
-def feed(proc, chunks, errors):
-    """Write the scene; a scene error kills the adapter so no partial stream can pass as complete."""
+def feed(proc, chunks):
     try:
         for chunk in chunks:
             proc.stdin.write(chunk)
-    except BrokenPipeError:  # the adapter refused the scene; its exit status says why
-        pass
-    except Exception as e:  # noqa: BLE001 - re-raised by the caller
-        errors.append(e)
-        proc.kill()
-    try:
         proc.stdin.close()
-    except BrokenPipeError:
+    except BrokenPipeError:  # the adapter refused the scene; its exit status and stderr say why
         pass
 
 
 def render(picture, width, height, frames, stdout):
     """Stream the scene into the adapter, whose RGBA8 goes straight to the stdout file."""
     binary, _ = runtime()
-    chunks = scene(picture, width, height, list(frames))
-    errors = []
+    chunks = list(scene(picture, width, height, list(frames)))  # every pose is evaluated before any byte is written
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=stdout) as proc:
-        feed(proc, chunks, errors)
-    if errors:
-        raise errors[0]
+        feed(proc, chunks)
     if proc.returncode:
         raise ValueError(f"ThorVG adapter exited {proc.returncode}")
 
@@ -215,12 +210,9 @@ def rgba_frames(picture, width, height, frames):
     """Yield each frame's RGBA8 bytes in the order given, from one adapter process."""
     binary, _ = runtime()
     frames, size = list(frames), width * height * 4
-    chunks = scene(picture, width, height, frames)
-    next(chunks)  # validate the picture and size before starting the adapter
-    chunks = scene(picture, width, height, frames)
+    chunks = list(scene(picture, width, height, frames))
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
-        errors = []
-        writer = threading.Thread(target=feed, args=(proc, chunks, errors), daemon=True)
+        writer = threading.Thread(target=feed, args=(proc, chunks), daemon=True)
         writer.start()
         for _ in frames:
             data = proc.stdout.read(size)
@@ -229,8 +221,6 @@ def rgba_frames(picture, width, height, frames):
             yield data
         rest = proc.stdout.read()
         writer.join()
-    if errors:
-        raise errors[0]
     if proc.returncode or len(data) != size or rest:
         raise ValueError(f"ThorVG adapter exited {proc.returncode} with a short or long frame stream")
 
@@ -246,13 +236,16 @@ PAINT = {"fill", "fill-opacity", "id"}
 ELEMENTS = {"svg": {"viewBox", "width", "height", "version", "id"}, "g": {"id"},
             "ellipse": {"cx", "cy", "rx", "ry"} | PAINT, "circle": {"cx", "cy", "r"} | PAINT,
             "rect": {"x", "y", "width", "height"} | PAINT, "polygon": {"points"} | PAINT, "path": {"d"} | PAINT}
-NUMBER = r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?"
+NUMBER = r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?"  # ASCII digits only
 
 
 def svg_number(text, where):
     if not re.fullmatch(NUMBER, text.strip()):
         raise ValueError(f"{where}: expected a plain number, got {text!r}")
-    return cartoon.finite(float(text), where)
+    v = cartoon.finite(float(text), where)
+    if abs(v) > 1e6:
+        raise ValueError(f"{where}: {text!r} exceeds 1e6 units")
+    return v
 
 
 def svg_fill(el, where):
@@ -330,6 +323,8 @@ def svg(data, label="svg"):
     m = re.match(rb"<\?xml[^>]*encoding=[\"']([^\"']*)", data)
     if m and m[1].lower() not in (b"utf-8", b"utf8"):
         raise ValueError(f"{label}: SVG must be UTF-8")
+    if b"<?" in re.sub(rb"\A<\?xml\s[^>]*\?>", b"", data):  # only a leading XML declaration
+        raise ValueError(f"{label}: processing instructions are refused")
     if re.search(rb"<!(DOCTYPE|ENTITY)", data, re.I):
         raise ValueError(f"{label}: DOCTYPE and entities are refused")
     try:
@@ -339,6 +334,8 @@ def svg(data, label="svg"):
     shapes = []
 
     def walk(el, depth):
+        if depth > 32:
+            raise ValueError(f"{label}: nested deeper than 32 elements")
         tag = el.tag[len(SVG):] if el.tag.startswith(SVG) else None
         where = f"{label} <{tag or el.tag}>"
         for k in el.attrib:
@@ -366,6 +363,8 @@ def svg(data, label="svg"):
             if n.keys() != {"x", "y", "width", "height"}:
                 shape = None
             else:
+                if n["width"] <= 0 or n["height"] <= 0:
+                    raise ValueError(f"{where}: width and height must be positive")
                 x0, y0, x1, y1 = n["x"], n["y"], n["x"] + n["width"], n["y"] + n["height"]
                 shape = {"poly": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]}
         elif tag == "polygon":
@@ -411,7 +410,8 @@ def main(argv=None):
     except Unavailable as e:
         print(f"unavailable: {e}", file=sys.stderr)
         return 3
-    except (ValueError, KeyError, OSError, subprocess.CalledProcessError) as e:
+    except (ValueError, KeyError, TypeError, IndexError, ArithmeticError, RecursionError, OSError,
+            subprocess.CalledProcessError) as e:
         print(f"invalid: {e}", file=sys.stderr)
         return 2
     return 0

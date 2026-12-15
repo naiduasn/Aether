@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -168,7 +169,8 @@ class Scene(unittest.TestCase):
         drawn = [layer for layer in state["layers"] if layer["drawing"] is not None]
         self.assertEqual(text[frame], f"f 242 220 179 {len(drawn)}")
         names = sorted(self.picture["drawings"])
-        self.assertEqual([names[int(t.split()[1])] for t in text[frame + 1:-1]], [layer["drawing"] for layer in drawn])
+        self.assertEqual(text[-2:], ["end 1", ""])
+        self.assertEqual([names[int(t.split()[1])] for t in text[frame + 1:-2]], [layer["drawing"] for layer in drawn])
 
     def test_stream_matrices_round_trip_at_both_sizes(self):
         cameras = json.loads((FIXTURE / "expected.json").read_text())
@@ -177,8 +179,9 @@ class Scene(unittest.TestCase):
         indices = {key: index for index, key in enumerate(sorted(drawings))}
         frames = [167, 168, 220]
         for width, height in [(960, 540), (1920, 1080)]:
-            stream = tv.scene(pic, width, height, frames)
-            self.assertEqual(next(stream).splitlines()[0], f"aether-thorvg 1 {width} {height}".encode())
+            head, *stream, end = tv.scene(pic, width, height, frames)
+            self.assertEqual(head.splitlines()[0], f"aether-thorvg 1 {width} {height}".encode())
+            self.assertEqual(end, b"end 3\n")
             for frame, chunk in zip(frames, stream, strict=True):
                 with self.subTest(frame=frame, width=width, height=height):
                     camera = cameras[str(frame)]["camera"]
@@ -201,7 +204,8 @@ class Scene(unittest.TestCase):
         drawings = {key: dict(shapes=shapes, sha256=cartoon.digest(shapes))
                     for key, shapes in [("z", [square]), ("a", [ellipse, triangle])]}
         pic = dict(self.picture, drawings=drawings)
-        (drawing_chunk,) = tv.scene(pic, W, H, [])
+        drawing_chunk, end = tv.scene(pic, W, H, [])
+        self.assertEqual(end, b"end 0\n")
         header, first, e, p, second, q = drawing_chunk.decode().splitlines()
         self.assertEqual((header, first, second), (f"aether-thorvg 1 {W} {H}", "d 0 2", "d 1 1"))
         self.assertEqual(e.split()[0], "e")
@@ -215,9 +219,9 @@ class Scene(unittest.TestCase):
                 self.assertEqual(list(map(int, values[-4:])), rgba)
 
     def test_stream_preserves_frame_order_and_duplicates(self):
-        _, first, middle, last = tv.scene(self.picture, W, H, [220, 0, 220])
-        _, frame_zero = tv.scene(self.picture, W, H, [0])
-        _, frame_220 = tv.scene(self.picture, W, H, [220])
+        _, first, middle, last, _ = tv.scene(self.picture, W, H, [220, 0, 220])
+        _, frame_zero, _ = tv.scene(self.picture, W, H, [0])
+        _, frame_220, _ = tv.scene(self.picture, W, H, [220])
         self.assertNotEqual(frame_zero, frame_220)
         self.assertEqual([first, middle, last], [frame_220, frame_zero, frame_220])
 
@@ -307,8 +311,10 @@ class Runtime(unittest.TestCase):
         self.assertGreater((np.abs(bad - self.image(cartoon.raster(self.picture, W, H, 220))).max(-1) > 32).mean(),
                            .002)
         text = b"".join(tv.scene(self.picture, W, H, [240])).decode().rstrip("\n").split("\n")
+        end = text.pop()
         f = next(i for i, t in enumerate(text) if t.startswith("f "))
         text[f + 2:] = text[:f + 1:-1]  # keep the backdrop layer first, reverse the rest
+        text.append(end)
         binary, _ = tv.runtime()
         out = subprocess.run([str(binary), "render"], input="\n".join(text).encode(), capture_output=True, check=True)
         self.assertGreater((np.abs(self.image(out.stdout) - self.image(cartoon.raster(self.picture, W, H, 240)))
@@ -333,6 +339,7 @@ f 19 71 151 1
 l 2 0 1 -1 0 11 3 -1
 f 19 71 151 1
 l 3 6 0 0 4 3 5 -1
+end 4
 """
         binary, _ = tv.runtime()
         out = subprocess.run([str(binary), "render"], input=scene, capture_output=True)
@@ -368,16 +375,22 @@ l 3 6 0 0 4 3 5 -1
             return subprocess.run([str(binary), "render"], input=text.encode(), capture_output=True)
 
         head = "aether-thorvg 1 4 4\nd 0 1\np 4 0 0 4 0 4 4 0 4 255 0 0 255\nd 1 1\np 4 0 0 2 0 2 4 0 4 0 0 0 255\n"
-        out = adapter(head + "f 0 0 255 1\nl 0 1 0 0 1 0 0 1 1 0 0 1 0 0\n")
+        out = adapter(head + "f 0 0 255 1\nl 0 1 0 0 1 0 0 1 1 0 0 1 0 0\nend 1\n")
         self.assertEqual(out.returncode, 0, out.stderr)
         px = np.frombuffer(out.stdout, np.uint8).reshape(4, 4, 4)
         self.assertEqual(px[1, 0].tolist(), [255, 0, 0, 255])  # inside the mask: red layer
         self.assertEqual(px[1, 3].tolist(), [0, 0, 255, 255])  # outside: background
+        far = adapter(head + "f 0 0 255 1\nl 0 1 0 0 1 5000 5000 -1\nend 1\n")  # wholly offscreen: skipped
+        self.assertEqual((far.returncode, set(far.stdout[2::4])), (0, {255}), far.stderr)
         for bad in ["", "aether-thorvg 2 4 4\n", "aether-thorvg 1 0 4\n", head + "f 0 0 0 1\nl 2 1 0 0 1 0 0 -1\n",
                     head + "f 0 0 0 1\nl 0 nan 0 0 1 0 0 -1\n", head + "f 0 0 0 1\nl 0 1 0 0 1 0 0\n",
                     "aether-thorvg 1 4 4\nd 1 1\n", "aether-thorvg 1 4 4\nd 0 1\nq 1 2 3\n",
                     "aether-thorvg 1 4 4\nd 0 1\ne 0 0 0 1 0 0 0 255\n", head + "f 0 0 256 0\n",
-                    "aether-thorvg 1 4 4\nd 0 1\np 2 0 0 1 1 0 0 0 255\n", head + "x\n"]:
+                    "aether-thorvg 1 4 4\nd 0 1\np 2 0 0 1 1 0 0 0 255\n", head + "x\n",
+                    head + "f 0 0 0 0\n", head + "f 0 0 0 0\nend 2\n", head + "f 0 0 0 0\nend 1\nf 0 0 0 0\n",
+                    head + "f 0 0 0 1\nl 0 0x1p0 0 0 1 0 0 -1\nend 1\n",
+                    head + "f 0 0 0 1\nl 0 1e7 0 0 1e7 0 0 -1\nend 1\n",
+                    head + "f 0 0 0 1\nl 0 1 0 0 1 0 0 1 1e7 0 0 1e7 0 0\nend 1\n"]:
             with self.subTest(bad=bad[-40:]):
                 out = adapter(bad)
                 self.assertEqual(out.returncode, 2, out.stderr)
@@ -399,6 +412,67 @@ class MidStream(unittest.TestCase):
                 list(tv.rgba_frames(pic, 96, 54, [0, 1, 2]))
             with tempfile.TemporaryFile() as out, self.assertRaisesRegex(ValueError, "boom"):
                 tv.render(pic, 96, 54, [0, 1, 2], out)
+
+
+@unittest.skipIf(MISSING, f"no ThorVG runtime: {MISSING}")
+class FailClosed(unittest.TestCase):
+    """Sonnet's end-to-end findings on 10c32e4: bad pictures must exit nonzero with no stdout and never hang."""
+
+    def cli(self, *args, env=None):
+        return subprocess.run([sys.executable, "-B", "-m", "director.cartoon_thorvg", *map(str, args)], cwd=ROOT,
+                              capture_output=True, timeout=60, env=env)
+
+    def test_bad_pictures_refuse_before_any_frame(self):
+        base = picture()
+        layer = next(lid for lid, t in base["tracks"].items() if t.get("angle"))
+        cases = {"background": lambda p: p["canvas"].update(background="red"),
+                 "infinite angle": lambda p: p["tracks"][layer]["angle"].append([5, 1, float("inf")]),
+                 "string zoom": lambda p: p["camera"][0].update(zoom="2"),
+                 "short grip": lambda p: p["ownership"]["biscuit"][0].update(grip=[1, 0, 0]),
+                 "zero canvas": lambda p: p["canvas"].update(width=0)}
+        with tempfile.TemporaryDirectory() as tmp:
+            for why, edit in cases.items():
+                bad = json.loads(json.dumps(base))
+                edit(bad)
+                path = Path(tmp) / "bad.json"
+                path.write_text(json.dumps(bad))
+                for args in (["render", path, W, H, 0, 10], ["hashes", path, W, H, "0:10"]):
+                    with self.subTest(why=why, verb=args[0]):
+                        out = self.cli(*args)
+                        self.assertEqual((out.returncode, out.stdout), (2, b""), out.stderr[-300:])
+
+    def test_build_record_must_match_pins(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = tv.home()
+            dest = Path(tmp) / src.name
+            shutil.copytree(src, dest)
+            record = json.loads((dest / "build.json").read_text())
+            for key, value in [("thorvg", "1.1.5"), ("tarball_sha256", "0" * 64), ("meson", [])]:
+                with self.subTest(key=key):
+                    (dest / "build.json").write_text(json.dumps(dict(record, **{key: value})))
+                    out = self.cli("probe", env=dict(os.environ, AETHER_THORVG_HOME=tmp))
+                    self.assertEqual((out.returncode, out.stdout), (3, b""))
+            (dest / "build.json").write_text("[]")
+            self.assertEqual(self.cli("probe", env=dict(os.environ, AETHER_THORVG_HOME=tmp)).returncode, 3)
+
+
+class SvgLimits(unittest.TestCase):
+    def test_more_refusals(self):
+        head = '<svg xmlns="http://www.w3.org/2000/svg">'
+        for data, why in [
+            ((head + '<rect x="0" y="0" width="-1" height="1" fill="#000"/></svg>').encode(), "positive"),
+            ((head + '<rect x="0" y="0" width="0" height="1" fill="#000"/></svg>').encode(), "positive"),
+            ((head + '<circle cx="1e300" cy="0" r="1" fill="#000"/></svg>').encode(), "1e6"),
+            ((head + '<path d="M0 0 L1 0 L1 1 H" fill="#000"/></svg>').encode(), "coordinates"),
+            ((head + '<path d="M0 0 L\u0663 0 L1 1 Z" fill="#000"/></svg>').encode(), "unreadable"),
+            ((head + '<circle cx="\u0663" cy="0" r="1" fill="#000"/></svg>').encode(), "plain number"),
+            (b'<?xml-stylesheet href="x.css"?>' + head.encode() + b'</svg>', "processing instructions"),
+            (b'<?xml version="1.0" encoding="latin-1"?>' + head.encode() + b'</svg>', "UTF-8"),
+            ((head + "<g>" * 40 + "</g>" * 40 + "</svg>").encode(), "deeper"),
+            ('<!DOCTYPE svg [<!ENTITY n "7">]><svg xmlns="http://www.w3.org/2000/svg"/>'.encode("utf-16"), "UTF-8"),
+        ]:
+            with self.subTest(data=data[:60]), self.assertRaisesRegex(ValueError, why):
+                tv.svg(data)
 
 
 if __name__ == "__main__":
