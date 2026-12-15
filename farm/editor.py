@@ -40,6 +40,15 @@ def commands(parser, group):
     )
     submit.add_argument("--width", type=int)
     submit.add_argument("--instruments", type=Path)
+    submit.add_argument("--library", type=Path, help="cartoon Library folder (cartoon projects)")
+    submit.add_argument(
+        "--backend",
+        choices=("synthetic", "godot", "thorvg"),
+        help="cartoon picture backend (default synthetic)",
+    )
+    submit.add_argument(
+        "--backend-identity", help="require this exact backend identity (see workers --json)"
+    )
     submit.add_argument("--priority", type=int, default=0, help="-100 to 100, higher runs first")
     submit.add_argument("--retries", type=int, default=1, help="automatic retries, 0 to 5")
     submit.add_argument(

@@ -124,6 +124,7 @@ def main(argv=None):
     parser.add_argument("--samples", type=int, default=2)
     parser.add_argument("--aspect", default="160:67")
     parser.add_argument("--shutter", type=float)
+    parser.add_argument("--backend", help="cartoon picture backend: synthetic (default), godot or thorvg")
     a = parser.parse_args(argv)
     start = time.monotonic()
     try:
@@ -139,6 +140,11 @@ def main(argv=None):
         settings = dict(width=a.width, height=preview.frame_height(a.width, aspect),
                         aspect=aspect, samples=a.samples, shutter=a.shutter)
         shots, report = prepare(a.library, a.sequence, settings, a.frames)
+        if a.backend is not None:  # refuse a missing or unknown backend before writing anything
+            from . import cartoon_backend
+            if not any("cartoon" in shot["project"] for shot in shots.values()):
+                raise ValueError("--backend applies to cartoon shots")
+            cartoon_backend.identity(a.backend)
         if expected is not None and canonical(expected.get("plan")) != canonical(report):
             raise ValueError("expected receipt does not bind this sequence and its shots")
         for key, record in report["shots"].items():
@@ -153,7 +159,7 @@ def main(argv=None):
     if a.check:
         return 0
     try:
-        receipt = export(shots, report, out, a.library, a.instruments, start, a.cache)
+        receipt = export(shots, report, out, a.library, a.instruments, start, a.cache, a.backend)
         if expected is not None and canonical(expected) != canonical(receipt):
             raise ValueError("receipt differs from expected export")
         write_json(out / "receipt.json", receipt)

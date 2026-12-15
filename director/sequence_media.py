@@ -66,7 +66,7 @@ def mux(report, files, wav, movie):
     return checksum.hexdigest(), frames
 
 
-def export(shots, report, out, library, instruments, start, cache=None):
+def export(shots, report, out, library, instruments, start, cache=None, backend=None):
     from resonance import pcm_sha256, write
 
     settings, edit = report["settings"], report["edit"]
@@ -112,6 +112,11 @@ def export(shots, report, out, library, instruments, start, cache=None):
             preview.metal_check(scene)
             checked.add(code)
     engine = preview.build() if metal else None  # cartoon pictures need no Metal build
+    if len(metal) < len(scenes):  # check the cartoon backend before any frame renders
+        from . import cartoon_backend
+        cartoon = cartoon_backend.identity(backend or cartoon_backend.DEFAULT)
+    elif backend is not None:
+        raise ValueError("--backend applies to cartoon shots")
     timing["metal_and_build"] = monotonic() - t
     with TemporaryDirectory(dir=out) as tmp:
         files = {}
@@ -123,7 +128,8 @@ def export(shots, report, out, library, instruments, start, cache=None):
             t = monotonic()
             offset = clip["first"] - clip["start"]
             raw = Path(tmp) / f"{i}.rgba"
-            reused = picture_cache.render(cache, scenes[key], settings, fps, a + offset, b + offset, raw)
+            reused = picture_cache.render(cache, scenes[key], settings, fps, a + offset, b + offset, raw,
+                                          **({"backend": backend} if backend else {}))
             timing["shots"][key]["reused_frames"] = reused
             files[key] = raw, a + offset
             sources[key].update(frames=[a + offset, b + offset], rgba_sha256=preview.sha(raw))
@@ -140,8 +146,9 @@ def export(shots, report, out, library, instruments, start, cache=None):
         raise ValueError(str(check["failures"]))
     extra = {}
     if len(metal) < len(scenes):
-        from . import cartoon
-        extra["cartoon"] = cartoon.identity()
+        extra["cartoon"] = cartoon
+        if backend not in (None, "synthetic"):  # synthetic receipts stay byte-identical to F0
+            extra["cartoon_backend"] = backend
     return dict(extra, plan=report, frames_sha256=preview.sha(out / "frames.json"), sources=sources, decoded=check, rgba_sha256=picture_hash,
                 range_pcm_sha256=pcm, samples=count, mp4_sha256=preview.sha(movie),
                 engine=dict(head=preview.git(preview.ROOT, "rev-parse", "HEAD"), build_sha256=engine,
