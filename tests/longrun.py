@@ -70,18 +70,23 @@ def trial(root, windows, processes, flights):
 
 class LongRun(unittest.TestCase):
     def test_matrix(self):
+        for op in ("benchmark-long", "benchmark-scale"):
+            with self.subTest(operation=op):
+                self.check_matrix(op)
+
+    def check_matrix(self, op):
         with (
             tempfile.TemporaryDirectory() as tmp,
             patch.object(benchmark, "trial", trial),
         ):
             root = Path(tmp) / "test"
-            longrun.compare(root)
+            longrun.compare(root, scale=op == "benchmark-scale")
             (root / "farm.json").write_text("{}")
             (root / "timing.json").write_text('{"total":2000}')
-            verify_report(root, long=True)
+            verify_report(root, operation=op)
             path = root / "comparison.json"
             data = json.loads(path.read_bytes())
             data["trials"][-1]["chunks"][-1]["rows"][-1]["key"] = "0" * 64
             path.write_text(json.dumps(data))
             with self.assertRaisesRegex(ValueError, "differs from serial"):
-                verify_report(root, long=True)
+                verify_report(root, operation=op)

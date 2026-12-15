@@ -33,7 +33,13 @@ class Job(BaseModel):
     worker: str | None = Field(pattern=r"^[A-Za-z0-9_-]{1,63}$")
     engine: str = Field(pattern=r"^[0-9a-f]{40}$")
     operation: Literal[
-        "preview", "sequence", "production", "benchmark", "benchmark-long", "benchmark-film"
+        "preview",
+        "sequence",
+        "production",
+        "benchmark",
+        "benchmark-long",
+        "benchmark-scale",
+        "benchmark-film",
     ]
     project: str | None
     frames: list[int]
@@ -247,7 +253,7 @@ def verify(folder, spec, files=None):
     if spec["operation"] in BENCHMARKS:
         from .benchmark import verify_report
 
-        verify_report(folder, long=spec["operation"] == "benchmark-long")
+        verify_report(folder, operation=spec["operation"])
         return
     check(not (folder / "comparison.json").exists(), "unexpected benchmark report")
     receipt = load(folder / "receipt.json")

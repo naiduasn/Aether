@@ -88,7 +88,11 @@ def main():
     static = capabilities(args.preview_python, args.production_python)
     if args.engine:
         static["tools"].update(
-            gpu_benchmark="1", gpu_benchmark_long="1", gpu_benchmark_film="1", benchmark_cleanup="1"
+            gpu_benchmark="1",
+            gpu_benchmark_long="1",
+            gpu_benchmark_scale="1",
+            gpu_benchmark_film="1",
+            benchmark_cleanup="1",
         )
         if not args.once:
             static["tools"]["worker_revision"] = revision
@@ -112,11 +116,15 @@ def poll(args, config, context, key, static, call, pool, stop=None):
             payload = report(static, args.scratch, not args.allow_battery)
             if pending is not None and claim.get("spec", {}).get("operation") in (
                 "benchmark-long",
+                "benchmark-scale",
                 "benchmark-film",
             ):
                 output = workspace(args, claim) / "output"
-                if claim["spec"]["operation"] == "benchmark-long":
-                    progress = f"{sum(1 for _ in output.glob('trial-*/result.json'))}/18 trials"
+                if claim["spec"]["operation"] != "benchmark-film":
+                    total = 12 if claim["spec"]["operation"] == "benchmark-scale" else 18
+                    progress = (
+                        f"{sum(1 for _ in output.glob('trial-*/result.json'))}/{total} trials"
+                    )
                 else:
                     progress = f"{sum(1 for _ in output.glob('*-*/cache/*/frame.json'))}/1480 rows"
                 payload["tools"] = dict(static["tools"], benchmark_progress=progress)
@@ -148,6 +156,7 @@ def poll(args, config, context, key, static, call, pool, stop=None):
                         "Benchmark-Cleanup": "0" if args.once else "1",
                         "GPU-Benchmark": "1",
                         "GPU-Benchmark-Long": "1",
+                        "GPU-Benchmark-Scale": "1",
                         "GPU-Benchmark-Film": "1",
                     },
                 )

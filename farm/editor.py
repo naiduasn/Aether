@@ -27,6 +27,7 @@ def commands(parser, group):
             "production",
             "benchmark",
             "benchmark-long",
+            "benchmark-scale",
             "benchmark-film",
         ),
     )

@@ -18,7 +18,8 @@ def seconds(value):
     return value
 
 
-def verify_report(folder, *, long=False):
+def verify_report(folder, *, operation):
+    long = operation in ("benchmark-long", "benchmark-scale")
     windows = LONG if long else SMOKE
     incoming, witnesses = (96, 40) if long else (8, 4)
     modes = (
@@ -26,8 +27,12 @@ def verify_report(folder, *, long=False):
         if long
         else {"1": (1, 0), "2": (2, 0), "4": (4, 0)}
     )
-    names = list(modes)
-    order = names + names[2:] + names[:2] + names[4:] + names[:4] if long else names
+    if operation == "benchmark-scale":
+        modes = {f"p{n}": (n, 0) for n in (1, 4, 6, 8)}
+        order = ["p1", "p4", "p6", "p8", "p1", "p6", "p8", "p4", "p1", "p8", "p4", "p6"]
+    else:
+        names = list(modes)
+        order = names + names[2:] + names[:2] + names[4:] + names[:4] if long else names
     times = {name: [] for name in modes}
     expected = {"comparison.json", "timing.json", "farm.json"}
     if (folder / "attempt.json").is_file():
@@ -112,7 +117,7 @@ def verify_report(folder, *, long=False):
         if control is None:
             control = identities
         check(control == identities, "benchmark differs from serial")
-    serial = median(times[names[0]])
+    serial = median(times[order[0]])
     expected_summary = {
         str(count): {
             "min_s": min(values),

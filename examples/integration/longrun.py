@@ -23,17 +23,26 @@ MODES = {
 }
 
 
-def compare(root):
+SCALE = {f"p{n}": (n, 0) for n in (1, 4, 6, 8)}
+
+
+def compare(root, scale=False):
     root.mkdir()
     trials = []
     control = None
-    modes = list(MODES)
-    for shift in (0, 2, 4):
-        for mode in modes[shift:] + modes[:shift]:
+    settings = SCALE if scale else MODES
+    modes = list(settings)
+    for i in range(3):
+        # Keep a fresh serial control before each rotated set of parallel trials.
+        if scale:
+            order = modes[:1] + modes[1 + i :] + modes[1 : 1 + i]
+        else:
+            order = modes[2 * i :] + modes[: 2 * i]
+        for mode in order:
             result, identities = benchmark.trial(
                 root / f"trial-{len(trials) + 1:02d}-{mode}",
                 benchmark.LONG,
-                *MODES[mode],
+                *settings[mode],
             )
             if control is None:
                 control = identities
@@ -118,7 +127,9 @@ def film(root, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--film-from", type=Path)
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--film-from", type=Path)
+    action.add_argument("--scale", action="store_true")
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, recovery.terminate)
     with open("/tmp/aether-gpu-trials.lock", "a") as lock:
@@ -126,7 +137,7 @@ def main():
         if args.film_from:
             film(args.output, args.film_from)
         else:
-            compare(args.output)
+            compare(args.output, args.scale)
 
 
 if __name__ == "__main__":

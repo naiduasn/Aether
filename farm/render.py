@@ -25,8 +25,9 @@ class Cancelled(Exception):
 BENCHMARKS = {
     "benchmark": "examples.integration.benchmark",
     "benchmark-long": "examples.integration.longrun",
+    "benchmark-scale": "examples.integration.longrun",
 }
-GPU_DISK = {"benchmark": 2, "benchmark-long": 50, "benchmark-film": 32}
+GPU_DISK = {"benchmark": 2, "benchmark-long": 50, "benchmark-scale": 36, "benchmark-film": 32}
 
 
 def head(root):
@@ -275,7 +276,8 @@ def run_job(args, work, spec, cache, stop, record):
             and spec["files"] == {},
             "invalid benchmark",
         )
-        run(args.production_python, "-m", BENCHMARKS[op], out)
+        flags = ["--scale"] if op == "benchmark-scale" else []
+        run(args.production_python, "-m", BENCHMARKS[op], out, *flags)
         (out / "timing.json").write_text(json.dumps({"total": time.monotonic() - start}))
         files = ["comparison.json", "timing.json"]
     elif op in ("production", "benchmark-film"):
@@ -527,9 +529,14 @@ def remove_frame(cache, row, counts):
 
 def benchmark_chunks(report, op):
     for i, trial in enumerate(report["trials"], 1):
-        if op == "benchmark-long":
+        if op in ("benchmark-long", "benchmark-scale"):
             mode = trial["mode"]
-            check(mode in ("p1", "p2", "p4", "f1", "f2", "f3"), "unknown mode")
+            allowed = (
+                ("p1", "p4", "p6", "p8")
+                if op == "benchmark-scale"
+                else ("p1", "p2", "p4", "f1", "f2", "f3")
+            )
+            check(mode in allowed, "unknown mode")
             name = f"trial-{i:02d}-{mode}"
         else:
             name = f"trial-1-p{int(trial['processes'])}"

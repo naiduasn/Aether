@@ -54,6 +54,14 @@ class Cleanup(unittest.TestCase):
         self.assertTrue(other.exists() and self.report.exists() and self.lock.exists())
         self.assertEqual(self.clean()["missing"], 1)
 
+    def test_scaling_layout(self):
+        self.task["operation"] = "benchmark-scale"
+        (self.work / "farm.json").write_text(json.dumps(self.task))
+        self.cache.parent.parent.rename(self.report.parent / "trial-01-p8")
+        self.report.write_text(self.report.read_text().replace('"f3"', '"p8"'))
+        self.task["cleanup"] = sha(self.report)
+        self.assertEqual(self.clean()["removed"], 1)
+
     def test_long_layout(self):
         self.task["operation"] = "benchmark-long"
         (self.work / "farm.json").write_text(json.dumps(self.task))

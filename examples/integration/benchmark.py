@@ -24,7 +24,7 @@ COUNTS = (1, 2, 4)
 
 
 def chunks(first, stop, count):
-    if count not in COUNTS or stop - first < count:
+    if count not in (*COUNTS, 6, 8) or stop - first < count:
         raise ValueError("invalid chunk count or range")
     edges = [first + (stop - first) * i // count for i in range(count + 1)]
     return list(itertools.pairwise(edges))
