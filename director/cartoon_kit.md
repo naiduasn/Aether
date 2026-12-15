@@ -65,7 +65,7 @@ python3 -B -m unittest tests.test_cartoon_kit -v
 
 ## Depth and occlusion
 
-Milo and Juniper occupy z 0–9. A prop paints right after the part holding it. Backdrops go at about −20, furniture behind the actors at −9 to −1 and foreground pieces at 20 or above. In `park` the hedge (z 20 and 20.5) paints after every actor part and the flower. In `porch` the railing at z 20 visibly crosses Juniper's legs. The table at −4 stays behind both actors.
+Milo and Juniper occupy z 0–9. A prop paints right after the part holding it. Backdrops go at about −20, furniture behind the actors at −9 to −1 and foreground pieces at 20 or above. In `park` the hedge (z 20 and 20.5) paints after every actor part and the flower and covers Juniper's feet. In `porch` the railing at z 20 crosses her legs. The table at −4 stays behind both actors.
 
 ## Anchors for framing
 

@@ -158,7 +158,7 @@ PIECES = {
 LAYOUTS = {
     "sets/park_scene@1": [("park", "sets/park@1", [0, 0], -20), ("tree", "sets/tree@1", [150, 470], -9),
                           ("lamp", "sets/lamp@1", [820, 470], -8), ("bench", "sets/bench@1", [300, 462], -7),
-                          ("table", "sets/table@1", [486, 470], -4), ("hedge", "sets/hedge@1", [0, 540], 20)],
+                          ("table", "sets/table@1", [486, 470], -4), ("hedge", "sets/hedge@1", [0, 512], 20)],
     "sets/porch_scene@1": [("porch", "sets/porch@1", [0, 0], -20), ("lamp", "sets/lamp@1", [120, 466], -8),
                            ("bench", "sets/bench@1", [760, 466], -7), ("table", "sets/table@1", [476, 470], -4),
                            ("railing", "sets/railing@1", [0, 540], 20)],
