@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from director import cartoon, cartoon_godot, cartoon_perform as cp, speech
+from examples.biscuit.scene_check import matches_export
 from examples.biscuit.scene_voices import CLIPS
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +55,26 @@ def dialogue_item(name, version):
 def sample_count(name, version=1):
     _, first, end, _, _ = CLIPS[name, version]
     return end - first
+
+
+class ExportChecks(unittest.TestCase):
+    def test_wrong_job_cannot_stand_in_for_hd_or_seek(self):
+        def accepted(key, width, first, end):
+            height = width * 9 // 16
+            run = dict(width=width, range=f"{first}:{end}")
+            spec = dict(width=width, frames=[first, end])
+            receipt = dict(plan=dict(settings=dict(width=width, height=height), frames=[first, end]),
+                           decoded=dict(video=["h264", width, height, end - first]),
+                           samples=(end - first) * STEP)
+            return matches_export(key, run, spec, receipt)
+
+        self.assertTrue(accepted("base", 960, 0, 720))
+        self.assertTrue(accepted("hd", 1920, 0, 720))
+        self.assertTrue(accepted("seek", 960, 480, 530))
+        self.assertFalse(accepted("hd", 960, 0, 720))
+        self.assertFalse(accepted("hd", 1920, 0, 719))
+        self.assertFalse(accepted("seek", 960, 0, 720))
+        self.assertFalse(accepted("seek", 960, 481, 531))
 
 
 class GazeTests(unittest.TestCase):

@@ -2,7 +2,7 @@
 
     python -B examples/biscuit/scene_check.py variants LIBRARY BAKED.json OUT
     python -B examples/biscuit/scene_check.py predict LIBRARY BASE.json REPLACE.json STALE.json OUT/predicted.json
-    python -B examples/biscuit/scene_check.py report OUT [--library LIBRARY]
+    python -B examples/biscuit/scene_check.py report OUT --library LIBRARY --engine-head SHA
 
 `variants` writes OUT/base/, OUT/replace/ and OUT/stale/, each a scene.json beside film.json. replace swaps the
 payoff line for its alternate take (dialogue/milo_calmly@2) and drops that line's mouth correction; stale keeps the
@@ -98,6 +98,19 @@ def predict(library, base_path, replace_path, stale_path, out):
 REQUIRED = ("base", "fresh", "seek", "replace")
 
 
+def matches_export(key, run, spec, receipt):
+    """Check each job against the benchmark, even if its log and receipt agree on a wrong request."""
+    width, height = (1920, 1080) if key == "hd" else (960, 540)
+    first, end = (480, 530) if key == "seek" else (0, 720)
+    settings = receipt["plan"]["settings"]
+    return (run["width"] == spec["width"] == settings["width"] == width
+            and settings["height"] == height
+            and receipt["decoded"]["video"][1:4] == [width, height, end - first]
+            and run["range"] == f"{first}:{end}"
+            and spec["frames"] == receipt["plan"]["frames"] == [first, end]
+            and receipt["samples"] == (end - first) * STEP)
+
+
 def report(out, library, head):
     import numpy as np
     import soundfile as sf
@@ -137,7 +150,8 @@ def report(out, library, head):
               and r["cartoon_backend"] == "thorvg" and r["cartoon"] == tools["thorvg"] and r["engine"]["head"] == head
               and not r["decoded"]["failures"] and r["decoded"]["video"][3] == end - first == len(frames[k])
               and r["plan"]["frames"] == [first, end] and r["plan"]["samples_range"] == [first * STEP, end * STEP]
-              and r["plan"]["settings"]["width"] == run["width"]
+              and state["attempts"][0]["id"] == a["attempt"] and state["spec"]["engine"] == head
+              and matches_export(k, run, state["spec"], r)
               and hashlib.sha256((d / "frames.json").read_bytes()).hexdigest() == r["frames_sha256"]
               and hashlib.sha256((d / "movie.mp4").read_bytes()).hexdigest() == r["mp4_sha256"],
               dict(job=run["job"], engine=r["engine"]["head"], worker_revision=tools["worker_revision"],
@@ -166,7 +180,8 @@ def report(out, library, head):
             continue
         b, rate, same, shots = bus(k)
         stems[k] = b
-        check(f"{k}: every shot carries the same full-length bus (one source clock)", same and rate == RATE and b.shape == (1440000, 2),
+        check(f"{k}: every shot carries the same full-length bus (one source clock)",
+              shots == len(pred["cuts"]) + 1 and same and rate == RATE and b.shape == (1440000, 2),
               dict(shots=shots))
         check(f"{k}: the returned bus reproduces the full-film PCM receipt",
               hashlib.sha256(pcm24(b)).hexdigest() == rec[k]["range_pcm_sha256"])
@@ -194,7 +209,7 @@ def report(out, library, head):
     before = float(np.abs(dia["base"][s0 - STEP:s0]).max())
     after = float(np.abs(dia["base"][s0 + len(clip):s0 + len(clip) + STEP]).max())
     check("the cut line sits once, sample-exact, in the dialogue stem across the cut",
-          resid < 1e-6 and gains[0] > 0.1 and before == 0 and after == 0,
+          resid < 1e-6 and min(gains) > 0.1 and before == 0 and after == 0,
           dict(line=line_id, first_sample=s0, cut_sample=cut * STEP, samples=len(clip), gains=gains, residual=resid))
     # The decoded movie (AAC, every stem mixed): the clip correlates once, at its own start, one second either side.
     dec = decode_audio(remote / "base" / "movie.mp4")
@@ -218,8 +233,10 @@ def report(out, library, head):
     mouths = {f: s for f, s, _ in pred["mouth_drawn"]}
     check("every predicted closure frame draws mouth_a for its speaker",
           all(mouths.get(f) == "A" for fs in pred["closures"].values() for f in fs), pred["closures"])
-    check("base: consecutive identical pictures only where Director evaluates a hold",
-          all(frames["base"][f] == frames["base"][f - 1] for f in pred["held"]["base"]), dict(held=len(pred["held"]["base"])))
+    if pred["held"]["base"]:
+        check("base: every predicted hold repeats the preceding picture",
+              all(frames["base"][f] == frames["base"][f - 1] for f in pred["held"]["base"]),
+              dict(held=len(pred["held"]["base"])))
 
     # Replacement: only the predicted frames and the replaced line change.
     if "replace" in keys:
@@ -234,8 +251,8 @@ def report(out, library, head):
         for stem in ("effects", "ambience", "music"):
             a = sorted((remote / "base" / "stems").glob(f"shot-0000/stem-{stem}.wav"))
             b = sorted((remote / "replace" / "stems").glob(f"shot-0000/stem-{stem}.wav"))
-            if a and b:
-                check(f"replace: {stem} stem identical", np.array_equal(sf.read(a[0])[0], sf.read(b[0])[0]))
+            check(f"replace: {stem} stem present and identical",
+                  len(a) == len(b) == 1 and np.array_equal(sf.read(a[0])[0], sf.read(b[0])[0]))
         check("the old take's mouth correction is refused as stale before any render",
               "stale overrides" in (pred["stale_refusal"] or ""), pred["stale_refusal"])
 
