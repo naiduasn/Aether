@@ -62,6 +62,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 | `attachments` | `{prop, from, to, at}` ownership changes |
 | `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
 | `sounds` | Foley `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}` |
+| `mouth_overrides` | Optional. Corrections to generated mouth cues, by clip. See [Dialogue and lip-sync](#dialogue-and-lip-sync-f3). |
 
 `at` accepts a frame or a cue name. Director resolves `after` and offsets before an adapter runs.
 
@@ -79,9 +80,35 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 - **Color and alpha.** Fills are `#rrggbb` or `#rrggbbaa`. These are display sRGB code values with straight alpha. The synthetic renderer samples pixel centers without anti-aliasing. It composites in integer sRGB as `(src·a + dst·(255 − a) + 127) // 255` without linearization. The background is opaque, and output is opaque RGBA8. The existing encoder converts it to BT.709 limited-range 4:2:0.
 - **Sound.** Dialogue clips are 16-bit PCM WAVs at the project rate. They are placed at `frame × samples_per_frame` on a separate `dialogue` stem. The whole clip must fit before `end`. Mouth cues are frame offsets from the line start. They step the speaker's `mouth` drawing to `mouth_<shape>`, so they move with the line. An offscreen speaker has no mouth cues. Legacy plans keep exactly three stems.
 
+## Dialogue and lip-sync (F3)
+
+[director/speech.py](speech.py) imports a recorded line and times its mouth with [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync) 1.14.0. Rhubarb gives six basic shapes, `A`–`F`, and the rest pose `X`. A dialogue item carries exactly one of two cue forms. F0's hand-authored `mouth` holds `[frame_offset, shape]`. F3's generated `lipsync` holds `{generator, version, recognizer, cues}`, and each cue is `[sample_offset, shape]`. Import converts Rhubarb's seconds to integer samples once, with exact rational arithmetic. Cues must increase strictly and lie inside the clip. An unknown shape is refused. A speaker rig must draw `mouth_a` … `mouth_f` and `mouth_x`, the lowercase shape, for every shape it shows. A missing drawing is refused at prepare.
+
+```sh
+speech() { uv run --frozen --project resonance python -B -m director.speech "$@"; }
+export AETHER_RHUBARB=/path/to/rhubarb     # must report version 1.14.0; only import needs it
+python3 examples/biscuit/speech_synth.py  # generate and verify the local example WAVs
+mkdir -p "$OUT"
+cp examples/biscuit/speech.json "$OUT/speech.json"
+speech import $LIB dialogue/my_line@1 line.wav --speaker milo --script "What biscuit?" \
+       --license CC0-1.0 --author "…" --note "original recording, consent on file"
+speech cues $LIB examples/biscuit/speech.json milo_reply_01          # sample, frame offset, shape, source
+speech override $LIB $OUT/speech.json milo_reply_01 13920 A          # or - to remove the cue at that sample
+```
+
+`import` copies the WAV's exact bytes into a new, immutable version. It refuses an existing version, a WAV other than 16-bit PCM and empty rights. Prepare, lock, restore and score never run Rhubarb. They read the stored cues through the lock.
+
+**Frames.** A cue shows from the frame holding its first sample: `line_start + sample_offset // samples_per_frame`. When several cues start in one frame, the last one wins. A closure, `A`, takes priority for that frame. The last shape resumes on the next frame if it is still active inside the clip. Moving a line moves its mouth with it.
+
+**Corrections.** Corrections stay outside the Library, in the project's optional `mouth_overrides`. Each clip ID maps to `{audio_sha256, cues_sha256, set}`. Each `set` entry is `[sample_offset, shape]`, or `[sample_offset, null]` to remove a generated cue. The first two fields bind the corrections to the clip bytes and to the digest of the generated cues. A replaced take or regenerated cues make them stale, and prepare refuses them until someone reviews and removes them. Corrections change only the picture. The sound plan, score and lock stay identical.
+
+**Score.** Scoring and every score cache lookup check that each `director.clip` event names bytes that prepare verified in this process. The event's `sha256`, `start_sample` and `samples` are part of the cache key. Corrections never enter it.
+
+**Fixture.** [speech.json](../examples/biscuit/speech.json) is The Biscuit with `cast/milo@2` and `dialogue/milo_reply_01@2`. The new rig adds the seven Rhubarb mouths. Take 3 is an equal-length replacement. `biscuit.json` and its lock stay the F0 control. Both takes are **synthetic stand-ins**, not recordings. [speech_synth.py](../examples/biscuit/speech_synth.py) generates these Git-ignored WAVs locally before first use and checks their pinned hashes with a small formant synthesizer. Their cues come from a real Rhubarb 1.14.0 run. No rights-cleared recording of the line exists for the public fixture.
+
 ## Limits
 
-- The dialogue WAVs are **synthetic test fixtures** made by [synth.py](../examples/biscuit/synth.py), not recordings. A short rights-cleared recorded line remains a pending check. Mouth cues are hand-authored, and Rhubarb arrives in F3.
+- The dialogue WAVs are **synthetic test fixtures**, not recordings. [synth.py](../examples/biscuit/synth.py) makes F0's tone bursts, and [speech_synth.py](../examples/biscuit/speech_synth.py) makes F3's formant stand-ins. A short rights-cleared recorded line is still pending. Import accepts one with its rights.
 - The synthetic renderer proves timing, ownership and order. It does not judge the look. It is point-sampled, CPU-only and has no anti-aliasing. A 960 × 540 export of 360 frames takes about 15 seconds on an M-series Mac, including H.264.
 - `--instruments`, `--samples` and `--shutter` have no effect on cartoon shots. Receipts record `library_commit` as the Library folder's git HEAD, so `--expect` across a restored folder differs only in that field. Compare `rgba_sha256`, `range_pcm_sha256`, `frames.json` and `sources` instead.
-- `--backend godot` selects the pinned [Godot adapter](cartoon_godot.md). `--backend thorvg` waits for F2. [cartoon_backend.py](cartoon_backend.py) holds the fixed list. An unavailable backend fails before writing output. No Studio or GPU path yet. The [Farm](../farm/README.md#cartoon-jobs-aether-13--f4) carries cartoon Libraries as pinned bundles. A cartoon project needs `--aspect` that matches its canvas. `--seeks` and `--instruments` do not apply.
+- `--backend godot` uses the pinned [Godot adapter](cartoon_godot.md). `--backend thorvg` waits for F2. [cartoon_backend.py](cartoon_backend.py) holds the fixed list. An unavailable backend fails before writing output. No Studio or GPU path yet. The [Farm](../farm/README.md#cartoon-jobs-aether-13--f4) carries cartoon Libraries as pinned bundles. A cartoon project needs `--aspect` that matches its canvas. `--seeks` and `--instruments` do not apply.

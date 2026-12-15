@@ -207,6 +207,26 @@ def verified_bank(plan, instruments):
     return bank
 
 
+def verified_clips(plan, rate):
+    """Each dialogue event's samples from the exact bytes prepare verified in this process. Checked on every
+    score and on every cache lookup, so a cached dialogue stem is never reused for unverified audio."""
+    import numpy as np
+    from .cartoon import CLIPS
+
+    clips = {}
+    for ev in plan:
+        if ev["call"] != "director.clip":
+            continue
+        data = CLIPS.get(ev["sha256"])
+        if data is None or sha256(data).hexdigest() != ev["sha256"]:
+            raise ValueError(f"{ev['instance']}: dialogue clip {ev['clip']} was not verified by prepare")
+        with wave.open(io.BytesIO(data)) as w:
+            if w.getframerate() != rate or w.getsampwidth() != 2 or w.getnframes() != ev["samples"]:
+                raise ValueError(f"{ev['instance']}: clip format differs from its plan")
+            clips[ev["instance"]] = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()) / 32768
+    return clips
+
+
 def score(plan, seconds, rate, instruments, folder):
     """Mix each stem separately, export the pre-master stems, master their sum. Returns (master, stem report)."""
     import numpy as np
@@ -216,6 +236,7 @@ def score(plan, seconds, rate, instruments, folder):
     names = STEMS + ((DIALOGUE,) if any(stem_of(ev) == DIALOGUE for ev in plan) else ())
     mixers = {name: Mixer(seconds, rate) for name in names}
     bank = verified_bank(plan, instruments)
+    clips = verified_clips(plan, rate)
     onsets = []
 
     def observe(bus, start, pair, send):
@@ -242,15 +263,7 @@ def score(plan, seconds, rate, instruments, folder):
             ramp[len(x) - fo:] *= np.linspace(1, 0, fo)
             mixer.add(At(ev["start_sample"]), x, gain * ramp, pan=pan, send=0)
         elif ev["call"] == "director.clip":
-            from .cartoon import CLIPS
-            data = CLIPS.get(ev["sha256"])
-            if data is None or sha256(data).hexdigest() != ev["sha256"]:
-                raise ValueError(f"{ev['instance']}: dialogue clip {ev['clip']} was not verified by prepare")
-            with wave.open(io.BytesIO(data)) as w:
-                if w.getframerate() != rate or w.getsampwidth() != 2 or w.getnframes() != ev["samples"]:
-                    raise ValueError(f"{ev['instance']}: clip format differs from its plan")
-                x = np.frombuffer(w.readframes(w.getnframes()), "<i2").reshape(-1, w.getnchannels()) / 32768
-            mixer.add(At(ev["start_sample"]), x, gain, pan=pan, send=0)
+            mixer.add(At(ev["start_sample"]), clips[ev["instance"]], gain, pan=pan, send=0)
         elif ev["call"] == "resonance.sampler":
             for note in ev["notes"]:
                 sample, ratio = bank.nearest(ev["instrument"], note["pitch"])

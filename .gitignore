@@ -3,13 +3,27 @@
 /output/
 *.dSYM/
 *.rgba
-*.mp4
-*.wav
+# Keep local media out of commits. Track generators, manifests and hashes.
+*.[mM][pP]4
+*.[mM][oO][vV]
+*.[mM][kK][vV]
+*.[wW][eE][bB][mM]
+*.[mM]4[vV]
+*.[aA][vV][iI]
+*.[wW][aA][vV]
+*.[mM][pP]3
+*.[mM]4[aA]
+*.[aA][aA][cC]
+*.[fF][lL][aA][cC]
+*.[oO][gG][gG]
+*.[pP][nN][gG]
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[gG][iI][fF]
+*.[wW][eE][bB][pP]
+*.[eE][xX][rR]
 examples/windward/music/instruments
 __pycache__/
 .venv/
 
-/orbit.png
-/gate.png
 .ruff_cache/
-!examples/biscuit/library/dialogue/*/*.wav

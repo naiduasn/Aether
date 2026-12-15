@@ -79,6 +79,7 @@ class ScoreCache:
     def key(self, plan, seconds, rate, instruments):
         # Each sampled event pins the manifest in the plan. Recheck the actual selected WAVs.
         preview.verified_bank(plan, instruments)
+        preview.verified_clips(plan, rate)  # dialogue: the exact verified bytes the plan's sha256 and timing name
         return digest(dict(code=self.code(), plan=plan, seconds=seconds, rate=rate))
 
     def materialize(self, plan, seconds, rate, instruments, folder):
