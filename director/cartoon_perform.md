@@ -285,3 +285,89 @@ python -B -m farm submit sequence "$OUT/contact/film.json" --library "$LIB" --wo
 ```
 
 Then run `fetch` with `--stems`. For the seek check, give the fresh export a different undrawn title so its picture keys are cold, and use `--frames 138:172` for the mid-drop seek.
+
+## 1.3C–E · One muffin left
+
+[`examples/biscuit/scene.json`](../examples/biscuit/scene.json) is a 30-second dialogue scene (720 frames at 24 fps, stereo at 48 kHz) built on the 1.3B contact machinery. [`scene-film.json`](../examples/biscuit/scene-film.json) cuts it into six shots: wide [0, 142), medium [142, 304), floor [304, 396), share [396, 502), close [502, 612) and end [612, 720).
+
+**Story.** Milo spots the last muffin: *"There is still one muffin left."* He offers it and Juniper refuses: *"Oh, I couldn't possibly."* Their politeness passes it back and forth until it slips. *"Oh, no."* It falls under Godot physics and bounces. Then comes a silent beat where they look down, then at each other, and pause. Juniper picks it up, snaps it in half and shares it: *"Do look happy."* Milo starts the payoff, *"One should always eat muffins quite calmly,"* and the film cuts to the close-up mid-sentence. They take slow, deliberate bites, which contrast with the scramble. *"I am so glad."*
+
+**Voices.** The voices are temporary, from LibriVox volunteer dramatic readings of Oscar Wilde's *The Importance of Being Earnest* (1895). Milo uses John Fricker's Algernon and Juniper uses Arielle Lipshaw's Cecily, both from Act II of version 3 (2012). The alternate payoff take is Rob Marland's Algernon from version 5 (2020-12-15) and is used only for the replacement test.
+
+[`scene_voices.py`](../examples/biscuit/scene_voices.py) rebuilds every WAV from pinned archive.org URLs and SHA-256 hashes. It trims and converts formats only, writing exact 48 kHz sample ranges; nothing is synthesized or mixed. archive.org marks the recordings with the Public Domain Mark. LibriVox calls them public domain *in the USA* only, so the voices are **not cleared for a worldwide release**. Each dialogue item repeats that notice and names its source, range and reader.
+
+Lip sync uses Rhubarb 1.14.0 (pocketSphinx with the script). The payoff line has one editable mouth correction, a `B` at sample 65760, which is offset 32: the cut frame 502.
+
+### Gaze
+
+A solver action turns the head toward a target frame by frame:
+
+```json
+{"actor": "milo", "at": "share", "gaze": {"target": {"part": "juniper.head", "offset": [0, -30]}, "lead": 1, "frames": 6}, "until": "smile"}
+```
+
+- **Target.** A target is a point, a set socket, another rig's part or socket, or a prop. Moving targets are read from the previous scene pass, like moving path points, so gaze needs a contact scene.
+- **Eyes and head.** The eyes switch to `eyes_down` when the target is well below, `lead` frames before the head moves. The head then eases in over `frames` and follows every frame after that. It uses 0.7 of the parent-relative angle to the target, clamped to `limit` (default 20°).
+- **Refusals.** An authored `head.angle` or `eyes.drawing` key inside the gaze is refused instead of being overwritten.
+- **Output.** The result is ordinary FK keys.
+- **Existing bakes.** `contact.json` and `performance.json` bake byte-identically to 1.3B.
+
+### Muffin and bites
+
+`props/muffin_left@1` and `muffin_right@1` are a domed, chocolate-chip top over a fluted paper cup, split along one ragged line. On the bite, the cut-out piece leaves the half, so the half visibly loses the bite.
+
+F0 has no prop drawing channel on the worker's `main`, so each bite is built from existing contract features:
+
+- **Pieces.** Each half carries two small bite props (`muffin_{left,right}_bite_{1,2}@1`). They sit over scalloped notches in the dome and overlap it by 0.4 units, so no seam shows while the muffin is whole. They follow every handoff with their half, including the fall.
+- **Rigs.** `cast/milo@4` and `cast/juniper@3` keep the 1.3B art and add one undrawn `cheek` part, a child of the head at z 4.9, so it is drawn behind the head.
+- **On the bite.** On each bite closure (Juniper 538 and 624, Milo 564 and 674), the piece is attached to the eater's `cheek`. At that frame every vertex of the piece lies inside the eater's head drawing, so the piece is hidden from then on and the half shows the tooth marks.
+- **Earlier props.** The 1.3B biscuit, its halves, `milo@3` and `juniper@2` are unchanged.
+
+### Measured before rendering
+
+Pinned Godot 4.7.1, no drawing (`bake --metrics`), about 53 seconds:
+
+- **Owners.** Every prop had one owner on every frame. Paw-to-paw handoffs: plate to Milo at 162, Milo to Juniper at 244 (paws 9.5 apart across the muffin), Juniper to Milo at the share at 404 (taker 7.9 from the prop).
+- **Release and impacts.** The release at 266 was continuous, with per-frame steps (0.93, -0.45), (0.84, -0.42), (0.84, 1.01) and (0.83, 3.61). It landed at 274 (633 units/s) and bounced at 279, with maximum penetration 0.175. It rested at (615.9, 465.0), 20.4 units from Milo's front foot and 18.6 from Juniper's. Adding the bite pieces changed none of the fall, owner or foot numbers. Raising two paws to the mouth added two small reach misses (at most 2.2 units).
+- **Feet and heads.** Planted ankles drifted at most 0.019 units, with soles at 473.994–474.006. `head_clash` was empty. The actors stand 128 units apart, so ears and noses keep clear.
+- **Reach.** Arm reaches missed by at most 4.3 units.
+- **Bites.** At each bite frame the worst vertex of every piece lay inside the eater's head ellipses, with interior scores 0.125, 0.206, 0.101 and 0.386 (above 0 is hidden).
+- **Replacement.** Swapping in `milo_calmly@2` and removing its mouth correction changes exactly 65 frames, all within that line's span, [484, 557]. Keeping the correction is refused at prepare: `stale overrides made for clip 9817256c079b, clip is now 60509fab8874`.
+
+### Remote check
+
+Pending. Worker-03 had 1.48 GB free and the suite needs about 30 GB, so the base, fresh, seek, replace and 1080p jobs have not run on this version. [`scene_check.py`](../examples/biscuit/scene_check.py) `report` defines the checks. It reads only fetched receipts, frame hashes, stems and decoded MP4s:
+
+- identities;
+- a fresh export equal to the base;
+- a seek across the mid-sentence cut equal to the base slice;
+- stems reproducing the PCM receipts;
+- the cut line sitting once, sample-exact, in the dialogue stem and correlating once in the decoded movie;
+- both channels audible, including Juniper's last line panned right;
+- the replacement changing exactly the predicted frames and only the replaced line's dialogue.
+
+An earlier draft (before the bites and a reframing) rendered on worker-03 in 33.7 seconds from submission to fetch and passed decoded verification.
+
+### Limits
+
+- **Voice rights.** The voices are US public domain only and are a test cast, not final casting.
+- **Bite pieces.** The bite trick depends on the eater's head covering the piece. Its geometry is checked at the bite frames, not solved, and it needs the piece in the paw at the mouth.
+- **Collision.** As in 1.3B, collision is floor-only.
+- **Review.** Review uses decoded contact sheets and frame analysis. Nobody has watched it at normal speed in an interactive player yet.
+
+### Reproduce
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+OUT=$(mktemp -d "$HOME/.aether/verification/scene.XXXXXXXX")
+cp -R examples/biscuit/library "$OUT/library"
+python3 examples/biscuit/scene_voices.py "$OUT/library" --sources "$OUT/sources"   # downloads, then writes the pinned WAVs
+uv run --frozen --project resonance python -B -m director.cartoon_perform bake \
+  "$OUT/library" examples/biscuit/scene.json "$OUT/scene.json" --metrics "$OUT/scene-metrics.json"
+uv run --frozen --project resonance python -B examples/biscuit/scene_check.py variants "$OUT/library" "$OUT/scene.json" "$OUT/v"
+uv run --frozen --project resonance python -B examples/biscuit/scene_check.py predict "$OUT/library" \
+  "$OUT/v/base/scene.json" "$OUT/v/replace/scene.json" "$OUT/v/stale/scene.json" "$OUT/predicted.json"
+AETHER_SCENE_LIBRARY="$OUT/library" uv run --frozen --project resonance python -B -m unittest tests.test_cartoon_scene -v
+```
+
+Submit `$OUT/v/base/film.json` (full, `--outputs stems`), a copy with a different title (fresh), `--frames 480:530` (the seek across the cut at 502), `$OUT/v/replace/film.json` (full, stems) and the base at `--width 1920`. Run each through the Farm CLI one at a time, with `--worker worker-03 --backend thorvg --backend-identity "$THORVG" --priority -10`. Fetch into `$OUT/remote/KEY` (with `--stems` where requested). Write each job's line to `$OUT/remote/runs.jsonl` and worker-03's `farm workers --json` entry to `$OUT/remote/tools.json`. Copy `predicted.json` into `$OUT`, keep each job's Farm `status` JSON as `$OUT/KEY.state.json`, then run `scene_check.py report "$OUT" --library "$OUT/library" --engine-head <the engine commit worker-03 runs>`. The report refuses to run without the base, fresh, seek and replace evidence.

@@ -1,0 +1,107 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "Rob Marland (as Algernon), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Alternate take for the replacement test only. Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 5, catalog 15919, published 2020-12-15), Act II, https://archive.org/download/importanceofbeingearnest_2012_librivox/importanceofbeingearnest_02_wilde.mp3. Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 50:11.290-50:15.100, 48 kHz samples 144541920-144724800 (Algernon)."
+ },
+ "speaker": "milo",
+ "script": "One should always eat muffins quite calmly.",
+ "audio": "2.wav",
+ "audio_sha256": "60509fab8874128f8770741ff43f5bd68d3b76ee74446ec96684ee5322c63c1f",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [
+    0,
+    "X"
+   ],
+   [
+    34080,
+    "F"
+   ],
+   [
+    36960,
+    "C"
+   ],
+   [
+    43200,
+    "F"
+   ],
+   [
+    53280,
+    "B"
+   ],
+   [
+    56640,
+    "E"
+   ],
+   [
+    60000,
+    "C"
+   ],
+   [
+    73440,
+    "F"
+   ],
+   [
+    76800,
+    "C"
+   ],
+   [
+    83520,
+    "B"
+   ],
+   [
+    100320,
+    "A"
+   ],
+   [
+    105600,
+    "C"
+   ],
+   [
+    110880,
+    "A"
+   ],
+   [
+    114720,
+    "B"
+   ],
+   [
+    133920,
+    "F"
+   ],
+   [
+    140640,
+    "B"
+   ],
+   [
+    144000,
+    "C"
+   ],
+   [
+    147360,
+    "D"
+   ],
+   [
+    160320,
+    "C"
+   ],
+   [
+    164160,
+    "A"
+   ],
+   [
+    169440,
+    "B"
+   ],
+   [
+    177120,
+    "X"
+   ]
+  ]
+ }
+}

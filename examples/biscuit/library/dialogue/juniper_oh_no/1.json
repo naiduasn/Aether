@@ -1,0 +1,47 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "Arielle Lipshaw (as Cecily), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 3, catalog 6346, 2012), Act II, https://archive.org/download/importanceofbeingearnest_1205_librivox/importanceofbeingearnest_2_wilde.mp3 (sha256 5cecaf649393883c72cc9e03ffcb45abab889c3fb971ac529c68350b1e159a47). Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 26:08.160-26:09.100, 48 kHz samples 75271680-75316800 (Cecily)."
+ },
+ "speaker": "juniper",
+ "script": "Oh, no.",
+ "audio": "1.wav",
+ "audio_sha256": "46627b62097e7efe2f49f8c5c03aee55decd25e75c275a810900e4ab3e7c2e75",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [
+    0,
+    "X"
+   ],
+   [
+    9600,
+    "E"
+   ],
+   [
+    12960,
+    "C"
+   ],
+   [
+    19680,
+    "E"
+   ],
+   [
+    29760,
+    "F"
+   ],
+   [
+    33120,
+    "B"
+   ],
+   [
+    43200,
+    "X"
+   ]
+  ]
+ }
+}
