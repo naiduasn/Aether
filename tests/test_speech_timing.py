@@ -7,6 +7,7 @@
 from copy import deepcopy
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -16,11 +17,20 @@ from director.revision import digest
 from director.score_cache import ScoreCache
 
 FIXTURE = Path(__file__).resolve().parents[1] / "examples/biscuit"
-LIB = FIXTURE / "library"
+LIB = None
 W, H = 320, 180
 RATE, SECONDS, STEP = 48000, 15, 2000  # 24 fps
 REPLY = "milo_reply_01"
 MOUTH = "milo/mouth"
+
+
+def setUpModule():
+    global LIB
+    from examples.biscuit import speech_synth
+    tmp = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(tmp.cleanup)
+    LIB = shutil.copytree(FIXTURE / "library", Path(tmp.name) / "library", ignore=shutil.ignore_patterns("2.wav", "3.wav"))
+    speech_synth.generate(LIB / "dialogue/milo_reply_01")
 
 
 def load(path):

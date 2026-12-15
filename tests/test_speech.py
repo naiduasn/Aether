@@ -14,14 +14,24 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from director import cartoon, speech
 from director.revision import digest
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "examples/biscuit"
-LIB = FIXTURE / "library"
+LIB = None
 STEP = 2000  # 48 kHz at 24 fps
+
+
+def setUpModule():
+    global LIB
+    from examples.biscuit import speech_synth
+    tmp = tempfile.TemporaryDirectory()
+    unittest.addModuleCleanup(tmp.cleanup)
+    LIB = shutil.copytree(FIXTURE / "library", Path(tmp.name) / "library", ignore=shutil.ignore_patterns("2.wav", "3.wav"))
+    speech_synth.generate(LIB / "dialogue/milo_reply_01")
 
 
 def load(path):
@@ -42,7 +52,8 @@ class Conversion(unittest.TestCase):
                          [[0, "X"]])  # a rest exactly at the clip end shows nothing
 
     def test_unknown_and_disordered_cues_are_refused(self):
-        for rows, msg in (([(0.0, 0.1, "G")], "unknown mouth shape 'G'"),
+        for rows, msg in (([(0.0, 0.1, "X"), (1.10, 1.11, "D")], "must increase"),
+                          ([(0.0, 0.1, "G")], "unknown mouth shape 'G'"),
                           ([(0.0, 0.1, "X"), (0.0, 0.2, "A")], "must increase"),
                           ([(0.0, 0.1, "X"), (2.0, 2.1, "A")], "must increase inside")):
             with self.assertRaisesRegex(ValueError, msg):
@@ -60,6 +71,27 @@ class Conversion(unittest.TestCase):
         self.assertEqual(speech.frames([[0, "X"], [2100, "C"], [2500, "D"]], STEP), [[0, "X"], [1, "D"]])
         self.assertEqual(speech.frames([[0, "X"], [2100, "A"], [2500, "D"], [4100, "C"]], STEP),
                          [[0, "X"], [1, "A"], [2, "C"]])
+
+        self.assertEqual(speech.frames([[0, "X"], [2200, "A"], [2700, "D"], [42000, "X"]], STEP),
+                         [[0, "X"], [1, "A"], [2, "D"], [21, "X"]])
+        self.assertEqual(speech.frames([[2100, "A"], [2500, "D"]], STEP, 4000), [[1, "A"]])
+
+    def test_import_recognizes_the_bytes_published(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            wav = root / "source.wav"
+            original = (LIB / "dialogue/milo_reply_01/2.wav").read_bytes()
+            wav.write_bytes(original)
+
+            def replacing(path, *args):
+                wav.write_bytes((LIB / "dialogue/milo_reply_01/3.wav").read_bytes())
+                self.assertEqual(Path(path).read_bytes(), original)
+                return [[0, "X"]]
+
+            with patch.object(speech, "generate", side_effect=replacing):
+                speech.import_line(root, "dialogue/line@1", wav, "milo", "Test",
+                                   dict(license="CC0", author="test", note="stand-in"))
+            self.assertEqual((root / "dialogue/line/1.wav").read_bytes(), original)
 
     def test_pinned_rhubarb_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "not configured|unavailable|expected Rhubarb"):
@@ -156,10 +188,13 @@ class Overrides(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "speech.json"
             shutil.copy(FIXTURE / "speech.json", path)
+            sibling = path.with_suffix(".override-tmp")
+            sibling.write_text("keep")
             at = self.item()["lipsync"]["cues"][1][0]
             run = lambda *a: subprocess.run([sys.executable, "-B", "-m", "director.speech", *map(str, a)],
                                             cwd=ROOT, capture_output=True, text=True)
             self.assertEqual(run("override", LIB, path, "milo_reply_01", at, "E").returncode, 0)
+            self.assertEqual(sibling.read_text(), "keep")
             bad = run("override", LIB, path, "milo_reply_01", at, "Q")
             self.assertEqual(bad.returncode, 2)
             self.assertIn("unknown mouth shape 'Q'", bad.stderr)

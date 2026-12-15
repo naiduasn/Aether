@@ -8,6 +8,8 @@ synthesizer speaks the phonemes of the line with real lip closures, silences and
 take 3 are equal-length alternatives (52,800 samples, 1.1 s at 48 kHz mono) used to test a replacement line.
 """
 
+import hashlib
+import json
 import math
 from pathlib import Path
 import struct
@@ -75,6 +77,16 @@ def write(path, pcm):
         w.writeframes(pcm)
 
 
+def generate(folder=HERE):
+    """Create missing local WAVs, preserving any existing recordings."""
+    for version, args in [(2, (0.06, 0.16, 240)), (3, (0.12, 0.20, 200))]:
+        path = folder / f"{version}.wav"
+        if not path.exists():
+            write(path, speak(line(*args), 1.1))
+        expected = json.loads(path.with_suffix(".json").read_text())["audio_sha256"]
+        if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+            raise ValueError(f"{path} differs from the pinned synthetic take")
+
+
 if __name__ == "__main__":
-    write(HERE / "2.wav", speak(line(0.06, 0.16, 240), 1.1))
-    write(HERE / "3.wav", speak(line(0.12, 0.20, 200), 1.1))  # the replacement: later onset, longer vowel
+    generate()

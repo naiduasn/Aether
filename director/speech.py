@@ -58,7 +58,7 @@ def from_rhubarb(data, rate, samples):
     except (ValueError, KeyError, TypeError, ZeroDivisionError) as e:
         raise ValueError(f"unreadable Rhubarb output ({e})") from None
     # Rhubarb may report a final rest starting exactly at the clip end; it adds nothing visible.
-    if len(cues) > 1 and cues[-1][0] == samples:
+    if len(cues) > 1 and cues[-1] == [samples, "X"]:
         cues.pop()
     return checked(cues, samples, "rhubarb cues")
 
@@ -125,14 +125,20 @@ def effective(item, overrides, label):
     return [[at, *cues[at]] for at in sorted(cues)]
 
 
-def frames(cues, step):
+def frames(cues, step, samples=None):
     """Frame offsets from sample offsets. A cue shows from the frame holding its first sample.
     When several cues start in one frame the last wins, except that a closure is never dropped."""
-    out = {}
+    out, closures = {}, set()
     for at, s, *_ in cues:
         f = at // step
-        if out.get(f) != CLOSED or s == CLOSED:
-            out[f] = s
+        out[f] = s
+        if s == CLOSED:
+            closures.add(f)
+    # Reserve the collision frame for the closure, then resume the last shape if still active.
+    for f in closures:
+        if out[f] != CLOSED and (samples is None or (f + 1) * step < samples):
+            out.setdefault(f + 1, out[f])
+        out[f] = CLOSED
     rows, prev = [], None
     for f in sorted(out):
         if out[f] != prev:
@@ -142,8 +148,11 @@ def frames(cues, step):
 
 
 def write_new(path, data):
-    with open(path, "xb") as f:  # versions are immutable: refuse to overwrite
-        f.write(data)
+    # Publish only a complete file, without replacing an existing immutable version.
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        staged = Path(tmp) / path.name
+        staged.write_bytes(data)
+        os.link(staged, path)
 
 
 def import_line(root, ref, wav, speaker, script, rights, recognizer="pocketSphinx", exe=None):
@@ -157,7 +166,11 @@ def import_line(root, ref, wav, speaker, script, rights, recognizer="pocketSphin
     name(speaker)
     data = Path(wav).read_bytes()
     facts = clip(data, str(wav))
-    cues = generate(wav, script, facts["rate"], facts["samples"], recognizer, exe)
+    # The recording may be edited while the recognizer runs. Analyze the bytes we will pin.
+    with tempfile.TemporaryDirectory(prefix="aether-line-") as tmp:
+        snapshot = Path(tmp) / "line.wav"
+        snapshot.write_bytes(data)
+        cues = generate(snapshot, script, facts["rate"], facts["samples"], recognizer, exe)
     folder = Path(root) / Path(rel).parent
     version = Path(rel).stem
     item = dict(kind="dialogue", rights=rights, speaker=speaker, script=script, audio=f"{version}.wav",
@@ -168,7 +181,7 @@ def import_line(root, ref, wav, speaker, script, rights, recognizer="pocketSphin
     write_new(folder / f"{version}.wav", data)
     try:
         write_new(folder / f"{version}.json", text.encode())
-    except FileExistsError:
+    except OSError:
         (folder / f"{version}.wav").unlink()
         raise
     return item
@@ -177,7 +190,8 @@ def import_line(root, ref, wav, speaker, script, rights, recognizer="pocketSphin
 def resolved(root, project_path, clip_id):
     from .cartoon import parse, resolve
     project = parse(Path(project_path).read_bytes(), str(project_path))
-    items, _ = resolve(root, project)
+    items, library = resolve(root, project)
+    library.lock()
     item = items.get(clip_id)
     if item is None or item["kind"] != "dialogue" or "lipsync" not in item:
         raise ValueError(f"{clip_id!r} is not a dialogue clip with generated lipsync")
@@ -224,10 +238,11 @@ def main(argv=None):
             edits = [e for e in mine["set"] if e[0] != a.sample] + [[a.sample, None if a.shape == "-" else a.shape]]
             mine["set"] = sorted(edits)
             effective(item, mine, f"mouth_overrides.{a.clip}")  # refuse before writing
-            tmp = a.project.with_suffix(".override-tmp")
-            tmp.write_text(json.dumps(project, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-            os.replace(tmp, a.project)
-    except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:  # malformed project JSON included
+            with tempfile.TemporaryDirectory(dir=a.project.parent) as tmp:
+                staged = Path(tmp) / a.project.name
+                staged.write_text(json.dumps(project, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+                os.replace(staged, a.project)
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError, subprocess.TimeoutExpired) as e:
         print(f"invalid: {e}", file=sys.stderr)
         return 2
     return 0

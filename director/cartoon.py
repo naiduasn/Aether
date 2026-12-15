@@ -418,7 +418,8 @@ def prepare(root, project, width, height, pinned=True):
             if speaker["kind"] != "rig" or "mouth" not in speaker["parts"]:
                 raise ValueError(f"{label}: speaker {d['speaker']!r} has no mouth joint")
             if "lipsync" in item:  # sample cues, corrections applied, converted to frames here
-                shown = speech.frames(speech.effective(item, overrides.get(d["clip"]), f"mouth_overrides.{d['clip']}"), step)
+                corrected = speech.effective(item, overrides.get(d["clip"]), f"mouth_overrides.{d['clip']}")
+                shown = speech.frames(corrected, step, facts["samples"])
             else:
                 shown = item["mouth"]
             for cue in shown:
