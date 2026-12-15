@@ -313,11 +313,11 @@ def encoder_command(width, height, fps, ffmpeg_out):
             "-i", "pipe:0", *ffmpeg_out]
 
 
-def render(scene, aspect, fps, width, first, end, samples, shutter, ffmpeg_out):
+def render(scene, aspect, fps, width, first, end, samples, shutter, ffmpeg_out, backend=None):
     height = frame_height(width, aspect)
-    if scene.suffix == ".json":  # a prepared cartoon picture: the synthetic adapter, in a fresh process
-        renderer = [sys.executable, "-B", "-m", "director.cartoon", "render", str(scene.resolve()),
-                    *(str(n) for n in (width, height, first, end))]
+    if scene.suffix == ".json":  # a prepared cartoon picture: the selected adapter, in a fresh process
+        from . import cartoon_backend
+        renderer = cartoon_backend.command(backend or cartoon_backend.DEFAULT, scene.resolve(), width, height, first, end)
     else:
         args = [*aspect, fps, width, first, end, samples, "-", shutter]
         renderer = [BINARY, scene.resolve(), *(str(n) for n in args if n is not None)]
@@ -387,6 +387,7 @@ def main(argv=None):
     ap.add_argument("--lock", action="store_true", help="pin the installed library into the project, then stop")
     ap.add_argument("--seeks", action="store_true", help="compare CPU boundary poses with shuffled seeks")
     ap.add_argument("--check", action="store_true", help="validate and compose only")
+    ap.add_argument("--backend", help="cartoon picture backend: synthetic (default), godot or thorvg")
     a = ap.parse_args(argv)
     t0 = time.monotonic()
     timing = {}
@@ -417,6 +418,12 @@ def main(argv=None):
                 not 64 <= frame_height(a.width, aspect) <= 16384 or
                 not 1 <= a.samples <= 128 or a.shutter is not None and not 0 <= a.shutter <= 1):
             raise ValueError("invalid dimensions, sample count or shutter")
+        if a.backend is not None and "cartoon" not in project:
+            raise ValueError("--backend applies to cartoon projects")
+        # A named backend is checked even by --check. A missing one fails before any output.
+        if "cartoon" in project and (a.backend is not None or not a.check):
+            from . import cartoon_backend
+            backend_id = cartoon_backend.identity(a.backend or cartoon_backend.DEFAULT)
         pkg, result, warnings = prepare(a.library, project, a.width, verify_seeks=a.seeks,
                                         aspect=aspect, samples=a.samples, shutter=a.shutter)
         if result["schedule"].get("frames", frames) != frames:
@@ -453,8 +460,7 @@ def main(argv=None):
         metal_check(scene)
         engine = build()
     else:
-        from . import cartoon
-        engine = cartoon.identity()
+        engine = backend_id
     lap("metal_and_build", t)
     t = time.monotonic()
     from resonance import pcm_sha256, write
@@ -483,7 +489,8 @@ def main(argv=None):
         "-preset", "fast", "-crf", "15", "-g", str(2 * fps), "-movflags", "+faststart", "-map_metadata", "-1",
         "-metadata", f"title={project.get('title', '')}", str(mp4)]
     if a.cache is None:
-        height = render(scene, aspect, fps, a.width, first, end, a.samples, a.shutter, encode)
+        height = render(scene, aspect, fps, a.width, first, end, a.samples, a.shutter, encode,
+                        **({"backend": a.backend} if a.backend else {}))
     else:
         from tempfile import TemporaryDirectory
         from . import picture_cache
@@ -492,7 +499,8 @@ def main(argv=None):
         settings = dict(width=a.width, height=height, aspect=aspect, samples=a.samples, shutter=a.shutter)
         with TemporaryDirectory(dir=a.out) as tmp:
             raw = Path(tmp) / "source.rgba"
-            timing["reused_frames"] = picture_cache.render(a.cache, scene, settings, fps, first, end, raw)
+            timing["reused_frames"] = picture_cache.render(a.cache, scene, settings, fps, first, end, raw,
+                                                           **({"backend": a.backend} if a.backend else {}))
             lap("source_frames", t)
             with raw.open("rb") as stream:
                 subprocess.run(encoder_command(a.width, height, fps, encode), stdin=stream, check=True)
@@ -518,6 +526,8 @@ def main(argv=None):
         "stem_sum_max_abs_error": stems["float32_max_abs_error"],
         "score_pcm_sha256": pcm_sha256(a.out / "score.wav")[0], "range_pcm_sha256": pcm_sha256(wav)[0],
         "mp4": {"name": mp4.name, "sha256": sha(mp4)}, "decoded": check, "warnings": warnings}
+    if a.backend not in (None, "synthetic"):  # synthetic receipts stay byte-identical to F0
+        receipt["cartoon_backend"] = a.backend
     if "camera" in result["schedule"]:
         receipt["camera"] = result["schedule"]["camera"]
     (a.out / "timing.json").write_text(json.dumps(timing, indent=1) + "\n")

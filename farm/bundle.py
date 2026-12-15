@@ -1,15 +1,26 @@
 """Create immutable submissions and check the engine's original receipts."""
 
 import json
+import math
 import re
 import subprocess
 from fractions import Fraction
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from .render import BENCHMARKS, GPU_DISK, load
+from .render import (
+    BACKENDS,
+    BENCHMARKS,
+    GPU_DISK,
+    check_asset,
+    check_library,
+    frame_height,
+    library_pins,
+    load,
+    strict_json,
+)
 from .transfer import check, relative, sha
 
 REVIEW = {
@@ -25,6 +36,20 @@ REVIEW = {
 }
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class Cartoon(BaseModel):
+    """A cartoon job's picture backend, optional identity pin and output aspect (the canvas aspect)."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+    backend: Literal[BACKENDS]
+    identity: str | None = Field(pattern=r"^[0-9a-f]{64}$")
+    aspect: list[int] = Field(min_length=2, max_length=2)
+
+    @model_validator(mode="after")
+    def positive(self):
+        check(all(1 <= n <= 65535 for n in self.aspect), "invalid aspect")
+        return self
 
 
 class Job(BaseModel):
@@ -49,9 +74,15 @@ class Job(BaseModel):
     film_processes: Literal[4, 8] | None = Field(default=None, exclude_if=lambda n: n is None)
     # Heavy artifacts stay on the worker unless the submission names them.
     outputs: list[Literal["exr", "stems"]] = []
+    # Absent on legacy specs, so stored jobs and older workers see no new key.
+    cartoon: Cartoon | None = Field(default=None, exclude_if=lambda c: c is None)
 
     @model_validator(mode="after")
     def requested(self):
+        check(
+            self.cartoon is None or self.operation in ("preview", "sequence"),
+            "cartoon jobs are previews or sequences",
+        )
         check(self.version == 2 or self.worker, "version 1 jobs name a worker")
         check(
             self.film_processes is None or self.operation == "benchmark-film",
@@ -71,8 +102,10 @@ class Job(BaseModel):
             path = relative(name)
             check(
                 (path.parts[0] == "project" and path.suffix == ".json")
+                or (self.cartoon is not None and path.parts[0] == "library" and len(path.parts) > 1)
                 or (
-                    path.parts[0] == "instruments"
+                    self.cartoon is None
+                    and path.parts[0] == "instruments"
                     and len(path.parts) == 2
                     and path.suffix.lower() == ".wav"
                 ),
@@ -119,15 +152,62 @@ class Job(BaseModel):
             return
         check(self.project and relative(self.project).name == self.project, "invalid project name")
         root = folder / "project"
+        if self.cartoon is not None:
+            self.validate_cartoon(folder)
+            return
         project = load(root / self.project)
+        shots = (
+            [load(root / relative(clip["project"])) for clip in project["clips"]]
+            if self.operation == "sequence"
+            else [project]
+        )
+        for shot in shots:
+            check("cartoon" not in shot, "cartoon projects need a cartoon job (submit --backend)")
+            check(shot["library"]["digest"], "missing Library lock")
+
+    def validate_cartoon(self, folder):
+        """Exactly the pinned Library bytes, inert asset kinds and the canvas aspect. No extra files."""
+        root = folder / "project"
+        project = strict_json((root / self.project).read_bytes(), self.project)
+        shots = {self.project: project}
         if self.operation == "sequence":
-            for clip in project["clips"]:
-                check(
-                    load(root / relative(clip["project"]))["library"]["digest"],
-                    "missing Library lock",
+            check(
+                isinstance(project.get("clips"), list) and project["clips"], "sequence has no clips"
+            )
+            shots = {
+                str(relative(c["project"])): strict_json(
+                    (root / relative(c["project"])).read_bytes(), c["project"]
                 )
-        else:
-            check(project["library"]["digest"], "missing Library lock")
+                for c in project["clips"]
+            }
+            check(self.project not in shots, "a sequence cannot be its own clip")
+        named = {n.removeprefix("project/") for n in self.files if n.startswith("project/")}
+        check(named == {self.project, *shots}, "extra or missing project files")
+        pins = library_pins(shots)
+        check(
+            {
+                n.removeprefix("library/"): h
+                for n, h in self.files.items()
+                if n.startswith("library/")
+            }
+            == pins,
+            "Library files differ from the lock",
+        )
+        check_library(folder / "library", pins)
+        width = self.width
+        height = frame_height(width, self.cartoon.aspect)
+        for name, shot in shots.items():
+            canvas = shot.get("canvas") or {}
+            cw, ch = canvas.get("width"), canvas.get("height")
+            check(
+                type(cw) is int
+                and type(ch) is int
+                and cw > 0
+                and ch > 0
+                and cw * self.cartoon.aspect[1] == ch * self.cartoon.aspect[0]
+                and width * ch == height * cw,
+                f"{name}: {width}x{height} does not match its canvas aspect",
+            )
 
 
 def main_revision():
@@ -195,6 +275,7 @@ def snapshot(args):
                     "invalid sequence source",
                 )
                 files["project/" + str(ref)] = path
+        cartoon = cartoon_inputs(args, op, source, files)
         if args.instruments:
             for item in load(ROOT / "examples/windward/music/samples.json")["files"]:
                 name = Path(item["path"]).name
@@ -205,6 +286,12 @@ def snapshot(args):
         check(
             not args.project and not args.instruments and not args.width,
             "production uses The Last Drop",
+        )
+    if op not in ("preview", "sequence"):
+        cartoon = None
+        check(
+            args.library is None and args.backend is None and args.backend_identity is None,
+            "--library and --backend apply to cartoon previews and sequences",
         )
     check(frames is not None, "production requires --frames FIRST:STOP")
     spec = Job(
@@ -225,8 +312,46 @@ def snapshot(args):
         files={k: sha(v) for k, v in files.items()},
         film_processes=(args.processes or 4) if op == "benchmark-film" else args.processes,
         outputs=args.outputs,
+        cartoon=cartoon,
     )
     return spec, files
+
+
+def cartoon_inputs(args, op, source, files):
+    """Add exactly the pinned Library files of a cartoon project. Returns the job's cartoon fields."""
+    shots = {
+        n: strict_json(p.read_bytes(), n) for n, p in files.items() if n != "project/" + source.name
+    }
+    if op == "preview":
+        shots = {source.name: strict_json(source.read_bytes(), source.name)}
+    if not any("cartoon" in p for p in shots.values()):
+        check(
+            args.library is None and args.backend is None and args.backend_identity is None,
+            "--library and --backend apply to cartoon projects",
+        )
+        return None
+    check(
+        all("cartoon" in p for p in shots.values()), "a sequence cannot mix cartoon and Metal shots"
+    )
+    check(args.library is not None, "a cartoon project needs --library CARTOON_LIBRARY")
+    check(args.instruments is None, "cartoon projects carry their own dialogue, not --instruments")
+    root = args.library.resolve(strict=True)
+    for rel, h in sorted(library_pins(shots).items()):
+        path = root
+        for part in PurePosixPath(rel).parts:
+            path = path / part
+            check(not path.is_symlink(), f"refusing a link in the Library: {rel}")
+        check(path.is_file(), f"missing pinned Library file {rel}")
+        check_asset(rel, path.read_bytes(), h)
+        files["library/" + rel] = path
+    canvases = {(p["canvas"]["width"], p["canvas"]["height"]) for p in shots.values()}
+    check(len(canvases) == 1, "every shot needs the same canvas")
+    w, h = canvases.pop()
+    return {
+        "backend": args.backend or "synthetic",
+        "identity": args.backend_identity,
+        "aspect": [w // math.gcd(w, h), h // math.gcd(w, h)],
+    }
 
 
 def result_kind(name, spec):
@@ -360,6 +485,45 @@ def verify(folder, spec, files=None):
         and min(decoded["audio_correlation"]) > 0.98
         and decoded["max_pts_error"] <= 1e-6,
         "decoded media checks failed",
+    )
+    if spec.get("cartoon"):
+        verify_cartoon(folder, spec, receipt, settings)
+
+
+def verify_cartoon(folder, spec, receipt, settings):
+    """The named backend and its verified identity rendered exactly the shipped, pinned Library."""
+    cartoon = spec["cartoon"]
+    ran = load(folder / "attempt.json").get("cartoon") or {}
+    identity = ran.get("identity")
+    check(
+        ran.get("backend") == cartoon["backend"]
+        and isinstance(identity, str)
+        and re.fullmatch("[0-9a-f]{64}", identity)
+        and cartoon["identity"] in (None, identity),
+        "cartoon backend or identity differs from the job",
+    )
+    aw, ah = cartoon["aspect"]
+    library = {
+        n.removeprefix("library/"): h for n, h in spec["files"].items() if n.startswith("library/")
+    }
+    if spec["operation"] == "preview":
+        shown, aspect = receipt["engine"]["build_sha256"], settings["aspect"]
+        locks = [receipt["library"]["lock"]]
+        check(aspect == f"{aw}:{ah}", "cartoon aspect differs")
+    else:
+        shown, aspect = receipt["cartoon"], settings["aspect"]
+        locks = [s["identity"]["lock"] for s in receipt["plan"]["shots"].values()]
+        check(aspect == [aw, ah], "cartoon aspect differs")
+    check(
+        shown == identity
+        and receipt.get("cartoon_backend", "synthetic") == cartoon["backend"]
+        and settings["height"] == frame_height(settings["width"], cartoon["aspect"]),
+        "cartoon receipt differs from the job's backend, identity or dimensions",
+    )
+    check(
+        all(lock["files"].items() <= library.items() for lock in locks)
+        and set().union(*(lock["files"] for lock in locks)) == set(library),
+        "receipt Library pins differ from the shipped files",
     )
 
 

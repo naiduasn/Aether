@@ -112,6 +112,24 @@ farmctl status "$job"             # one job, including its frozen spec
 
 The production operation wraps [range recovery](../examples/integration/RECOVERY.md), read-only verification and silent 10-bit excerpt export. It requires a range. The editor gets a review movie, render manifest, ordered log, timing, receipt and `attempt.json`. This path does not produce the final scored HEVC master.
 
+### Cartoon jobs (Aether 1.3 · F4)
+
+A [cartoon project](../director/cartoon.md) carries its own Library. Lock it first, then submit with the cartoon Library folder. Omit `--instruments`.
+
+```sh
+lib=examples/biscuit/library
+farmctl submit sequence examples/biscuit/film.json --library $lib --worker studio-01
+farmctl submit preview examples/biscuit/biscuit.json --library $lib --frames 192:264 --backend synthetic
+```
+
+- **Bundle.** Submission sends the project and exactly the Library files its lock pins, under `library/`. Each file must match its pin. Allowed files are `library.json` and `cast|sets|props|dialogue/NAME/…` ending in `.json`, `.wav` or `.svg`. JSON must be strict. WAVs must be complete 16-bit PCM under `dialogue/`. SVGs must be static and self-contained. The editor refuses links in the Library. The coordinator and the worker each refuse extra, missing, damaged or substituted files. They also refuse unknown project, Library or lock versions, a tampered lock digest and another file type, such as a script. SVGs cannot contain a DTD, entities, scripts, `foreignObject`, event handlers or `href`, `src`, `url()` or `@import` outside the file. The output aspect is the canvas aspect.
+- **Backends.** `--backend` selects `synthetic` (default), `godot` or `thorvg`. There is no fallback. Workers run only installed adapters from this fixed list in `director/cartoon_backend.py`. At startup a worker advertises `cartoon_NAME` with the identity each adapter reports. A missing or broken adapter is not advertised. Only an advertising worker claims the job. A submission pinned to a worker that lacks the backend gets HTTP 409. `--backend-identity HEX` also requires that exact identity, as shown by `farmctl workers --json`.
+- **Godot workers.** Install Godot 4.7.1 macOS universal with binary SHA-256 `ecc8da2d60100102cfca6e833d3860d7436b46ae062fa072ce89a6c95d664a3f`. Put it on `PATH` or point `AETHER_GODOT` at it. Start the worker from a Terminal window in a logged-in, unlocked GUI session with the display awake. Headless runs, a plain SSH shell, a locked screen or a sleeping display all fail with a refused draw. The worker runs one job at a time, so there is only one Godot render at once. The advertised identity verifies the installed binary but cannot prove that a window can draw. Run `python -B -m director.cartoon_godot probe` once when deploying a worker, not on every heartbeat. See [cartoon_godot.md](../director/cartoon_godot.md).
+- **Adapter failures.** An adapter that exits nonzero fails the attempt even after it has streamed some frames. The Director frame cache publishes a range only after its renderer succeeds, and nothing falls back to another backend.
+- **Worker.** A cartoon attempt needs no Metal build and no installed Library. The worker checks the shipped bytes again and recomputes the backend identity after refreshing `main`. It records both in `attempt.json` and renders through `director.preview` or `director.sequence` with `--backend`, `--aspect` and the Director frame cache. Frame keys include the backend identity.
+- **Verification.** The coordinator and fetch require the job's backend and identity, a matching `attempt.json` and the job's aspect, height and range. Receipt Library pins must equal the shipped files. Synthetic receipts keep the F0 format. Other backends add `cartoon_backend`.
+- **Rehearsal.** `zsh farm/rehearse-cartoon.zsh resonance/.venv/bin/python` runs a loopback coordinator and one packaged worker with an empty cache. It submits The Biscuit from a clean clone and kills the worker mid-render. The retry must publish, and the fetched frames and PCM must equal a direct local export. It also records editor-side and coordinator-side refusals in `evidence.log`.
+
 ### Reuse inputs and resume transfers
 
 - **Content reuse.** Every input and result travels as a file named by its SHA-256. Submission hashes the selected project files and instruments, asks the coordinator which are missing and uploads only those. The 200 MiB instrument bank crosses the network once per coordinator. Each worker keeps verified inputs under `<scratch>/aether-cache/blobs` and downloads only files it lacks. Submit and fetch print transfer statistics as JSON on stderr. Each attempt records input reuse, build reuse and phase times in `attempt.json`.

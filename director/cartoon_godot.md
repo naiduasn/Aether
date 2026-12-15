@@ -102,4 +102,4 @@ The first long run exposed the occlusion problem. After about 70 frames, macOS s
 - Godot stores 2D transforms in 32-bit floats. Poses agree with Director's double-precision evaluator to well below a pixel at 1080p.
 - The stage viewport is sized independently of the window. The adapter checks every PNG's size.
 - macOS only. The pin is the macOS universal binary. Another platform needs its own pin and evidence.
-- A remote worker run, a cold-cache timing on a worker and a run from the worker account's console session are still pending. They need F4's remote execution path.
+- A remote worker run, a cold-cache timing on a worker and a run from the worker account's console session are still pending. Use the [Farm cartoon job](../farm/README.md#cartoon-jobs-aether-13--f4) with `--backend godot` and the session requirements above.
