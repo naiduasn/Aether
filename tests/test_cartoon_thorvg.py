@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 from unittest import mock
+from xml.etree import ElementTree as ET
 
 import numpy as np
 
@@ -52,6 +53,80 @@ class Svg(unittest.TestCase):
             {"poly": [[1.0, 2.0], [4.0, 2.0], [4.0, 6.0], [1.0, 6.0]], "fill": "#000000"},
             {"poly": [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0]], "fill": "#ffffff"},
             {"poly": [[0.0, 0.0], [4.0, 0.0], [4.0, 4.0], [0.0, 4.0]], "fill": "#010203"}])
+
+    def test_path_coordinate_modes(self):
+        points = [[1.25, -2], [4.25, -2], [4.25, 1], [2, 1], [2, -1]]
+        for path in ("M1.25e0,-2E0 4.25,-2\nL4.25,1 H+2 V-1 Z",
+                     "m1.25,-2 3,0\nl0,3 h-2.25 v-2 z"):
+            with self.subTest(path=path):
+                self.assertEqual(tv.svg_path(path, "path"), points)
+
+    def test_fill_opacity_boundaries(self):
+        element = ET.Element("path", fill=" #AbC ")
+        self.assertEqual(tv.svg_fill(element, "path"), "#aabbcc")
+        for opacity, fill in [("0", "#aabbcc00"), ("1", "#aabbcc"), (".5e0", "#aabbcc80")]:
+            with self.subTest(opacity=opacity):
+                element.set("fill-opacity", opacity)
+                self.assertEqual(tv.svg_fill(element, "path"), fill)
+        for opacity in ("-.001", "1.001"):
+            with self.subTest(opacity=opacity), self.assertRaisesRegex(ValueError, "fill-opacity"):
+                element.set("fill-opacity", opacity)
+                tv.svg_fill(element, "path")
+
+    def test_nested_groups_keep_paint_order(self):
+        art = b'''<svg xmlns="http://www.w3.org/2000/svg">
+          <g id="outer"><g id="inner"><polygon points=".5e1,+2 6,2&#x9;6,3" fill="#AbC"/></g>
+          <circle cx="1" cy="2" r="3" fill="#def"/></g>
+        </svg>'''
+        self.assertEqual(tv.svg(art), [
+            {"poly": [[5, 2], [6, 2], [6, 3]], "fill": "#aabbcc"},
+            {"ellipse": [1, 2, 3, 3], "fill": "#ddeeff"},
+        ])
+
+    def test_refuses_invalid_structure_and_geometry(self):
+        head = b'<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="urn:other">'
+        for body, why in [
+            (b'<g><svg/></g>', "unsupported element"),
+            (b'<g>text</g>', "text content"),
+            (b'<g/>text', "text content"),
+            (b'<circle cx="0" cy="0" r="1" fill="#abc"><g/></circle>', "shapes have no children"),
+            (b'<polygon points="0,0 2,0 2" fill="#abc"/>', "odd number of coordinates"),
+            (b'<polygon points="0,0 2,0" fill="#abc"/>', "at least three points"),
+            (b'<ellipse cx="0" cy="0" rx="2" fill="#abc"/>', "missing geometry attributes"),
+            (b'<circle cx="0" r="1" fill="#abc"/>', "missing geometry attributes"),
+            (b'<rect x="0" y="0" height="1" fill="#abc"/>', "missing geometry attributes"),
+            (b'<polygon fill="#abc"/>', "at least three points"),
+            (b'<path fill="#abc"/>', "at least three points"),
+            (b'<path d="M0 0 L1 x" fill="#abc"/>', "L needs x y"),
+            (b'<path d="M0 0 L1 @" fill="#abc"/>', "unreadable path data"),
+            (b'<path d="0 0 L1 0 L1 1" fill="#abc"/>', "path must start with M"),
+            (b'<g x:otherhref="#a"/>', "references"),
+            (b'<g id="\xff"/>', "not well-formed"),
+            (b'<g></path>', "mismatched tag"),
+        ]:
+            with self.subTest(body=body), self.assertRaisesRegex(ValueError, why):
+                tv.svg(head + body + b'</svg>')
+        with self.assertRaisesRegex(ValueError, "unsupported element"):
+            tv.svg(b'<g xmlns="http://www.w3.org/2000/svg"><svg/></g>')
+
+    @unittest.expectedFailure
+    def test_path_rejects_initial_lineto(self):
+        # A leading L supplies vertices without ever performing the required moveto.
+        with self.assertRaises(ValueError):
+            tv.svg_path("L0 0 1 0 1 1", "path")
+
+    @unittest.expectedFailure
+    def test_path_rejects_trailing_command_without_coordinates(self):
+        # The token loop reaches EOF after reading the last L without checking its operands.
+        with self.assertRaises(ValueError):
+            tv.svg_path("M0 0 L1 0 L1 1 L", "path")
+
+    @unittest.expectedFailure
+    def test_svg_rejects_non_utf8_document(self):
+        # ElementTree auto-detects UTF-16 when the adapter passes it the raw bytes.
+        art = '<svg xmlns="http://www.w3.org/2000/svg"><circle cx="0" cy="0" r="1" fill="#abc"/></svg>'
+        with self.assertRaises(ValueError):
+            tv.svg(art.encode("utf-16"))
 
     def test_refusals(self):
         head = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:x="http://www.w3.org/1999/xlink">'
@@ -97,6 +172,57 @@ class Scene(unittest.TestCase):
         self.assertEqual(text[frame], f"f 242 220 179 {len(drawn)}")
         names = sorted(self.picture["drawings"])
         self.assertEqual([names[int(t.split()[1])] for t in text[frame + 1:-1]], [layer["drawing"] for layer in drawn])
+
+    def test_stream_matrices_round_trip_at_both_sizes(self):
+        cameras = json.loads((FIXTURE / "expected.json").read_text())
+        drawings = self.picture["drawings"]
+        pic = dict(self.picture, drawings={key: drawings[key] for key in sorted(drawings, reverse=True)})
+        indices = {key: index for index, key in enumerate(sorted(drawings))}
+        frames = [167, 168, 220]
+        for width, height in [(960, 540), (1920, 1080)]:
+            stream = tv.scene(pic, width, height, frames)
+            self.assertEqual(next(stream).splitlines()[0], f"aether-thorvg 1 {width} {height}".encode())
+            for frame, chunk in zip(frames, stream, strict=True):
+                with self.subTest(frame=frame, width=width, height=height):
+                    camera = cameras[str(frame)]["camera"]
+                    cx, cy = camera["center"]
+                    scale = width / pic["canvas"]["width"] * camera["zoom"]
+                    view = [scale, 0, 0, scale, width / 2 - scale * cx, height / 2 - scale * cy]
+                    layers = [layer for layer in cartoon.evaluate(pic, frame)["layers"] if layer["drawing"] is not None]
+                    header, *lines = chunk.decode().splitlines()
+                    self.assertEqual(header, f"f 242 220 179 {len(layers)}")
+                    self.assertEqual(len(lines), len(layers))
+                    for layer, line in zip(layers, lines):
+                        tag, index, *matrix, mask = line.split()
+                        self.assertEqual((tag, int(index), mask), ("l", indices[layer["drawing"]], "-1"), layer["id"])
+                        self.assertEqual(list(map(float, matrix)), cartoon.mul(view, layer["world"]), layer["id"])
+
+    def test_stream_drawing_counts_coordinates_and_rgba(self):
+        ellipse = {"ellipse": [0.12345678901234568, -2.5, 3.25, 1e-10], "fill": "#12345678"}
+        triangle = {"poly": [[-0.75, 1], [2, 3.5], [4.5, -6]], "fill": "#abcdef"}
+        square = {"poly": [[0, 0], [1, 0], [1, 1], [0, 1]], "fill": "#fedcba09"}
+        drawings = {key: dict(shapes=shapes, sha256=cartoon.digest(shapes))
+                    for key, shapes in [("z", [square]), ("a", [ellipse, triangle])]}
+        pic = dict(self.picture, drawings=drawings)
+        (drawing_chunk,) = tv.scene(pic, W, H, [])
+        header, first, e, p, second, q = drawing_chunk.decode().splitlines()
+        self.assertEqual((header, first, second), (f"aether-thorvg 1 {W} {H}", "d 0 2", "d 1 1"))
+        self.assertEqual(e.split()[0], "e")
+        self.assertEqual(list(map(float, e.split()[1:-4])), ellipse["ellipse"])
+        self.assertEqual(e.split()[-4:], ["18", "52", "86", "120"])
+        for line, shape, rgba in [(p, triangle, [171, 205, 239, 255]), (q, square, [254, 220, 186, 9])]:
+            with self.subTest(line=line):
+                tag, count, *values = line.split()
+                self.assertEqual((tag, int(count)), ("p", len(shape["poly"])))
+                self.assertEqual(list(map(float, values[:-4])), [v for point in shape["poly"] for v in point])
+                self.assertEqual(list(map(int, values[-4:])), rgba)
+
+    def test_stream_preserves_frame_order_and_duplicates(self):
+        _, first, middle, last = tv.scene(self.picture, W, H, [220, 0, 220])
+        _, frame_zero = tv.scene(self.picture, W, H, [0])
+        _, frame_220 = tv.scene(self.picture, W, H, [220])
+        self.assertNotEqual(frame_zero, frame_220)
+        self.assertEqual([first, middle, last], [frame_220, frame_zero, frame_220])
 
     def test_refuses_unsupported_art_size_and_tampering(self):
         bad = json.loads(json.dumps(self.picture))
@@ -190,6 +316,53 @@ class Runtime(unittest.TestCase):
         out = subprocess.run([str(binary), "render"], input="\n".join(text).encode(), capture_output=True, check=True)
         self.assertGreater((np.abs(self.image(out.stdout) - self.image(cartoon.raster(self.picture, W, H, 240)))
                             .max(-1) > 32).mean(), .02)
+
+    def test_matrix_mapping_and_alpha_pixels(self):
+        width, height = 16, 16
+        scene = b"""aether-thorvg 1 16 16
+d 0 1
+p 4 0 0 1 0 1 1 0 1 220 99 35 255
+d 1 1
+e 1 -1 2 3 220 99 35 255
+d 2 1
+p 4 1 2 7 2 7 5 1 5 220 99 35 255
+d 3 1
+p 4 0 0 1 0 1 1 0 1 220 99 35 128
+f 19 71 151 1
+l 0 6 0 0 4 3 5 -1
+f 19 71 151 1
+l 1 2 0 0 1 6 8 -1
+f 19 71 151 1
+l 2 0 1 -1 0 11 3 -1
+f 19 71 151 1
+l 3 6 0 0 4 3 5 -1
+"""
+        binary, _ = tv.runtime()
+        out = subprocess.run([str(binary), "render"], input=scene, capture_output=True)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(len(out.stdout), 4 * width * height * 4)
+        scaled, ellipse, rotated, translucent = np.frombuffer(out.stdout, np.uint8).reshape(4, height, width, 4)
+        back, fill = [19, 71, 151, 255], [220, 99, 35, 255]
+
+        for frame, x, y in [(scaled, slice(3, 9), slice(5, 9)), (rotated, slice(6, 9), slice(4, 10))]:
+            with self.subTest(x=x, y=y):
+                expected = np.empty_like(frame)
+                expected[:] = back
+                expected[y, x] = fill
+                np.testing.assert_array_equal(frame, expected)
+
+        # The ellipse maps to center (8, 7) with radii (4, 3). Probe away from anti-aliased edges.
+        for x, y, expected in [(8, 7, fill), (5, 7, fill), (10, 7, fill), (8, 5, fill),
+                               (12, 7, back), (8, 3, back), (4, 4, back)]:
+            with self.subTest(x=x, y=y):
+                self.assertEqual(ellipse[y, x].tolist(), expected)
+
+        alpha = 128
+        blend = [(src * alpha + dst * (255 - alpha) + 127) // 255 for src, dst in zip(fill[:3], back[:3])]
+        delta = np.abs(translucent[5:9, 3:9, :3].astype(int) - blend)
+        self.assertLessEqual(delta.max(), 1, translucent[6, 4].tolist())
+        self.assertEqual(translucent[6, 2].tolist(), back)
+        self.assertTrue(np.all(translucent[..., 3] == 255))
 
     def test_mask_and_malformed_scenes(self):
         binary, _ = tv.runtime()
