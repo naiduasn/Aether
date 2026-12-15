@@ -148,7 +148,7 @@ def stem_of(event):
         return DIALOGUE
     stem = event.get("stem")
     if stem is None:
-        if event["call"] == "resonance.sampler":
+        if event["call"] == "resonance.sampler" or event["call"].startswith("resonance.tune."):
             stem = "music"
         else:
             stem = "ambience" if event["call"].rsplit(".", 1)[1] in AMBIENCE else "effects"
@@ -230,7 +230,7 @@ def verified_clips(plan, rate):
 def score(plan, seconds, rate, instruments, folder):
     """Mix each stem separately, export the pre-master stems, master their sum. Returns (master, stem report)."""
     import numpy as np
-    from resonance import At, Mixer, foley, master, stream
+    from resonance import At, Mixer, foley, master, stream, tune
     from resonance.studio import export
 
     names = STEMS + ((DIALOGUE,) if any(stem_of(ev) == DIALOGUE for ev in plan) else ())
@@ -250,11 +250,12 @@ def score(plan, seconds, rate, instruments, folder):
         mixer.tap = observe
         pan = ev.get("pan", 0)
         gain = 10 ** (ev["gain_db"] / 20)
-        if ev["call"].startswith("resonance.foley."):
+        if ev["call"].startswith(("resonance.foley.", "resonance.tune.")):
             span = ev["end_sample"] - ev["start_sample"]
             if span <= 0:
                 raise ValueError(f"{ev['instance']}: empty or reversed Foley span")
-            x = getattr(foley, ev["call"].rsplit(".", 1)[1])(stream(ev["seed"], ev["instance"], "foley"), rate=rate, **ev["args"])
+            module = tune if ev["call"].startswith("resonance.tune.") else foley
+            x = getattr(module, ev["call"].rsplit(".", 1)[1])(stream(ev["seed"], ev["instance"], "foley"), rate=rate, **ev["args"])
             # A fixed-duration generator can outlast the scheduled window. Fade inside it.
             x = x[:span]
             ramp = np.ones(len(x))

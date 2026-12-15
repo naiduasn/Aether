@@ -61,7 +61,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 | `actions` | `{actor, pose?, joints?, drawings?, at \| after + offset_frames, frames?}` |
 | `attachments` | `{prop, from, to, at}` ownership changes |
 | `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
-| `sounds` | Foley `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}` |
+| `sounds` | Foley or music `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}`. See [Music](#music). |
 | `mouth_overrides` | Optional. Corrections to generated mouth cues, by clip. See [Dialogue and lip-sync](#dialogue-and-lip-sync-f3). |
 
 `at` accepts a frame or a cue name. Director resolves `after` and offsets before an adapter runs.
@@ -79,6 +79,21 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 - **Draw order.** Layers paint in ascending `(z, instance order in refs, part order)`. Later layers paint over earlier ones. A prop paints immediately after the part that holds its current socket, so it changes depth with that part. Hiding the biscuit behind Milo steps both `arm_l` and `paw_l` behind his body.
 - **Color and alpha.** Fills are `#rrggbb` or `#rrggbbaa`. These are display sRGB code values with straight alpha. The synthetic renderer samples pixel centers without anti-aliasing. It composites in integer sRGB as `(src·a + dst·(255 − a) + 127) // 255` without linearization. The background is opaque, and output is opaque RGBA8. The existing encoder converts it to BT.709 limited-range 4:2:0.
 - **Sound.** Dialogue clips are 16-bit PCM WAVs at the project rate. They are placed at `frame × samples_per_frame` on a separate `dialogue` stem. The whole clip must fit before `end`. Mouth cues are frame offsets from the line start. They step the speaker's `mouth` drawing to `mouth_<shape>`, so they move with the line. An offscreen speaker has no mouth cues. Legacy plans keep exactly three stems.
+
+## Music
+
+A sound with `"generator": "tune"` plays scheduled notes on [`resonance.tune`](../resonance/src/resonance/tune.py). This is a small pitched instrument that needs no sample files, so a worker can score it without an instrument bank. It goes on the `music` stem unless the sound names another stem.
+
+```json
+{"id": "theme", "generator": "tune", "at": "open", "frames": 96, "seed": 1, "gain_db": -14,
+ "args": {"seconds": 4, "instrument": "mallet", "notes": [[0, 72, 0.4, 0.6], [0.5, 76, 0.4, 0.5, -0.3]]}}
+```
+
+- **Instruments.** `mallet` is a struck bar, `pluck` is a string and `bass` is a low pluck.
+- **Notes.** Each note is `[start_s, midi_pitch, length_s, velocity]` with an optional `pan`. Times are seconds from the sound's `at`.
+- **Limits.** Prepare refuses unknown instruments and arguments. It also refuses more than 512 notes, more than 600 seconds, starts outside `[0, seconds)`, non-integer pitches outside 24–108, lengths outside (0, 8] s, velocities outside (0, 1] and pans outside [-1, 1].
+- **Window.** As with Foley, `frames` is the scheduled window. The sound is cut at its end and faded over its last frame.
+- **Randomness.** Each event draws only from its own stream: a detune of at most 4 cents and a phase per partial for each note. The same project gives the same samples. The score cache key covers the Resonance source, so a change to the instrument invalidates cached scores.
 
 ## Dialogue and lip-sync (F3)
 
