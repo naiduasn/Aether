@@ -7,7 +7,7 @@ python -B -m director.cartoon_godot render PICTURE.json WIDTH HEIGHT FIRST END >
 python -B -m director.cartoon_godot probe
 ```
 
-Stdout carries only tightly packed opaque sRGB RGBA8 frames for the absolute, end-exclusive range `[FIRST, END)`. Diagnostics go to stderr. A refusal exits 2 with `invalid: …` and no frames. There is no fallback to the synthetic renderer. `identity()` returns a SHA-256 hex string that binds the backend, the Godot version and binary hash, this adapter, its Godot project, the F0 evaluator, the PNG decoder, settings, Python and the host (macOS version and chip). It raises when the pinned runtime or FFmpeg is missing. The shared backend selection, picture cache and receipts belong to F4. Until F4 lands, `director.preview` and `director.sequence` keep the synthetic default.
+Stdout carries only tightly packed opaque sRGB RGBA8 frames for the absolute, end-exclusive range `[FIRST, END)`. Diagnostics go to stderr. A refusal exits 2 with `invalid: …`. Every check that runs before decoding writes no frames. Opacity is checked while frames stream, so a later non-opaque frame exits 2 after the earlier frames. Callers must check the exit status, as `director.preview` does. There is no fallback to the synthetic renderer. `identity()` returns a SHA-256 hex string that binds the backend, the Godot version and binary hash, this adapter, its Godot project, the F0 evaluator, the PNG decoder, settings, Python and the host (macOS version and chip). It raises when the pinned runtime or FFmpeg is missing. The shared backend selection, picture cache and receipts belong to F4. Until F4 lands, `director.preview` and `director.sequence` keep the synthetic default.
 
 ## How a render runs
 
@@ -81,7 +81,7 @@ These results come from one local Mac: an Apple M2 with 16 GB, macOS 27.2.1, the
 | Full 0:360 at 960 × 540 | 7.2 s wall time, including Godot startup, PNG writing and decoding. Two runs gave identical per-frame hashes. |
 | Fresh-process 192:264 | 72 of 72 hashes equal the full export |
 | 12 shuffled single-frame seeks | 12 of 12 equal the full export |
-| Against the synthetic renderer | At most 43 of 518,400 pixels differ per frame at 960 × 540, all on shape edges (polygon ellipses, GPU fill rule). The 1080p close-up differs on 110 of 2,073,600 pixels. Every frame is opaque. |
+| Against the synthetic renderer | At most 43 of 518,400 pixels differ per frame at 960 × 540, all on shape edges (polygon ellipses, GPU fill rule). The 1080p close-up differs on 110–143 of 2,073,600 pixels per frame. Every frame is opaque. |
 | 1080p close-up 192:264 | 72 frames in 6.0 s |
 | 3840 × 2160 frames 220:222, larger than the display | 2 frames, opaque. 482 of 8,294,400 pixels differ from the reference, all on edges. |
 | Smoke probe | Interior colors, including the 50% veil over both the background and the box, equal the reference exactly |
@@ -91,7 +91,7 @@ The first long run exposed the occlusion problem. After about 70 frames, macOS s
 ## Unsupported input and limits
 
 - Polygons must be simple. Godot triangulates and Director fills even-odd, and the two disagree on any outline whose edges touch or cross. Such a shape is refused before Godot starts (`self-intersecting polygon`). F0 accepts it, so a Library item could still carry one. Godot's own triangulation check remains as a second guard.
-- A picture may have at most 4,096 layers, because draw order uses Godot's `z_index` ranks. Unknown drawings or parents are refused before Godot starts. Any `ERROR:` line from Godot fails the render, as does a nonzero exit, a skipped draw or a wrong frame count. Any refusal exits 2 with `invalid:` and writes no frames. SIGTERM stops Godot and removes the temporary directory.
+- A picture may have at most 4,096 layers, because draw order uses Godot's `z_index` ranks. Unknown drawings or parents are refused before Godot starts. Any `ERROR:` line from Godot fails the render, as does a nonzero exit, a skipped draw or a wrong frame count. Any refusal exits 2 with `invalid:`. SIGTERM stops Godot and removes the temporary directory.
 - Ellipses are 128-sided polygons, and edge pixels differ from the point-sampled reference. Compare poses, owners, order and interior colors across backends. Compare hashes only within one backend and identity.
 - Godot stores 2D transforms in 32-bit floats. Poses agree with Director's double-precision evaluator to well below a pixel at 1080p.
 - The stage viewport is sized independently of the window. The adapter checks every PNG's size.
