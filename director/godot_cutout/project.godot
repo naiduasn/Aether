@@ -1,0 +1,35 @@
+; Aether cartoon cutout adapter (director/cartoon_godot.md). Trusted, installed with the engine; renders data only.
+config_version=5
+
+[application]
+
+config/name="Aether cutout"
+run/main_scene="res://main.tscn"
+run/disable_stdout=false
+config/use_custom_user_dir=true
+config/custom_user_dir_name="aether_cutout"
+
+[debug]
+
+file_logging/enable_file_logging=false
+file_logging/enable_file_logging.pc=false
+gdscript/warnings/enable=false
+
+[display]
+
+window/size/borderless=true
+window/size/always_on_top=true
+window/size/no_focus=true
+window/stretch/mode="viewport"
+window/vsync/vsync_mode=0
+window/energy_saving/keep_screen_on=false
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+2d/snap/snap_2d_transforms_to_pixel=false
+2d/snap/snap_2d_vertices_to_pixel=false
+anti_aliasing/quality/msaa_2d=0
+environment/defaults/default_clear_color=Color(0, 0, 0, 1)
+textures/canvas_textures/default_texture_filter=0

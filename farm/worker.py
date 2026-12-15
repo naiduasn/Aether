@@ -92,6 +92,7 @@ def main():
             gpu_benchmark_long="1",
             gpu_benchmark_scale="1",
             gpu_benchmark_film="1",
+            gpu_benchmark_film_8="1",
             benchmark_cleanup="1",
         )
         if not args.once:

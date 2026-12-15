@@ -132,18 +132,23 @@ def verify_report(folder, *, operation):
     check(total <= seconds(load(folder / "timing.json")["total"]), "invalid worker time")
 
 
-def verify_winner(folder, raw):
+def verify_film(folder, raw, processes=4):
     comparison = json.loads(raw)
-    winner = min(
-        (trial["mode"] for trial in comparison["trials"]),
-        key=lambda mode: comparison["summary"][mode]["median_s"],
-    )
-    info = load(folder / "render.json")["benchmark"]
+    mode = f"p{processes}"
+    render = load(folder / "render.json")
+    info = render["benchmark"]
     check(
-        info["comparison_sha256"] == hashlib.sha256(raw).hexdigest() and info["mode"] == winner,
-        "film does not match winning benchmark",
+        info["comparison_sha256"] == hashlib.sha256(raw).hexdigest()
+        and info["mode"] == mode
+        and mode in comparison["summary"],
+        "film does not match requested benchmark mode",
     )
-    control = [r for chunk in comparison["trials"][0]["chunks"] for r in chunk["rows"]]
+    chunks = comparison["trials"][0]["chunks"]
+    check(
+        all(chunk["spec"]["shared"] == render["shared"] for chunk in chunks),
+        "film renderer or inputs differ from benchmark",
+    )
+    control = [r for chunk in chunks for r in chunk["rows"]]
     film = [json.loads(line) for line in (folder / "ready.jsonl").read_bytes().splitlines()]
     sample = [r for r in film if any(a <= r["frame"] < b for a, b in LONG)]
     for a, b in zip(control, sample, strict=True):

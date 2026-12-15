@@ -112,13 +112,14 @@ def migrate(db, root, blobs):
         )
 
 
-def benchmark_ready(status, operation):
+def benchmark_ready(status, operation, film_processes=None):
     report = status["report"]
     return (
         not status["blocked"]["production"]
         and report["power"] == "ac"
         and report["free"] >= GPU_DISK[operation] * 1024**3
         and report["tools"].get("gpu_" + operation.replace("-", "_")) == "1"
+        and (film_processes != 8 or report["tools"].get("gpu_benchmark_film_8") == "1")
     )
 
 
@@ -350,20 +351,35 @@ def install(api, registry):
                     "worker unavailable",
                 )
                 if spec.operation == "benchmark-film":
+                    if spec.film_processes is None:
+                        spec.film_processes = 4
                     source = db.execute(
                         "SELECT spec FROM jobs WHERE id=? AND worker=? AND state='published'",
                         (spec.project, spec.worker),
                     ).fetchone()
+                    comparison = json.loads(source["spec"]) if source else {}
+                    # A scaling report may predate film support. The worker checks
+                    # the renderer identity and the serial hashes for its windows.
                     require(
-                        source
-                        and json.loads(source["spec"])["operation"] == "benchmark-long"
-                        and json.loads(source["spec"])["engine"] == spec.engine,
+                        comparison.get("operation") == "benchmark-scale"
+                        or (
+                            comparison.get("operation") == "benchmark-long"
+                            and comparison["engine"] == spec.engine
+                        ),
                         409,
-                        "need a published long benchmark on this worker and revision",
+                        "need a published scaling or same-revision long benchmark on this worker",
                     )
+                    if spec.film_processes == 8:
+                        require(
+                            comparison["operation"] == "benchmark-scale",
+                            409,
+                            "eight processes require a published scaling comparison",
+                        )
                 if spec.operation in GPU_DISK:
                     require(
-                        benchmark_ready(registry.workers(spec.worker)[0], spec.operation),
+                        benchmark_ready(
+                            registry.workers(spec.worker)[0], spec.operation, spec.film_processes
+                        ),
                         409,
                         f"need online {spec.operation} support, AC, production tools and {GPU_DISK[spec.operation]} GiB free",
                     )
@@ -505,7 +521,7 @@ def install(api, registry):
                 spec = json.loads(row["spec"])
                 if spec["operation"] in GPU_DISK and (
                     request.headers.get("gpu-" + spec["operation"]) != "1"
-                    or not benchmark_ready(status, spec["operation"])
+                    or not benchmark_ready(status, spec["operation"], spec.get("film_processes"))
                 ):
                     continue
                 profile = (
@@ -658,9 +674,9 @@ def install(api, registry):
                 )
                 verify(folder, spec, {k: v["sha256"] for k, v in files.items()})
                 if ref:
-                    from .benchmark import verify_winner
+                    from .benchmark import verify_film
 
-                    verify_winner(folder, (blobs / ref).read_bytes())
+                    verify_film(folder, (blobs / ref).read_bytes(), spec.get("film_processes", 4))
                 if spec["operation"] not in BENCHMARKS:
                     decode(folder, spec)
         except (

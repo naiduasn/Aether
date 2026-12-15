@@ -69,6 +69,46 @@ def trial(root, windows, processes, flights):
 
 
 class LongRun(unittest.TestCase):
+    def test_film_defaults_to_four_and_accepts_eight(self):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(benchmark, "trial", trial),
+        ):
+            root = Path(tmp)
+            longrun.compare(root / "comparison", scale=True)
+            report = root / "comparison" / "comparison.json"
+            shared = json.loads(report.read_bytes())["trials"][0]["chunks"][0]["spec"][
+                "shared"
+            ]
+            output = root / "film"
+            job = {"range": [0, 1440]}
+            with (
+                patch.object(longrun.recovery, "plan", return_value=job),
+                patch.object(
+                    longrun.recovery, "manifest", return_value={"shared": shared}
+                ),
+                patch.object(
+                    longrun.recovery.Timeouts, "identity", return_value="other"
+                ) as identity,
+                patch.object(
+                    benchmark, "trial", side_effect=ValueError("end fixture")
+                ) as render,
+            ):
+                with self.assertRaisesRegex(
+                    ValueError, "renderer or render inputs differ"
+                ):
+                    longrun.film(output, report)
+                render.assert_not_called()
+
+                identity.return_value = "fixture"
+                with self.assertRaisesRegex(ValueError, "end fixture"):
+                    longrun.film(output, report)
+                render.assert_called_once_with(output, [[0, 1440]], 4, 0)
+                render.reset_mock()
+                with self.assertRaisesRegex(ValueError, "end fixture"):
+                    longrun.film(output, report, processes=8)
+                render.assert_called_once_with(output, [[0, 1440]], 8, 0)
+
     def test_matrix(self):
         for op in ("benchmark-long", "benchmark-scale"):
             with self.subTest(operation=op):
