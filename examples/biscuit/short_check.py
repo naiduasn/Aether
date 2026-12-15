@@ -341,11 +341,12 @@ def report(scratch, library, head):
     # Picture: cuts against in-shot steps, decoded from the fetched directed movie.
     video = decode_video(remote / "directed" / "movie.mp4")
     diff = np.abs(np.diff(video, axis=0)).mean(axis=(1, 2, 3))  # diff[i] is frame i -> i + 1
-    other = np.delete(diff, [c - 1 for c in CUTS])
+    inside = np.delete(np.arange(len(diff)), [c - 1 for c in CUTS])
+    other = diff[inside]
     check("cuts: every cut is a larger picture change than 99% of in-shot steps",
           min(diff[c - 1] for c in CUTS) > np.percentile(other, 99),
           dict(cuts={c: round(float(diff[c - 1]), 1) for c in CUTS}, in_shot_p99=round(float(np.percentile(other, 99)), 1),
-               in_shot_max=round(float(other.max()), 1), in_shot_max_frame=int(other.argmax())))
+               in_shot_max=round(float(other.max()), 1), in_shot_max_frame=int(inside[other.argmax()])))
     facts = dict(timings={k: runs[k] for k in keys}, identities=dict(worker="worker-03", worker_revision=tools["worker_revision"],
                                                                       thorvg=tools["cartoon_thorvg"], engine=head))
     failures = sum(not c["ok"] for c in checks)
