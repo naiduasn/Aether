@@ -186,6 +186,45 @@ class CartoonInputs(unittest.TestCase):
                 self.pin(altered, "props/biscuit/1.svg", svg)
                 self.validate(spec, altered)
 
+    def test_rejects_svg_check_bypasses(self):
+        """Encodings, escapes, trailing text, animation and image-set() found by the e2e review."""
+        svg = '<svg xmlns="http://www.w3.org/2000/svg">{}</svg>'
+        for label, data, error in (
+            (
+                "utf-16 dtd",
+                ('<!DOCTYPE svg [<!ENTITY x "y">]>' + svg.format("")).encode("utf-16"),
+                "UTF-8",
+            ),
+            (
+                "utf-16 pi",
+                ('<?xml-stylesheet href="https://e/x.css"?>' + svg.format("")).encode("utf-16"),
+                "UTF-8",
+            ),
+            ("css escape", svg.format('<rect style="fill:u\\72l(https://e)"/>').encode(), "escape"),
+            ("tail", svg.format('<g><title/>@import "https://e";</g>').encode(), "external"),
+            ("smil", svg.format('<set attributeName="href" to="https://e"/>').encode(), "<set>"),
+            ("style element", svg.format("<style>rect{}</style>").encode(), "<style>"),
+            (
+                "image-set",
+                svg.format("<rect style=\"fill:image-set('https://e' 1x)\"/>").encode(),
+                "external",
+            ),
+            (
+                "latin-1",
+                ('<?xml version="1.0" encoding="latin-1"?>' + svg.format("")).encode(),
+                "non-UTF-8",
+            ),
+        ):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, error):
+                render.check_svg(data, label)
+        render.check_svg(
+            (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                + svg.format('<path d="M0 0L1 1" style="fill:url(#g)"/><use href="#a"/>')
+            ).encode(),
+            "static",
+        )
+
     def test_rejects_invalid_or_misplaced_wav(self):
         spec, files = snapshot()
         for rel, data, error in (

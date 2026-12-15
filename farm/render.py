@@ -116,19 +116,45 @@ def check_wav(data, label):
 
 
 SVG = "{http://www.w3.org/2000/svg}"
-EXTERNAL = re.compile(r"url\(\s*(?!['\"]?\s*#)|@import|javascript:", re.IGNORECASE)
+# Inside a value or text: any url() outside the file, CSS at-rules, image-set(), schemes and links.
+EXTERNAL = re.compile(r"url\(\s*(?!['\"]?\s*#)|@|image-set|javascript:|://", re.IGNORECASE)
+# Stylesheets and SMIL animation can rewrite attributes after parsing, so neither is static artwork.
+ACTIVE = {
+    "script",
+    "foreignObject",
+    "iframe",
+    "embed",
+    "object",
+    "style",
+    "set",
+    "animate",
+    "animateMotion",
+    "animateTransform",
+    "animateColor",
+    "discard",
+    "handler",
+    "listener",
+}
 
 
 def check_svg(data, label):
-    """Static, self-contained SVG: no DTD, entities, scripts, events or references outside the file."""
+    """Static, self-contained UTF-8 SVG: no DTD, entities, scripts, styles, animation or outside refs."""
     import xml.etree.ElementTree as ET
 
-    head = data.lstrip()
-    lowered = data.lower()
-    check(b"<!doctype" not in lowered and b"<!entity" not in lowered, f"{label}: DTD or entity")
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{label}: SVG must be UTF-8") from None
+    # A backslash is a CSS or XML escape. Static artwork never needs one, and it hides the checks.
+    check("\x00" not in text and "\\" not in text, f"{label}: NUL or escape")
+    lowered = text.lower()
+    check("<!doctype" not in lowered and "<!entity" not in lowered, f"{label}: DTD or entity")
+    declared = re.match(r"\s*<\?xml\s[^?]*\?>", text)
+    encoding = declared and re.search(r"encoding\s*=\s*[\"']([^\"']*)", declared[0])
     check(
-        lowered.count(b"<?") == (1 if head.lower().startswith(b"<?xml ") else 0),
-        f"{label}: processing instruction",
+        lowered.count("<?") == (1 if declared else 0)
+        and (not encoding or encoding[1].lower() == "utf-8"),
+        f"{label}: processing instruction or non-UTF-8 declaration",
     )
     try:
         root = ET.fromstring(data)
@@ -136,16 +162,14 @@ def check_svg(data, label):
         raise ValueError(f"{label}: damaged SVG ({exc})") from None
     check(root.tag == SVG + "svg", f"{label}: expected an svg root")
     for node in root.iter():
-        tag = node.tag.rsplit("}", 1)[-1] if isinstance(node.tag, str) else ""
         check(
             isinstance(node.tag, str) and node.tag.startswith(SVG),
             f"{label}: element outside the SVG namespace",
         )
-        check(
-            tag not in ("script", "foreignObject", "iframe", "embed", "object"),
-            f"{label}: <{tag}> not allowed",
-        )
-        check(not EXTERNAL.search(node.text or ""), f"{label}: external reference in <{tag}>")
+        tag = node.tag.removeprefix(SVG)
+        check(tag not in ACTIVE, f"{label}: <{tag}> not allowed")
+        for words in (node.text, node.tail):
+            check(not EXTERNAL.search(words or ""), f"{label}: external reference near <{tag}>")
         for key, value in node.attrib.items():
             local = key.rsplit("}", 1)[-1]
             check(not local.lower().startswith("on"), f"{label}: event handler {local}")
