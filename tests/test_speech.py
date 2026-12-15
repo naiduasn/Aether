@@ -167,6 +167,14 @@ class Overrides(unittest.TestCase):
             out = run("cues", LIB, path, "milo_reply_01").stdout.split("\n")
             self.assertIn(f"{at} {at // STEP} E override", out)
             cartoon.prepare(LIB, load(path), 320, 180)
+            for bad in ([], {"milo_reply_01": {"audio_sha256": "x", "cues_sha256": "y", "set": [5]}}):
+                project = load(FIXTURE / "speech.json")
+                project["mouth_overrides"] = bad
+                path.write_text(json.dumps(project))
+                for args in (("cues",), ("override", at, "A")):
+                    out = run(args[0], LIB, path, "milo_reply_01", *args[1:])
+                    self.assertEqual(out.returncode, 2, out.stderr)
+                    self.assertTrue(out.stderr.startswith("invalid:"), out.stderr)
 
 
 @unittest.skipUnless(os.environ.get("AETHER_RHUBARB"), "set AETHER_RHUBARB to a Rhubarb 1.14.0 executable")

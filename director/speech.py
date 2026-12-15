@@ -227,7 +227,7 @@ def main(argv=None):
             tmp = a.project.with_suffix(".override-tmp")
             tmp.write_text(json.dumps(project, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             os.replace(tmp, a.project)
-    except (ValueError, KeyError, OSError) as e:
+    except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:  # malformed project JSON included
         print(f"invalid: {e}", file=sys.stderr)
         return 2
     return 0
