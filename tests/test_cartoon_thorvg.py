@@ -8,7 +8,9 @@ Runtime tests skip, and say so, when no verified runtime is installed. AETHER_TH
 into a failure on workers that must have it.
 """
 
+from contextlib import redirect_stderr
 from hashlib import sha256
+import io
 import json
 import os
 from pathlib import Path
@@ -16,6 +18,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -479,6 +482,69 @@ class SvgLimits(unittest.TestCase):
         ]:
             with self.subTest(data=data[:60]), self.assertRaisesRegex(ValueError, why):
                 tv.svg(data)
+
+
+class InstallRepair(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.dict(os.environ, AETHER_THORVG_HOME=str(self.tmp / "cache")))
+        self.archive = self.tmp / "thorvg.tar.gz"
+        license_file = self.tmp / "LICENSE"
+        license_file.write_text("ThorVG test license")
+        with tarfile.open(self.archive, "w:gz") as archive:
+            archive.add(license_file, arcname=f"thorvg-{tv.THORVG}/LICENSE")
+        self.enterContext(mock.patch.object(tv, "TARBALL_SHA256", tv.file_sha(self.archive)))
+        self.enterContext(mock.patch.object(tv.urllib.request, "urlopen", side_effect=AssertionError("network access")))
+        self.enterContext(redirect_stderr(io.StringIO()))
+        self.run_command = self.enterContext(mock.patch.object(tv.subprocess, "run", side_effect=self.build_command))
+        self.root = tv.home()
+        self.root.mkdir(parents=True)
+        self.record = self.root / "build.json"
+        self.record.write_text("broken build record")
+
+    def build_command(self, args, **kwargs):
+        if "-o" in args:
+            Path(args[-1]).write_bytes(b"built adapter")
+        stdout = f"thorvg {tv.THORVG}" if args[-1] == "probe" else "test compiler"
+        return subprocess.CompletedProcess(args, 0, stdout=stdout)
+
+    def backups(self):
+        return list(self.root.parent.glob(f"{self.root.name}.broken-*"))
+
+    def test_corrupt_install_is_moved_aside_and_rebuilt(self):
+        self.assertEqual(tv.install(self.archive), self.root)
+        backups = self.backups()
+        self.assertEqual(len(backups), 1)
+        self.assertEqual((backups[0] / "build.json").read_text(), "broken build record")
+        self.assertEqual((self.root / tv.BINARY).read_bytes(), b"built adapter")
+        self.assertEqual(self.run_command.call_args.args[0], [str(self.root / tv.BINARY), "probe"])
+
+    def test_valid_install_returns_without_building(self):
+        with mock.patch.object(tv, "runtime", return_value=(self.root / tv.BINARY, {})) as runtime:
+            self.assertEqual(tv.install(), self.root)
+        runtime.assert_called_once_with()
+        self.run_command.assert_not_called()
+        self.assertEqual(self.backups(), [])
+
+    def test_failed_build_preserves_original_folder(self):
+        self.run_command.side_effect = subprocess.CalledProcessError(1, "venv")
+        with self.assertRaises(subprocess.CalledProcessError):
+            tv.install(self.archive)
+        self.run_command.assert_called_once()
+        self.assertEqual(self.record.read_text(), "broken build record")
+        self.assertEqual(self.backups(), [])
+
+    def test_new_build_failing_its_probe_is_never_swapped_in(self):
+        def bad_probe(args, **kwargs):
+            done = self.build_command(args, **kwargs)
+            if args[-1] == "probe" and f"/runtime/{tv.BINARY}" in args[0]:
+                done.stdout = "garbage"  # the staged build, before it would replace the old folder
+            return done
+        self.run_command.side_effect = bad_probe
+        with self.assertRaises(tv.Unavailable):
+            tv.install(self.archive)
+        self.assertEqual(self.record.read_text(), "broken build record")
+        self.assertEqual(self.backups(), [])
 
 
 if __name__ == "__main__":

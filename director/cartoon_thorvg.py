@@ -22,6 +22,7 @@ import subprocess
 import sys
 import tarfile
 import threading
+import time
 from tempfile import TemporaryDirectory
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -94,9 +95,12 @@ def identity():
 def install(tarball=None):
     """Build ThorVG from the pinned tarball and link the adapter. Network is used only when TARBALL is omitted."""
     root = home()
-    if root.exists():
-        runtime()
-        return root
+    if root.exists() or root.is_symlink():
+        try:
+            runtime()
+            return root
+        except Unavailable as e:  # damaged or partial: rebuild, keeping the old folder aside for inspection
+            print(f"rebuilding: {e}", file=sys.stderr)
     root.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix=f".{root.name}.", dir=root.parent) as tmp:
         tmp = Path(tmp)
@@ -129,6 +133,11 @@ def install(tarball=None):
             build_key=build_key(), thorvg=THORVG, tarball_sha256=TARBALL_SHA256, tools=TOOLS, meson=MESON,
             cxxflags=CXXFLAGS, compiler=compiler.splitlines()[0], machine=platform.machine(),
             adapter_sha256=file_sha(SOURCE), binary_sha256=file_sha(stage / BINARY)), indent=1, sort_keys=True))
+        probe = subprocess.run([str(stage / BINARY), "probe"], capture_output=True, text=True, timeout=30)
+        if probe.returncode or probe.stdout.strip() != f"thorvg {THORVG}":  # never swap in a build that fails
+            raise Unavailable(f"new build answered {probe.stdout.strip()!r}, expected thorvg {THORVG}")
+        if root.exists() or root.is_symlink():
+            root.rename(root.with_name(f"{root.name}.broken-{time.strftime('%Y%m%d%H%M%S')}-{os.getpid()}"))
         stage.rename(root)
     runtime()
     return root

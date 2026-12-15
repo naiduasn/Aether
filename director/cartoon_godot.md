@@ -22,12 +22,14 @@ The project uses the Compatibility renderer, no MSAA, no polygon antialiasing an
 
 The pin is Godot **4.7.1.stable.official.a13da4feb**. The binary inside `Godot.app/Contents/MacOS/Godot` must have SHA-256 `ecc8da2d60100102cfca6e833d3860d7436b46ae062fa072ce89a6c95d664a3f`. This is the official macOS universal build, as shipped in `Godot_v4.7.1-stable_macos.universal.zip` on the [Godot release page](https://github.com/godotengine/godot/releases/tag/4.7.1-stable). Godot is MIT-licensed. The app bundle carries its own license and third-party notices. Aether does not redistribute it.
 
+On a Farm worker, `zsh Prepare-Aether-Worker.command --cartoon` does all of this and checks the app signature too. See [Farm cartoon jobs](../farm/README.md#cartoon-jobs-aether-13--f4). By hand:
+
 ```sh
 # Once per worker account, on its internal disk. No editor run and no project import are needed.
 mkdir -p ~/Applications/aether && cd ~/Applications/aether
 curl -LO https://github.com/godotengine/godot/releases/download/4.7.1-stable/Godot_v4.7.1-stable_macos.universal.zip
-unzip -q Godot_v4.7.1-stable_macos.universal.zip && mv Godot.app Godot-4.7.1.app
-export AETHER_GODOT=~/Applications/aether/Godot-4.7.1.app/Contents/MacOS/Godot   # or put the pinned godot on PATH
+ditto -xk --noqtn Godot_v4.7.1-stable_macos.universal.zip . && mv Godot.app Godot-4.7.1.app
+# Found automatically at this path. AETHER_GODOT overrides it; godot on PATH is used only when it is absent.
 
 # From the repository root, in the Resonance environment
 export PYTHONPATH="$PWD:$PWD/resonance/src"

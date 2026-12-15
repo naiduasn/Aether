@@ -30,6 +30,10 @@ The command pins the current Aether main commit. A pending request appears under
 
 The worker writes the local `.active-worker` marker atomically after a successful heartbeat. Subsequent launches use that release. A failed fetch, changed main or failed preflight leaves the current process running. Check `report.tools.upgrade_error` and reissue the command after resolving the problem. To restore the bundled launcher after a bad release, stop the worker and reinstall the known-good ZIP. The installer resets the marker. Retained release directories contain code only. Changes to the bootstrap launcher, module inventory or prerequisites may need another installer.
 
+## Cartoon tools after an update
+
+A code update never installs binaries, changes launchers or sets environment variables. After `upgrade-worker` reports the new SHA, the render worker fast-forwards its engine checkout at each start before it advertises cartoon backends, so identities follow main. Installing or repairing Godot and ThorVG is a separate, one-time console step: stop the idle worker, run `zsh "$w/.worker-$(cat "$w/.active-worker")/Prepare-Aether-Worker.command" --cartoon` from Terminal in the logged-in GUI session (use `$w/Prepare-Aether-Worker.command` when there is no marker), then restart from Finder. Repeat it after main changes `director/cartoon_thorvg.cpp`, or when `farmctl workers --json` stops listing a `cartoon_*` backend. Older releases reject `--cartoon` with a usage message. See [Cartoon jobs](README.md#cartoon-jobs-aether-13--f4) for the display checklist and rollback.
+
 ## Remote benchmark
 
 ```sh

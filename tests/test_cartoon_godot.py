@@ -7,6 +7,7 @@
 from bisect import bisect_right
 from contextlib import redirect_stderr, redirect_stdout
 from copy import deepcopy
+from hashlib import sha256
 import io
 import json
 import math
@@ -234,6 +235,62 @@ class GodotRuntime(BiscuitFixture):
 
     def test_probe_reports_pinned_version(self):
         self.assertEqual(cartoon_godot.probe()["version"], cartoon_godot.GODOT_VERSION)
+
+
+class RuntimeSelection(unittest.TestCase):
+    def setUp(self):
+        home = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.managed = home / "Applications/aether/Godot-4.7.1.app/Contents/MacOS/Godot"
+        self.on_path = home / "bin/godot"
+        self.override = home / "override"
+        self.enterContext(patch.dict(os.environ, HOME=str(home), PATH=str(self.on_path.parent)))
+        os.environ.pop("AETHER_GODOT", None)
+        self.binary = b"pinned Godot fixture"
+        self.enterContext(patch.object(cartoon_godot, "GODOT_SHA256", sha256(self.binary).hexdigest()))
+
+    def write_binary(self, path, data=None):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(self.binary if data is None else data)
+        path.chmod(0o700)
+
+    def test_managed_binary_wins_over_path(self):
+        self.write_binary(self.managed)
+        self.write_binary(self.on_path)
+        self.assertEqual(cartoon_godot.runtime(), self.managed)
+
+    def test_override_wins_over_managed_binary(self):
+        self.write_binary(self.managed)
+        self.write_binary(self.override)
+        with patch.dict(os.environ, AETHER_GODOT=str(self.override)):
+            self.assertEqual(cartoon_godot.runtime(), self.override)
+
+    def test_wrong_managed_hash_is_refused_even_with_pinned_binary_on_path(self):
+        self.write_binary(self.managed, b"wrong Godot binary")
+        self.write_binary(self.on_path)
+        with self.assertRaisesRegex(ValueError, "is not the pinned Godot"):
+            cartoon_godot.runtime()
+
+    def test_incomplete_managed_bundle_blocks_path_fallback(self):
+        self.write_binary(self.on_path)
+        self.managed.parent.mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "not a Godot binary"):
+            cartoon_godot.runtime()
+        self.write_binary(self.managed)
+        self.managed.chmod(0o600)
+        with self.assertRaisesRegex(ValueError, "not executable"):
+            cartoon_godot.runtime()
+
+    def test_broken_bundle_link_blocks_path_fallback(self):
+        self.write_binary(self.on_path)
+        bundle = cartoon_godot.app()
+        bundle.parent.mkdir(parents=True)
+        bundle.symlink_to("missing.app")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            cartoon_godot.runtime()
+
+    def test_absent_managed_bundle_falls_back_to_path(self):
+        self.write_binary(self.on_path)
+        self.assertEqual(cartoon_godot.runtime(), self.on_path)
 
 
 if __name__ == "__main__":

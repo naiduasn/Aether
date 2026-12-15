@@ -4,6 +4,7 @@ import argparse
 import io
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 import wave
@@ -480,3 +481,86 @@ class CartoonResults(unittest.TestCase):
                                 bundle.verify(folder, job)
                         else:
                             bundle.verify(folder, job)
+
+
+class CartoonBackendDiscovery(unittest.TestCase):
+    python = "worker-python"
+    engine = Path("engine")
+
+    def setUp(self):
+        self.discovery = [self.python, "-B", "-m", "director.cartoon_backend", "available"]
+        self.probe = [self.python, "-B", "-m", "director.cartoon_godot", "probe"]
+        self.discovered = {"synthetic": IDENTITY, "thorvg": OTHER_IDENTITY}
+        self.advertised = {"cartoon_synthetic": IDENTITY, "cartoon_thorvg": OTHER_IDENTITY}
+
+    def test_failed_or_timed_out_probe_drops_only_godot(self):
+        shown = subprocess.CompletedProcess(
+            self.discovery, 0, json.dumps(self.discovered | {"godot": IDENTITY})
+        )
+        for error in (
+            subprocess.CalledProcessError(1, self.probe),
+            subprocess.TimeoutExpired(self.probe, 300),
+            OSError("probe could not start"),
+        ):
+            with (
+                self.subTest(error=type(error).__name__),
+                patch.object(render.subprocess, "run", side_effect=[shown, error]) as run,
+            ):
+                self.assertEqual(render.backends(self.python, self.engine), self.advertised)
+                self.assertEqual(
+                    [call.args[0] for call in run.call_args_list], [self.discovery, self.probe]
+                )
+
+    def test_successful_probe_keeps_godot(self):
+        shown = subprocess.CompletedProcess(
+            self.discovery, 0, json.dumps(self.discovered | {"godot": IDENTITY})
+        )
+        with patch.object(
+            render.subprocess,
+            "run",
+            side_effect=[shown, subprocess.CompletedProcess(self.probe, 0)],
+        ) as run:
+            self.assertEqual(
+                render.backends(self.python, self.engine),
+                self.advertised | {"cartoon_godot": IDENTITY},
+            )
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list], [self.discovery, self.probe]
+        )
+        self.assertEqual(run.call_args.kwargs["cwd"], self.engine)
+        self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_no_probe_when_godot_is_absent(self):
+        shown = subprocess.CompletedProcess(self.discovery, 0, json.dumps(self.discovered))
+        with patch.object(render.subprocess, "run", return_value=shown) as run:
+            self.assertEqual(render.backends(self.python, self.engine), self.advertised)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0], self.discovery)
+
+
+class EngineStartupRefresh(unittest.TestCase):
+    def test_success_passes_refresh_flag_and_engine(self):
+        engine = Path("engine with spaces")
+        with patch.object(
+            render.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)
+        ) as run:
+            self.assertIsNone(render.refresh_engine(engine))
+        run.assert_called_once()
+        shell, script, flag = run.call_args.args[0]
+        self.assertEqual(
+            (shell, script.name, flag),
+            ("/bin/zsh", "Prepare-Aether-Worker.command", "--refresh-engine"),
+        )
+        self.assertEqual(run.call_args.kwargs["env"]["AETHER_ENGINE"], str(engine))
+        self.assertEqual(run.call_args.kwargs["timeout"], 300)
+        self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_nonzero_exit_returns_command_error(self):
+        error = subprocess.CalledProcessError(1, "prepare", stderr="engine checkout\n is dirty\n")
+        with patch.object(render.subprocess, "run", side_effect=error):
+            self.assertEqual(render.refresh_engine(Path("engine")), "engine checkout is dirty")
+
+    def test_timeout_returns_command_error(self):
+        error = subprocess.TimeoutExpired("prepare", 300)
+        with patch.object(render.subprocess, "run", side_effect=error):
+            self.assertIn("timed out", render.refresh_engine(Path("engine")))
