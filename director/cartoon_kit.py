@@ -5,6 +5,7 @@ Builds on cartoon_art (#59). Writes only plain F0 Library JSON. Never used by a 
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -53,7 +54,9 @@ def write(root, ref, item):
             raise ValueError(f"{ref} already exists with different bytes; versions are immutable, bump the version")
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(data)
+    tmp = dest.with_name(f".{dest.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, dest)  # an interrupted run never leaves a partial version behind
     return dest
 
 
@@ -92,7 +95,7 @@ def layout(root, spec):
         item = cartoon.figure(cartoon.parse(data, rel), rel)
         if item["kind"] != "set" or "stage" in item["parts"]:
             raise ValueError(f"{rel}: expected a set piece")
-        sources.append(f"{p['ref']} sha256 {sha256(data).hexdigest()}")
+        sources.append(f"{p['ref']} sha256 {sha256(data).hexdigest()} ({item['rights']['note']})")
         rights.append(item["rights"])
         rename = {}
         for layer, part in item["parts"].items():
@@ -187,7 +190,7 @@ def main():
             item = cartoon.figure(cartoon.parse((args.library / cartoon.item_path(ref)[1]).read_bytes(), ref), ref)
         json.dump(dict(ref=ref, **anchors(item)), sys.stdout, indent=1)
         print()
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, KeyError, TypeError) as e:
         parser.error(str(e))
 
 
