@@ -1,0 +1,2005 @@
+{
+ "dialogue": [
+  {
+   "speaker": "juniper",
+   "clip": "juniper_cake",
+   "at": "cake",
+   "end": 192,
+   "gain_db": 4,
+   "pan": 0.15
+  },
+  {
+   "speaker": "milo",
+   "clip": "milo_tea_cake",
+   "at": "tea_cake",
+   "end": "droop",
+   "pan": -0.15
+  },
+  {
+   "speaker": "milo",
+   "clip": "milo_one_left",
+   "at": "one_left",
+   "end": 330,
+   "pan": -0.15
+  },
+  {
+   "speaker": "juniper",
+   "clip": "juniper_couldnt",
+   "at": "couldnt",
+   "end": "insist",
+   "gain_db": 5,
+   "pan": 0.15
+  },
+  {
+   "speaker": "juniper",
+   "clip": "juniper_oh_no",
+   "at": "oh_no",
+   "end": 900,
+   "gain_db": 3,
+   "pan": 0.15
+  },
+  {
+   "speaker": "juniper",
+   "clip": "juniper_look_happy",
+   "at": "look_happy",
+   "end": 1114,
+   "gain_db": 6,
+   "pan": 0.15
+  },
+  {
+   "speaker": "milo",
+   "clip": "milo_hungry",
+   "at": "hungry",
+   "end": 1400,
+   "pan": -0.15
+  },
+  {
+   "speaker": "juniper",
+   "clip": "juniper_so_glad",
+   "at": "so_glad",
+   "end": 1440,
+   "gain_db": 5,
+   "pan": 0.15
+  }
+ ],
+ "sounds": [
+  {
+   "id": "bakery_room",
+   "generator": "wind",
+   "at": 0,
+   "frames": 624,
+   "seed": 1,
+   "args": {
+    "seconds": 26,
+    "intensity": 0.03
+   },
+   "gain_db": -34,
+   "pan": 0,
+   "stem": "ambience"
+  },
+  {
+   "id": "terrace_air",
+   "generator": "wind",
+   "at": "cut_terrace",
+   "frames": 816,
+   "seed": 2,
+   "args": {
+    "seconds": 34,
+    "intensity": 0.14
+   },
+   "gain_db": -27,
+   "pan": 0,
+   "stem": "ambience"
+  },
+  {
+   "id": "shop_bell",
+   "generator": "tune",
+   "at": "bell",
+   "frames": 48,
+   "seed": 3,
+   "stem": "effects",
+   "gain_db": -12,
+   "pan": -0.5,
+   "args": {
+    "seconds": 2,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0,
+      93,
+      0.6,
+      0.7
+     ],
+     [
+      0.14,
+      88,
+      0.9,
+      0.55
+     ],
+     [
+      0.32,
+      93,
+      0.6,
+      0.3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "milo_b_step_0",
+   "generator": "impact",
+   "at": "m_step_1",
+   "frames": 8,
+   "seed": 4,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.6
+  },
+  {
+   "id": "milo_b_step_1",
+   "generator": "impact",
+   "at": "m_step_2",
+   "frames": 8,
+   "seed": 5,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.52
+  },
+  {
+   "id": "milo_b_step_2",
+   "generator": "impact",
+   "at": "m_step_3",
+   "frames": 8,
+   "seed": 6,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.43999999999999995
+  },
+  {
+   "id": "milo_b_step_3",
+   "generator": "impact",
+   "at": "m_step_4",
+   "frames": 8,
+   "seed": 7,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.36
+  },
+  {
+   "id": "milo_b_step_4",
+   "generator": "impact",
+   "at": "m_step_5",
+   "frames": 8,
+   "seed": 8,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.27999999999999997
+  },
+  {
+   "id": "milo_b_step_5",
+   "generator": "impact",
+   "at": "milo_stop",
+   "frames": 8,
+   "seed": 9,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 1.0
+   },
+   "gain_db": -11,
+   "pan": -0.19999999999999996
+  },
+  {
+   "id": "juniper_b_stop",
+   "generator": "impact",
+   "at": "juniper_stop",
+   "frames": 8,
+   "seed": 10,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.18,
+    "size": 1.0
+   },
+   "gain_db": -16,
+   "pan": 0.3
+  },
+  {
+   "id": "plate_lift",
+   "generator": "impact",
+   "at": "lift_plate",
+   "frames": 6,
+   "seed": 11,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.3,
+    "size": 0.5
+   },
+   "gain_db": -14,
+   "pan": 0.2
+  },
+  {
+   "id": "plate_set",
+   "generator": "impact",
+   "at": "plate_down",
+   "frames": 6,
+   "seed": 12,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.45,
+    "size": 0.5
+   },
+   "gain_db": -11,
+   "pan": 0.2
+  },
+  {
+   "id": "muffin_lift",
+   "generator": "impact",
+   "at": "muffin_up",
+   "frames": 6,
+   "seed": 13,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.6
+   },
+   "gain_db": -16,
+   "pan": 0.0
+  },
+  {
+   "id": "handoff_bakery",
+   "generator": "impact",
+   "at": "transfer_b",
+   "frames": 6,
+   "seed": 14,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 0.6
+   },
+   "gain_db": -15,
+   "pan": 0.0
+  },
+  {
+   "id": "plate_lift_2",
+   "generator": "impact",
+   "at": "plate_up",
+   "frames": 6,
+   "seed": 15,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.3,
+    "size": 0.5
+   },
+   "gain_db": -14,
+   "pan": 0.2
+  },
+  {
+   "id": "milo_t_step_0",
+   "generator": "impact",
+   "at": "mt_1",
+   "frames": 8,
+   "seed": 16,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.8
+  },
+  {
+   "id": "milo_t_step_1",
+   "generator": "impact",
+   "at": "mt_2",
+   "frames": 8,
+   "seed": 17,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.68
+  },
+  {
+   "id": "milo_t_step_2",
+   "generator": "impact",
+   "at": "mt_3",
+   "frames": 8,
+   "seed": 18,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.56
+  },
+  {
+   "id": "milo_t_step_3",
+   "generator": "impact",
+   "at": "mt_4",
+   "frames": 8,
+   "seed": 19,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.44000000000000006
+  },
+  {
+   "id": "milo_t_step_4",
+   "generator": "impact",
+   "at": "mt_5",
+   "frames": 8,
+   "seed": 20,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.32000000000000006
+  },
+  {
+   "id": "milo_t_step_5",
+   "generator": "impact",
+   "at": "milo_t_stop",
+   "frames": 8,
+   "seed": 21,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.9
+   },
+   "gain_db": -12,
+   "pan": -0.20000000000000007
+  },
+  {
+   "id": "juniper_t_step_0",
+   "generator": "impact",
+   "at": "jt_1",
+   "frames": 8,
+   "seed": 22,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.32,
+    "size": 0.9
+   },
+   "gain_db": -13,
+   "pan": 0.7
+  },
+  {
+   "id": "juniper_t_step_1",
+   "generator": "impact",
+   "at": "jt_2",
+   "frames": 8,
+   "seed": 23,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.32,
+    "size": 0.9
+   },
+   "gain_db": -13,
+   "pan": 0.5499999999999999
+  },
+  {
+   "id": "juniper_t_step_2",
+   "generator": "impact",
+   "at": "juniper_t_stop",
+   "frames": 8,
+   "seed": 24,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.32,
+    "size": 0.9
+   },
+   "gain_db": -13,
+   "pan": 0.39999999999999997
+  },
+  {
+   "id": "plate_on_table",
+   "generator": "impact",
+   "at": "plate_table",
+   "frames": 6,
+   "seed": 25,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.45,
+    "size": 0.5
+   },
+   "gain_db": -11,
+   "pan": 0.1
+  },
+  {
+   "id": "handoff_terrace",
+   "generator": "impact",
+   "at": "transfer_t",
+   "frames": 6,
+   "seed": 26,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.6
+   },
+   "gain_db": -16,
+   "pan": 0.0
+  },
+  {
+   "id": "muffin_land",
+   "generator": "impact",
+   "at": "land",
+   "frames": 8,
+   "seed": 27,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.6,
+    "size": 0.8
+   },
+   "gain_db": -3,
+   "pan": 0.0
+  },
+  {
+   "id": "muffin_bounce",
+   "generator": "impact",
+   "at": "bounce",
+   "frames": 6,
+   "seed": 28,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.3,
+    "size": 0.6
+   },
+   "gain_db": -9,
+   "pan": 0.0
+  },
+  {
+   "id": "floor_pickup",
+   "generator": "impact",
+   "at": "pickup_floor",
+   "frames": 6,
+   "seed": 29,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.6
+   },
+   "gain_db": -16,
+   "pan": 0.0
+  },
+  {
+   "id": "brush",
+   "generator": "rustle",
+   "at": "dust",
+   "frames": 14,
+   "seed": 30,
+   "args": {
+    "seconds": 0.55,
+    "intensity": 0.35
+   },
+   "gain_db": -14,
+   "pan": -0.1
+  },
+  {
+   "id": "snap",
+   "generator": "impact",
+   "at": "share",
+   "frames": 6,
+   "seed": 31,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.8,
+    "size": 0.4
+   },
+   "gain_db": -6,
+   "pan": 0.0
+  },
+  {
+   "id": "bite_juniper",
+   "generator": "impact",
+   "at": "bite_j",
+   "frames": 5,
+   "seed": 32,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.3
+   },
+   "gain_db": -16,
+   "pan": 0.2
+  },
+  {
+   "id": "bite_milo",
+   "generator": "impact",
+   "at": "bite_m",
+   "frames": 5,
+   "seed": 33,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.35,
+    "size": 0.3
+   },
+   "gain_db": -16,
+   "pan": -0.2
+  },
+  {
+   "id": "gobble",
+   "generator": "impact",
+   "at": "gobble",
+   "frames": 5,
+   "seed": 34,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.5,
+    "size": 0.35
+   },
+   "gain_db": -12,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_gobble_0",
+   "generator": "impact",
+   "at": 1218,
+   "frames": 5,
+   "seed": 35,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.22,
+    "size": 0.3
+   },
+   "gain_db": -19,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_gobble_1",
+   "generator": "impact",
+   "at": 1224,
+   "frames": 5,
+   "seed": 36,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.22,
+    "size": 0.3
+   },
+   "gain_db": -19,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_gobble_2",
+   "generator": "impact",
+   "at": 1230,
+   "frames": 5,
+   "seed": 37,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.22,
+    "size": 0.3
+   },
+   "gain_db": -19,
+   "pan": -0.2
+  },
+  {
+   "id": "set_down",
+   "generator": "impact",
+   "at": "set_down",
+   "frames": 6,
+   "seed": 38,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.28,
+    "size": 0.5
+   },
+   "gain_db": -17,
+   "pan": 0.05
+  },
+  {
+   "id": "teacake_take",
+   "generator": "impact",
+   "at": "take",
+   "frames": 6,
+   "seed": 39,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.25,
+    "size": 0.45
+   },
+   "gain_db": -15,
+   "pan": 0.05
+  },
+  {
+   "id": "bite_teacake",
+   "generator": "impact",
+   "at": "bite_t",
+   "frames": 5,
+   "seed": 40,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.4,
+    "size": 0.3
+   },
+   "gain_db": -15,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_teacake_0",
+   "generator": "impact",
+   "at": 1318,
+   "frames": 5,
+   "seed": 41,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.3
+   },
+   "gain_db": -20,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_teacake_1",
+   "generator": "impact",
+   "at": 1326,
+   "frames": 5,
+   "seed": 42,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.3
+   },
+   "gain_db": -20,
+   "pan": -0.2
+  },
+  {
+   "id": "chew_teacake_2",
+   "generator": "impact",
+   "at": 1334,
+   "frames": 5,
+   "seed": 43,
+   "args": {
+    "surface": "leaf",
+    "intensity": 0.2,
+    "size": 0.3
+   },
+   "gain_db": -20,
+   "pan": -0.2
+  },
+  {
+   "id": "bakery_melody",
+   "generator": "tune",
+   "at": 0,
+   "frames": 612,
+   "seed": 44,
+   "gain_db": -9,
+   "pan": 0,
+   "args": {
+    "seconds": 25.5,
+    "instrument": "pluck",
+    "notes": [
+     [
+      0.0,
+      72,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      0.625,
+      69,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      0.9375,
+      70,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      1.25,
+      72,
+      0.8625,
+      0.42,
+      0.1
+     ],
+     [
+      2.1875,
+      77,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      2.5,
+      76,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      3.125,
+      74,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      3.75,
+      69,
+      1.15,
+      0.42,
+      0.1
+     ],
+     [
+      5.0,
+      70,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      5.625,
+      74,
+      0.2875,
+      0.126,
+      0.1
+     ],
+     [
+      5.9375,
+      77,
+      0.2875,
+      0.126,
+      0.1
+     ],
+     [
+      6.25,
+      74,
+      0.575,
+      0.126,
+      0.1
+     ],
+     [
+      6.875,
+      72,
+      0.575,
+      0.126,
+      0.1
+     ],
+     [
+      7.5,
+      72,
+      0.8625,
+      0.126,
+      0.1
+     ],
+     [
+      8.4375,
+      70,
+      0.2875,
+      0.126,
+      0.1
+     ],
+     [
+      8.75,
+      67,
+      1.15,
+      0.126,
+      0.1
+     ],
+     [
+      10.0,
+      69,
+      0.575,
+      0.126,
+      0.1
+     ],
+     [
+      10.625,
+      72,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      11.25,
+      77,
+      0.575,
+      0.126,
+      0.1
+     ],
+     [
+      11.875,
+      76,
+      0.575,
+      0.126,
+      0.1
+     ],
+     [
+      12.5,
+      76,
+      0.8625,
+      0.126,
+      0.1
+     ],
+     [
+      13.4375,
+      74,
+      0.2875,
+      0.126,
+      0.1
+     ],
+     [
+      13.75,
+      72,
+      1.15,
+      0.42,
+      0.1
+     ],
+     [
+      15.0,
+      70,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      15.3125,
+      72,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      15.625,
+      74,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      16.25,
+      77,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      16.875,
+      74,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      17.5,
+      72,
+      1.725,
+      0.42,
+      0.1
+     ],
+     [
+      19.375,
+      70,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      19.6875,
+      69,
+      0.2875,
+      0.42,
+      0.1
+     ],
+     [
+      20.0,
+      69,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      20.625,
+      74,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      21.25,
+      72,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      21.875,
+      69,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      22.5,
+      70,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      23.125,
+      74,
+      0.575,
+      0.42,
+      0.1
+     ],
+     [
+      23.75,
+      77,
+      1.15,
+      0.42,
+      0.1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "bakery_bass",
+   "generator": "tune",
+   "at": 0,
+   "frames": 612,
+   "seed": 45,
+   "gain_db": -11,
+   "pan": 0,
+   "args": {
+    "seconds": 25.5,
+    "instrument": "bass",
+    "notes": [
+     [
+      0.0,
+      41,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      1.25,
+      41,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      2.5,
+      38,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      3.75,
+      38,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      5.0,
+      34,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      6.25,
+      34,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      7.5,
+      36,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      8.75,
+      36,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      10.0,
+      41,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      11.25,
+      41,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      12.5,
+      33,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      13.75,
+      33,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      15.0,
+      34,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      16.25,
+      34,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      17.5,
+      36,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      18.75,
+      36,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      20.0,
+      38,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      21.25,
+      38,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      22.5,
+      34,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      23.75,
+      34,
+      1.0,
+      0.5,
+      -0.2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "bakery_pad",
+   "generator": "tune",
+   "at": 0,
+   "frames": 612,
+   "seed": 46,
+   "gain_db": -17,
+   "pan": 0,
+   "args": {
+    "seconds": 25.5,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0.625,
+      65,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      0.665,
+      69,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      0.705,
+      72,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      3.125,
+      62,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      3.165,
+      65,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      3.205,
+      69,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      5.625,
+      58,
+      1.625,
+      0.07,
+      0.35
+     ],
+     [
+      5.665,
+      62,
+      1.625,
+      0.07,
+      0.24999999999999997
+     ],
+     [
+      5.705,
+      65,
+      1.625,
+      0.07,
+      0.14999999999999997
+     ],
+     [
+      8.125,
+      60,
+      1.625,
+      0.07,
+      0.35
+     ],
+     [
+      8.165,
+      64,
+      1.625,
+      0.07,
+      0.24999999999999997
+     ],
+     [
+      8.205,
+      67,
+      1.625,
+      0.07,
+      0.14999999999999997
+     ],
+     [
+      10.625,
+      65,
+      1.625,
+      0.07,
+      0.35
+     ],
+     [
+      10.665,
+      69,
+      1.625,
+      0.07,
+      0.24999999999999997
+     ],
+     [
+      10.705,
+      72,
+      1.625,
+      0.07,
+      0.14999999999999997
+     ],
+     [
+      13.125,
+      57,
+      1.625,
+      0.07,
+      0.35
+     ],
+     [
+      13.165,
+      60,
+      1.625,
+      0.07,
+      0.24999999999999997
+     ],
+     [
+      13.205,
+      64,
+      1.625,
+      0.07,
+      0.14999999999999997
+     ],
+     [
+      15.625,
+      58,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      15.665,
+      62,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      15.705,
+      65,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      18.125,
+      60,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      18.165,
+      64,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      18.205,
+      67,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      20.625,
+      62,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      20.665,
+      65,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      20.705,
+      69,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      23.125,
+      58,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      23.165,
+      62,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      23.205,
+      65,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ]
+    ]
+   }
+  },
+  {
+   "id": "terrace_sting",
+   "generator": "tune",
+   "at": "cut_terrace",
+   "frames": 36,
+   "seed": 47,
+   "gain_db": -10,
+   "pan": 0,
+   "args": {
+    "seconds": 1.5,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0,
+      72,
+      0.3,
+      0.5,
+      -0.3
+     ],
+     [
+      0.1,
+      76,
+      0.3,
+      0.5,
+      -0.1
+     ],
+     [
+      0.2,
+      79,
+      0.3,
+      0.5,
+      0.1
+     ],
+     [
+      0.3,
+      84,
+      0.8,
+      0.55,
+      0.3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "terrace_melody",
+   "generator": "tune",
+   "at": 648,
+   "frames": 216,
+   "seed": 48,
+   "gain_db": -9,
+   "pan": 0,
+   "args": {
+    "seconds": 9.0,
+    "instrument": "pluck",
+    "notes": [
+     [
+      0.0,
+      76,
+      0.2875,
+      0.45,
+      0.1
+     ],
+     [
+      0.3125,
+      79,
+      0.2875,
+      0.45,
+      0.1
+     ],
+     [
+      0.625,
+      84,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      1.25,
+      79,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      1.875,
+      76,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      2.5,
+      76,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      3.125,
+      72,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      3.75,
+      69,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      4.375,
+      72,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      5.0,
+      77,
+      0.8625,
+      0.135,
+      0.1
+     ],
+     [
+      5.9375,
+      76,
+      0.2875,
+      0.135,
+      0.1
+     ],
+     [
+      6.25,
+      74,
+      0.575,
+      0.135,
+      0.1
+     ],
+     [
+      6.875,
+      72,
+      0.575,
+      0.45,
+      0.1
+     ],
+     [
+      7.5,
+      74,
+      1.15,
+      0.45,
+      0.1
+     ],
+     [
+      8.75,
+      71,
+      0.575,
+      0.45,
+      0.1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "terrace_bass",
+   "generator": "tune",
+   "at": 648,
+   "frames": 216,
+   "seed": 49,
+   "gain_db": -11,
+   "pan": 0,
+   "args": {
+    "seconds": 9.0,
+    "instrument": "bass",
+    "notes": [
+     [
+      0.0,
+      36,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      1.25,
+      36,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      2.5,
+      33,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      3.75,
+      33,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      5.0,
+      41,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      6.25,
+      41,
+      1.0,
+      0.25,
+      -0.2
+     ],
+     [
+      7.5,
+      31,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      8.75,
+      31,
+      1.0,
+      0.5,
+      -0.2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "terrace_pad",
+   "generator": "tune",
+   "at": 648,
+   "frames": 216,
+   "seed": 50,
+   "gain_db": -17,
+   "pan": 0,
+   "args": {
+    "seconds": 9.0,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0.625,
+      60,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      0.665,
+      64,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      0.705,
+      67,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      3.125,
+      57,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      3.165,
+      60,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      3.205,
+      64,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      5.625,
+      65,
+      1.625,
+      0.07,
+      0.35
+     ],
+     [
+      5.665,
+      69,
+      1.625,
+      0.07,
+      0.24999999999999997
+     ],
+     [
+      5.705,
+      72,
+      1.625,
+      0.07,
+      0.14999999999999997
+     ],
+     [
+      8.125,
+      55,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      8.165,
+      59,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      8.205,
+      62,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ]
+    ]
+   }
+  },
+  {
+   "id": "slip_tumble",
+   "generator": "tune",
+   "at": "slip",
+   "frames": 24,
+   "seed": 51,
+   "gain_db": -11,
+   "pan": 0,
+   "args": {
+    "seconds": 1.0,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0,
+      79,
+      0.08,
+      0.45,
+      0.2
+     ],
+     [
+      0.07,
+      76,
+      0.08,
+      0.42,
+      0.1
+     ],
+     [
+      0.14,
+      72,
+      0.08,
+      0.4,
+      0
+     ],
+     [
+      0.21,
+      67,
+      0.1,
+      0.38,
+      -0.1
+     ],
+     [
+      0.3,
+      60,
+      0.4,
+      0.4,
+      -0.2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "recovery_melody",
+   "generator": "tune",
+   "at": 1000,
+   "frames": 196,
+   "seed": 52,
+   "gain_db": -10,
+   "pan": 0,
+   "args": {
+    "seconds": 8.166666666666666,
+    "instrument": "pluck",
+    "notes": [
+     [
+      3.75,
+      69,
+      0.575,
+      0.12,
+      0.1
+     ],
+     [
+      4.375,
+      70,
+      0.575,
+      0.12,
+      0.1
+     ],
+     [
+      5.0,
+      72,
+      1.15,
+      0.4,
+      0.1
+     ],
+     [
+      6.25,
+      69,
+      1.15,
+      0.4,
+      0.1
+     ],
+     [
+      7.5,
+      67,
+      0.575,
+      0.4,
+      0.1
+     ],
+     [
+      8.125,
+      69,
+      0.575,
+      0.4,
+      0.1
+     ]
+    ]
+   }
+  },
+  {
+   "id": "recovery_bass",
+   "generator": "tune",
+   "at": 1000,
+   "frames": 196,
+   "seed": 53,
+   "gain_db": -11,
+   "pan": 0,
+   "args": {
+    "seconds": 8.166666666666666,
+    "instrument": "bass",
+    "notes": [
+     [
+      0.0,
+      38,
+      1.0,
+      0.38,
+      -0.2
+     ],
+     [
+      1.25,
+      38,
+      1.0,
+      0.38,
+      -0.2
+     ],
+     [
+      2.5,
+      34,
+      1.0,
+      0.38,
+      -0.2
+     ],
+     [
+      3.75,
+      34,
+      1.0,
+      0.19,
+      -0.2
+     ],
+     [
+      5.0,
+      41,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      6.25,
+      41,
+      1.0,
+      0.5,
+      -0.2
+     ],
+     [
+      7.5,
+      36,
+      1.0,
+      0.5,
+      -0.2
+     ]
+    ]
+   }
+  },
+  {
+   "id": "recovery_pad",
+   "generator": "tune",
+   "at": 1000,
+   "frames": 196,
+   "seed": 54,
+   "gain_db": -17,
+   "pan": 0,
+   "args": {
+    "seconds": 8.166666666666666,
+    "instrument": "mallet",
+    "notes": [
+     [
+      5.625,
+      65,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      5.665,
+      69,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ],
+     [
+      5.705,
+      72,
+      1.625,
+      0.16,
+      0.14999999999999997
+     ],
+     [
+      8.125,
+      60,
+      1.625,
+      0.16,
+      0.35
+     ],
+     [
+      8.165,
+      64,
+      1.625,
+      0.16,
+      0.24999999999999997
+     ]
+    ]
+   }
+  },
+  {
+   "id": "eyebrow",
+   "generator": "tune",
+   "at": "brow_sting",
+   "frames": 30,
+   "seed": 55,
+   "gain_db": -9,
+   "pan": 0,
+   "args": {
+    "seconds": 1.25,
+    "instrument": "bass",
+    "notes": [
+     [
+      0,
+      41,
+      0.25,
+      0.6,
+      0
+     ],
+     [
+      0.28,
+      40,
+      0.5,
+      0.55,
+      0
+     ]
+    ]
+   }
+  },
+  {
+   "id": "eyebrow_ping",
+   "generator": "tune",
+   "at": 1324,
+   "frames": 18,
+   "seed": 56,
+   "gain_db": -14,
+   "pan": 0,
+   "args": {
+    "seconds": 0.75,
+    "instrument": "mallet",
+    "notes": [
+     [
+      0,
+      88,
+      0.25,
+      0.35,
+      0.3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "tag",
+   "generator": "tune",
+   "at": 1404,
+   "frames": 36,
+   "seed": 57,
+   "gain_db": -15,
+   "pan": 0,
+   "args": {
+    "seconds": 1.5,
+    "instrument": "pluck",
+    "notes": [
+     [
+      0,
+      67,
+      0.4,
+      0.3,
+      0.1
+     ],
+     [
+      0.35,
+      71,
+      0.4,
+      0.32,
+      0.1
+     ],
+     [
+      0.7,
+      72,
+      0.7,
+      0.4,
+      0.1
+     ],
+     [
+      0.7,
+      48,
+      0.7,
+      0.4,
+      -0.2
+     ],
+     [
+      0.7,
+      76,
+      0.7,
+      0.22,
+      0.3
+     ]
+    ]
+   }
+  }
+ ],
+ "mouth_overrides": {}
+}

@@ -1,0 +1,30 @@
+{
+ "kind": "dialogue",
+ "rights": {
+  "license": "Public Domain Mark 1.0 (LibriVox: public domain in the USA only)",
+  "author": "John Fricker (as Algernon), LibriVox volunteer reader; text by Oscar Wilde (1895)",
+  "note": "Trimmed, unaltered except decoding to 48 kHz 16-bit mono, from the LibriVox dramatic reading of The Importance of Being Earnest (version 3, catalog 6346, 2012), Act II, https://archive.org/download/importanceofbeingearnest_1205_librivox/importanceofbeingearnest_2_wilde.mp3 (sha256 5cecaf649393883c72cc9e03ffcb45abab889c3fb971ac529c68350b1e159a47). Public domain in the USA per LibriVox and the CC Public Domain Mark on archive.org. Not verified outside the USA; not cleared for worldwide release. See examples/biscuit/scene_voices.py. Source 50:14.800-50:16.840, 48 kHz samples 144710400-144808320 (Algernon: 'I wish you would have tea-cake instead. I don't like tea-cake.'; the first sentence is excluded)."
+ },
+ "speaker": "milo",
+ "script": "I don't like tea-cake.",
+ "audio": "1.wav",
+ "audio_sha256": "89cd367967fed26030ea178f9540bebd080e7e474cd2c0ae48e764525eaeffab",
+ "lipsync": {
+  "generator": "rhubarb",
+  "version": "1.14.0",
+  "recognizer": "pocketSphinx",
+  "cues": [
+   [0, "X"],
+   [10080, "C"],
+   [12960, "B"],
+   [18720, "E"],
+   [22080, "F"],
+   [25440, "B"],
+   [28800, "C"],
+   [42240, "B"],
+   [55680, "C"],
+   [72480, "B"],
+   [82560, "X"]
+  ]
+ }
+}

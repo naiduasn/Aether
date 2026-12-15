@@ -1,0 +1,1352 @@
+{
+ "kind": "rig",
+ "rights": {
+  "license": "CC0-1.0",
+  "author": "Aether contributors",
+  "note": "Juniper@1 mirrored to face left (director.cartoon_perform.mirror), for two-actor scenes. Same drawings, joints and poses. Version 3 keeps version 2 and adds an undrawn cheek part inside the snout, behind the head, whose socket takes a bitten piece out of sight. Version 4 keeps version 3 and adds a brow part over the eye (z 6.1) for listening, worry and surprise."
+ },
+ "drawings": {
+  "body": [
+   {
+    "ellipse": [
+     0,
+     -35,
+     32,
+     48
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     -10,
+     -27,
+     20,
+     34
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "ellipse": [
+     -12,
+     -20,
+     12,
+     16
+    ],
+    "fill": "#ffe9bb"
+   }
+  ],
+  "paw": [
+   {
+    "ellipse": [
+     0,
+     5,
+     8,
+     7
+    ],
+    "fill": "#783024"
+   }
+  ],
+  "head": [
+   {
+    "ellipse": [
+     0,
+     -26,
+     32,
+     28
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     -9,
+     -17,
+     27,
+     20
+    ],
+    "fill": "#f0943a"
+   },
+   {
+    "ellipse": [
+     -21,
+     -14,
+     18,
+     11
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "ellipse": [
+     -5,
+     -13,
+     14,
+     10
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "poly": [
+     [
+      7,
+      -48
+     ],
+     [
+      12,
+      -59
+     ],
+     [
+      -1,
+      -54
+     ],
+     [
+      -3,
+      -61
+     ],
+     [
+      -11,
+      -52
+     ],
+     [
+      -7,
+      -47
+     ]
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     -36,
+     -20,
+     5,
+     4
+    ],
+    "fill": "#381d26"
+   },
+   {
+    "ellipse": [
+     -37,
+     -21,
+     1.4,
+     1
+    ],
+    "fill": "#ffcb98"
+   },
+   {
+    "ellipse": [
+     5,
+     -18,
+     6,
+     3
+    ],
+    "fill": "#df7037"
+   },
+   {
+    "ellipse": [
+     9,
+     -24,
+     1.3,
+     1.2
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "ellipse": [
+     5,
+     -26,
+     1.3,
+     1.2
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "ellipse": [
+     2,
+     -23,
+     1.3,
+     1.2
+    ],
+    "fill": "#ffdda2"
+   }
+  ],
+  "ear": [
+   {
+    "poly": [
+     [
+      8,
+      4
+     ],
+     [
+      9,
+      -9
+     ],
+     [
+      5,
+      -23
+     ],
+     [
+      -3,
+      -14
+     ],
+     [
+      -8,
+      2
+     ]
+    ],
+    "fill": "#913a26"
+   },
+   {
+    "ellipse": [
+     0,
+     -4,
+     8,
+     10
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "poly": [
+     [
+      5,
+      -3
+     ],
+     [
+      5,
+      -15
+     ],
+     [
+      -4,
+      -4
+     ]
+    ],
+    "fill": "#ffb47e"
+   }
+  ],
+  "eyes_front": [
+   {
+    "ellipse": [
+     0,
+     0,
+     6,
+     7
+    ],
+    "fill": "#ffffff"
+   },
+   {
+    "ellipse": [
+     -2,
+     1,
+     3,
+     3.5
+    ],
+    "fill": "#1a120c"
+   },
+   {
+    "ellipse": [
+     -2.8,
+     -0.6000000000000001,
+     1.2,
+     1.2
+    ],
+    "fill": "#ffffff"
+   }
+  ],
+  "eyes_down": [
+   {
+    "ellipse": [
+     0,
+     0,
+     6,
+     7
+    ],
+    "fill": "#ffffff"
+   },
+   {
+    "ellipse": [
+     -3,
+     4,
+     3,
+     3.5
+    ],
+    "fill": "#1a120c"
+   },
+   {
+    "ellipse": [
+     -3.8,
+     2.4,
+     1.2,
+     1.2
+    ],
+    "fill": "#ffffff"
+   }
+  ],
+  "eyes_back": [
+   {
+    "ellipse": [
+     0,
+     0,
+     6,
+     7
+    ],
+    "fill": "#ffffff"
+   },
+   {
+    "ellipse": [
+     3,
+     1,
+     3,
+     3.5
+    ],
+    "fill": "#1a120c"
+   },
+   {
+    "ellipse": [
+     2.2,
+     -0.6000000000000001,
+     1.2,
+     1.2
+    ],
+    "fill": "#ffffff"
+   }
+  ],
+  "eyes_wide": [
+   {
+    "ellipse": [
+     0,
+     -1,
+     8,
+     9
+    ],
+    "fill": "#ffffff"
+   },
+   {
+    "ellipse": [
+     -1,
+     0,
+     2,
+     2.5
+    ],
+    "fill": "#1a120c"
+   },
+   {
+    "ellipse": [
+     -1.8,
+     -1.6,
+     1.2,
+     1.2
+    ],
+    "fill": "#ffffff"
+   }
+  ],
+  "mouth_rest": [
+   {
+    "poly": [
+     [
+      7,
+      0
+     ],
+     [
+      -7,
+      -1
+     ],
+     [
+      -7,
+      1
+     ],
+     [
+      7,
+      2
+     ]
+    ],
+    "fill": "#3b2014"
+   }
+  ],
+  "mouth_closed": [
+   {
+    "poly": [
+     [
+      6,
+      -1
+     ],
+     [
+      -6,
+      -1
+     ],
+     [
+      -6,
+      1
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "fill": "#2b1a12"
+   }
+  ],
+  "mouth_open": [
+   {
+    "ellipse": [
+     0,
+     1,
+     6,
+     4
+    ],
+    "fill": "#3b1010"
+   }
+  ],
+  "mouth_wide": [
+   {
+    "ellipse": [
+     0,
+     2,
+     7,
+     7
+    ],
+    "fill": "#3b1010"
+   },
+   {
+    "ellipse": [
+     0,
+     6,
+     4,
+     2
+    ],
+    "fill": "#d9606a"
+   }
+  ],
+  "mouth_smile": [
+   {
+    "poly": [
+     [
+      8,
+      -2
+     ],
+     [
+      -8,
+      -2
+     ],
+     [
+      -4,
+      4
+     ],
+     [
+      4,
+      4
+     ]
+    ],
+    "fill": "#3b1010"
+   }
+  ],
+  "mouth_a": [
+   {
+    "poly": [
+     [
+      6,
+      -1
+     ],
+     [
+      -6,
+      -1
+     ],
+     [
+      -6,
+      1
+     ],
+     [
+      6,
+      1
+     ]
+    ],
+    "fill": "#2b1a12"
+   }
+  ],
+  "mouth_b": [
+   {
+    "ellipse": [
+     0,
+     1,
+     6,
+     2.5
+    ],
+    "fill": "#3b1010"
+   },
+   {
+    "poly": [
+     [
+      5,
+      0
+     ],
+     [
+      -5,
+      0
+     ],
+     [
+      -5,
+      1.5
+     ],
+     [
+      5,
+      1.5
+     ]
+    ],
+    "fill": "#f4efe6"
+   }
+  ],
+  "mouth_c": [
+   {
+    "ellipse": [
+     0,
+     1,
+     6,
+     4
+    ],
+    "fill": "#3b1010"
+   }
+  ],
+  "mouth_d": [
+   {
+    "ellipse": [
+     0,
+     2,
+     7,
+     7
+    ],
+    "fill": "#3b1010"
+   },
+   {
+    "ellipse": [
+     0,
+     6,
+     4,
+     2
+    ],
+    "fill": "#d9606a"
+   }
+  ],
+  "mouth_e": [
+   {
+    "ellipse": [
+     0,
+     1,
+     4,
+     4.5
+    ],
+    "fill": "#3b1010"
+   }
+  ],
+  "mouth_f": [
+   {
+    "ellipse": [
+     0,
+     1,
+     2.5,
+     2.5
+    ],
+    "fill": "#3b1010"
+   }
+  ],
+  "mouth_x": [
+   {
+    "poly": [
+     [
+      7,
+      0
+     ],
+     [
+      -7,
+      -1
+     ],
+     [
+      -7,
+      1
+     ],
+     [
+      7,
+      2
+     ]
+    ],
+    "fill": "#3b2014"
+   }
+  ],
+  "crumb": [
+   {
+    "ellipse": [
+     0,
+     0,
+     2.5,
+     2
+    ],
+    "fill": "#c98f2e"
+   }
+  ],
+  "thigh": [
+   {
+    "ellipse": [
+     0,
+     13,
+     10,
+     15
+    ],
+    "fill": "#913a26"
+   }
+  ],
+  "shin": [
+   {
+    "ellipse": [
+     0,
+     13,
+     8,
+     15
+    ],
+    "fill": "#913a26"
+   }
+  ],
+  "foot": [
+   {
+    "ellipse": [
+     -6,
+     0,
+     13,
+     6
+    ],
+    "fill": "#783024"
+   }
+  ],
+  "upper_arm": [
+   {
+    "poly": [
+     [
+      6,
+      0
+     ],
+     [
+      -6,
+      0
+     ],
+     [
+      -5.5,
+      24
+     ],
+     [
+      5.5,
+      24
+     ]
+    ],
+    "fill": "#a34026"
+   },
+   {
+    "ellipse": [
+     0,
+     23,
+     5.5,
+     5.5
+    ],
+    "fill": "#a34026"
+   }
+  ],
+  "forearm": [
+   {
+    "poly": [
+     [
+      5.5,
+      0
+     ],
+     [
+      -5.5,
+      0
+     ],
+     [
+      -5,
+      20
+     ],
+     [
+      5,
+      20
+     ]
+    ],
+    "fill": "#a34026"
+   },
+   {
+    "ellipse": [
+     0,
+     20,
+     5,
+     5
+    ],
+    "fill": "#a34026"
+   }
+  ],
+  "tail_base": [
+   {
+    "ellipse": [
+     23,
+     -12,
+     33,
+     18
+    ],
+    "fill": "#913a26"
+   },
+   {
+    "ellipse": [
+     29,
+     -20,
+     27,
+     18
+    ],
+    "fill": "#bd5129"
+   }
+  ],
+  "tail_tip": [
+   {
+    "ellipse": [
+     9,
+     -23,
+     26,
+     37
+    ],
+    "fill": "#913a26"
+   },
+   {
+    "ellipse": [
+     8,
+     -47,
+     29,
+     29
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     14,
+     -29,
+     22,
+     31
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     6,
+     -53,
+     24,
+     23
+    ],
+    "fill": "#f0943a"
+   },
+   {
+    "ellipse": [
+     -4,
+     -49,
+     15,
+     17
+    ],
+    "fill": "#ffdda2"
+   },
+   {
+    "ellipse": [
+     0,
+     -43,
+     12,
+     14
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "ellipse": [
+     6,
+     -39,
+     10,
+     13
+    ],
+    "fill": "#bd5129"
+   },
+   {
+    "poly": [
+     [
+      33,
+      -44
+     ],
+     [
+      41,
+      -42
+     ],
+     [
+      34,
+      -52
+     ],
+     [
+      37,
+      -55
+     ],
+     [
+      27,
+      -61
+     ]
+    ],
+    "fill": "#f0943a"
+   }
+  ],
+  "eyes_half": [
+   {
+    "ellipse": [
+     0,
+     0,
+     6,
+     7
+    ],
+    "fill": "#f0943a"
+   },
+   {
+    "ellipse": [
+     0,
+     3,
+     6,
+     4
+    ],
+    "fill": "#ffffff"
+   },
+   {
+    "ellipse": [
+     -2,
+     3,
+     3,
+     2.5
+    ],
+    "fill": "#1a120c"
+   },
+   {
+    "poly": [
+     [
+      6,
+      -1
+     ],
+     [
+      -6,
+      -1
+     ],
+     [
+      -6,
+      0.5
+     ],
+     [
+      6,
+      0.5
+     ]
+    ],
+    "fill": "#2b1a12"
+   }
+  ],
+  "eyes_closed": [
+   {
+    "ellipse": [
+     0,
+     0,
+     6,
+     7
+    ],
+    "fill": "#f0943a"
+   },
+   {
+    "poly": [
+     [
+      6,
+      1
+     ],
+     [
+      -6,
+      1
+     ],
+     [
+      -5,
+      3
+     ],
+     [
+      5,
+      3
+     ]
+    ],
+    "fill": "#2b1a12"
+   }
+  ],
+  "scarf": [
+   {
+    "poly": [
+     [
+      20,
+      -2
+     ],
+     [
+      40,
+      11
+     ],
+     [
+      34,
+      12
+     ],
+     [
+      35,
+      18
+     ],
+     [
+      16,
+      9
+     ]
+    ],
+    "fill": "#126362"
+   },
+   {
+    "ellipse": [
+     2,
+     0,
+     26,
+     8
+    ],
+    "fill": "#126362"
+   },
+   {
+    "ellipse": [
+     2,
+     -3,
+     26,
+     6
+    ],
+    "fill": "#20968a"
+   },
+   {
+    "ellipse": [
+     20,
+     2,
+     7,
+     7
+    ],
+    "fill": "#126362"
+   },
+   {
+    "ellipse": [
+     20,
+     1,
+     4,
+     4
+    ],
+    "fill": "#ffca55"
+   }
+  ],
+  "brow": [
+   {
+    "poly": [
+     [
+      6.5,
+      1.2
+     ],
+     [
+      3.5,
+      -1.4
+     ],
+     [
+      -1,
+      -2.2
+     ],
+     [
+      -5.5,
+      -1.2
+     ],
+     [
+      -6.5,
+      0.6
+     ],
+     [
+      -2,
+      -0.4
+     ],
+     [
+      3,
+      0.2
+     ],
+     [
+      6,
+      2.4
+     ]
+    ],
+    "fill": "#6a2414"
+   }
+  ]
+ },
+ "parts": {
+  "root": {
+   "parent": null,
+   "at": [
+    0,
+    0
+   ],
+   "z": 0,
+   "drawing": null
+  },
+  "tail": {
+   "parent": "root",
+   "at": [
+    15,
+    -45
+   ],
+   "z": 1,
+   "drawing": "tail_base"
+  },
+  "tail_tip": {
+   "parent": "tail",
+   "at": [
+    40,
+    -13
+   ],
+   "z": 1.1,
+   "drawing": "tail_tip"
+  },
+  "leg_b": {
+   "parent": "root",
+   "at": [
+    12,
+    -53
+   ],
+   "z": 2,
+   "drawing": "thigh"
+  },
+  "shin_b": {
+   "parent": "leg_b",
+   "at": [
+    0,
+    25
+   ],
+   "z": 2.1,
+   "drawing": "shin"
+  },
+  "foot_b": {
+   "parent": "shin_b",
+   "at": [
+    0,
+    26
+   ],
+   "z": 2.2,
+   "drawing": "foot"
+  },
+  "arm_r": {
+   "parent": "body",
+   "at": [
+    8,
+    -51
+   ],
+   "z": 2.5,
+   "drawing": "upper_arm"
+  },
+  "fore_r": {
+   "parent": "arm_r",
+   "at": [
+    0,
+    23
+   ],
+   "z": 2.6,
+   "drawing": "forearm"
+  },
+  "body": {
+   "parent": "root",
+   "at": [
+    0,
+    -53
+   ],
+   "z": 3,
+   "drawing": "body"
+  },
+  "leg_f": {
+   "parent": "root",
+   "at": [
+    -14,
+    -53
+   ],
+   "z": 4,
+   "drawing": "thigh"
+  },
+  "shin_f": {
+   "parent": "leg_f",
+   "at": [
+    0,
+    25
+   ],
+   "z": 4.1,
+   "drawing": "shin"
+  },
+  "foot_f": {
+   "parent": "shin_f",
+   "at": [
+    0,
+    26
+   ],
+   "z": 4.2,
+   "drawing": "foot"
+  },
+  "ear_l": {
+   "parent": "head",
+   "at": [
+    14,
+    -50
+   ],
+   "z": 4.5,
+   "drawing": "ear"
+  },
+  "ear_r": {
+   "parent": "head",
+   "at": [
+    -12,
+    -53
+   ],
+   "z": 4.6,
+   "drawing": "ear"
+  },
+  "head": {
+   "parent": "body",
+   "at": [
+    -3,
+    -80
+   ],
+   "z": 5,
+   "drawing": "head"
+  },
+  "eyes": {
+   "parent": "head",
+   "at": [
+    -14,
+    -34
+   ],
+   "z": 6,
+   "drawing": "eyes_front"
+  },
+  "mouth": {
+   "parent": "head",
+   "at": [
+    -26,
+    -6
+   ],
+   "z": 6,
+   "drawing": "mouth_rest"
+  },
+  "arm_l": {
+   "parent": "body",
+   "at": [
+    -10,
+    -51
+   ],
+   "z": 7,
+   "drawing": "upper_arm"
+  },
+  "fore_l": {
+   "parent": "arm_l",
+   "at": [
+    0,
+    23
+   ],
+   "z": 7.1,
+   "drawing": "forearm"
+  },
+  "paw_l": {
+   "parent": "fore_l",
+   "at": [
+    0,
+    21
+   ],
+   "z": 8,
+   "drawing": "paw"
+  },
+  "crumb": {
+   "parent": "root",
+   "at": [
+    -38,
+    -150
+   ],
+   "z": 9,
+   "drawing": null
+  },
+  "scarf": {
+   "parent": "body",
+   "at": [
+    0,
+    -77
+   ],
+   "z": 5.5,
+   "drawing": "scarf"
+  },
+  "cheek": {
+   "parent": "head",
+   "at": [
+    -21,
+    -14
+   ],
+   "z": 4.9,
+   "drawing": null
+  },
+  "brow": {
+   "parent": "head",
+   "at": [
+    -14,
+    -44
+   ],
+   "z": 6.1,
+   "drawing": "brow"
+  }
+ },
+ "sockets": {
+  "paw_l": {
+   "part": "paw_l",
+   "at": [
+    0,
+    5
+   ]
+  },
+  "cheek": {
+   "part": "cheek",
+   "at": [
+    0,
+    0
+   ]
+  }
+ },
+ "poses": {
+  "stand": {
+   "joints": {
+    "body": {
+     "angle": 0
+    },
+    "head": {
+     "angle": 0
+    },
+    "arm_l": {
+     "angle": 0
+    },
+    "arm_r": {
+     "angle": 0
+    },
+    "leg_f": {
+     "angle": 0
+    },
+    "leg_b": {
+     "angle": 0
+    },
+    "fore_l": {
+     "angle": 0
+    },
+    "fore_r": {
+     "angle": 0
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_front",
+    "mouth": "mouth_rest"
+   }
+  },
+  "spot": {
+   "drawings": {
+    "eyes": "eyes_down"
+   }
+  },
+  "look_down": {
+   "joints": {
+    "head": {
+     "angle": -12
+    }
+   }
+  },
+  "look_left": {
+   "joints": {
+    "head": {
+     "angle": 10
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_back"
+   }
+  },
+  "look_right": {
+   "joints": {
+    "head": {
+     "angle": -8
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_front"
+   }
+  },
+  "reach": {
+   "joints": {
+    "body": {
+     "angle": -12
+    }
+   }
+  },
+  "lift": {
+   "joints": {
+    "body": {
+     "angle": 0
+    },
+    "head": {
+     "angle": -4
+    }
+   }
+  },
+  "ears_up": {
+   "joints": {
+    "ear_l": {
+     "angle": 12,
+     "y": -7
+    },
+    "ear_r": {
+     "angle": -12,
+     "y": -7
+    }
+   }
+  },
+  "freeze": {
+   "joints": {
+    "body": {
+     "angle": 3
+    },
+    "head": {
+     "angle": 5
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_wide",
+    "mouth": "mouth_closed"
+   }
+  },
+  "hide": {
+   "joints": {
+    "body": {
+     "angle": 0
+    }
+   }
+  },
+  "smile": {
+   "joints": {
+    "ear_l": {
+     "angle": 0,
+     "y": 0
+    },
+    "ear_r": {
+     "angle": 0,
+     "y": 0
+    },
+    "head": {
+     "angle": -6
+    }
+   },
+   "drawings": {
+    "eyes": "eyes_front",
+    "mouth": "mouth_smile"
+   }
+  },
+  "crumb_drop": {
+   "joints": {
+    "crumb": {
+     "y": 150
+    }
+   },
+   "drawings": {
+    "crumb": "crumb"
+   }
+  }
+ }
+}
