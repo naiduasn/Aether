@@ -21,7 +21,7 @@ FORMAT = 1
 CURVES = {"linear": lambda u: u, "in": lambda u: u * u, "out": lambda u: 1 - (1 - u) ** 2,
           "inout": lambda u: u * u * (3 - 2 * u)}  # all monotone with u(0)=0, u(1)=1: a move never reverses
 FIT = {"subjects", "held", "safe", "headroom", "look", "min_zoom", "max_zoom", "over"}
-JUMP = (1.2, 0.15)  # zoom ratio and center shift (fraction of the tighter view's width) under which a cut jumps
+JUMP = (1.25, 0.15)  # zoom ratio and center shift (fraction of the tighter view's width) under which a cut jumps
 TOLERANCE = 0.02  # canvas units; covers the 0.01 rounding of a written center
 
 
@@ -60,6 +60,8 @@ class Subjects:
         for iid, parts in sorted(subjects.items()):
             if iid not in self.instances or self.instances[iid] == "set":
                 fail(label, f"unknown actor or prop {iid!r}")
+            if not (isinstance(parts, str) or (isinstance(parts, list) and parts and all(isinstance(p, str) for p in parts))):
+                fail(label, f"{iid}: expected a part name or a non-empty list of part names")
             for part in [parts] if isinstance(parts, str) else parts:
                 stack = [f"{iid}/{part}"]
                 if stack[0] not in {layer["id"] for layer in self.picture["layers"]}:
@@ -145,7 +147,8 @@ def rounded(center, zoom):
 
 def direct(root, project, plan):
     """Return (project with plan-directed camera keys, report). Refuses moves across cuts and cropped subjects."""
-    if not isinstance(plan, dict) or plan.get("cartoon_camera") != FORMAT or not isinstance(plan.get("shots"), list):
+    if not isinstance(plan, dict) or type(plan.get("cartoon_camera")) is not int or plan["cartoon_camera"] != FORMAT \
+            or not isinstance(plan.get("shots"), list):
         raise ValueError(f"expected a cartoon_camera {FORMAT} plan with a shots list")
     if set(plan) - {"cartoon_camera", "description", "shots", "bounds", "defaults"}:
         raise ValueError(f"camera plan: unknown fields {sorted(set(plan) - {'cartoon_camera', 'description', 'shots', 'bounds', 'defaults'})}")
@@ -155,10 +158,11 @@ def direct(root, project, plan):
     frames = picture["clock"]["frames"]
     cues = {k: v["frame"] for k, v in prepared["schedule"]["events"].items()}
     subjects = Subjects(picture)
+    if not isinstance(plan.get("defaults", {}), dict) or set(plan.get("defaults", {})) - FIT - {"held"} \
+            or "subjects" in plan.get("defaults", {}):
+        raise ValueError(f"camera plan defaults: expected frame fields other than subjects, from {sorted(FIT - {'subjects'})}")
     defaults = dict(dict(held=True, safe=0.05, headroom=0.06, look=0.0, min_zoom=0.5, max_zoom=4.0),
                     **plan.get("defaults", {}))
-    if not isinstance(plan.get("defaults", {}), dict) or set(defaults) - FIT - {"held"} or "subjects" in plan.get("defaults", {}):
-        raise ValueError(f"camera plan defaults: expected frame fields other than subjects, from {sorted(FIT - {'subjects'})}")
     plan_bounds = plan.get("bounds") and rect(plan["bounds"], "camera plan bounds")
 
     def when(spec, label, default=None):
@@ -176,7 +180,8 @@ def direct(root, project, plan):
         if not isinstance(s, dict) or set(s) - {"at", "offset", "name", "keep", "keys"}:
             fail(label, "expected at, optional offset and name, then keep: true or a keys list")
         start = when(s, label)
-        if ("keys" in s) == bool(s.get("keep")) or ("keys" in s and (not isinstance(s["keys"], list) or not s["keys"])):
+        if type(s.get("keep", False)) is not bool or \
+                ("keys" in s) == s.get("keep", False) or ("keys" in s and (not isinstance(s["keys"], list) or not s["keys"])):
             fail(label, "give keys, or keep: true to keep the project's own camera for this shot")
         shots.append(dict(s, start=start, label=label, name=s.get("name", f"shot_{i}")))
     if not shots or shots[0]["start"] != 0 or any(a["start"] >= b["start"] for a, b in zip(shots, shots[1:])):
@@ -207,10 +212,11 @@ def direct(root, project, plan):
             if type(ease) is not int or ease < 0 or (j == 0) != (ease == 0) or (j == 0 and s != start):
                 fail(kl, "the first key opens the shot with no ease; each later key needs an ease of at least 1 "
                          "frame (cut with a new shot instead)")
-            if k.get("curve", "inout") not in CURVES:
+            if not isinstance(k.get("curve", "inout"), str) or k.get("curve", "inout") not in CURVES:
                 fail(kl, f"curve must be one of {sorted(CURVES)}")
-            if ("frame" in k) == ("center" in k or "zoom" in k):
-                fail(kl, "give frame, or center with zoom")
+            if ("frame" in k) == ("center" in k or "zoom" in k) or ("frame" not in k and not {"center", "zoom"} <= set(k)) \
+                    or ("frame" in k and not isinstance(k["frame"], dict)):
+                fail(kl, "give frame (an object), or center with zoom")
             keys.append(dict(k, start=s, land=s + ease, label=kl, curve=k.get("curve", "inout")))
         for a, b in zip(keys, keys[1:] + [None]):
             a["hold_end"] = b["start"] if b else end
@@ -244,7 +250,7 @@ def direct(root, project, plan):
             else:
                 center = [number(k["center"][0], k["label"]), number(k["center"][1], k["label"])] \
                     if isinstance(k["center"], list) and len(k["center"]) == 2 else fail(k["label"], "center [x, y]")
-                zoom = number(k["zoom"], k["label"], 1e-6)
+                zoom = number(k["zoom"], k["label"], 0.01, 100)
             k["value"] = rounded(center, zoom)
             k["bounds"] = bounds
             entry.update(center=k["value"][0], zoom=k["value"][1])
@@ -259,6 +265,7 @@ def direct(root, project, plan):
                     moving[f] = f > k["start"]
                 else:
                     values[f] = k["value"]
+                    moving[f] = f == k["land"] > k["start"]  # the landing frame still changes
         # Safe bounds: held subjects keep their safe margin on every hold frame and stay in view during moves.
         for j, (k, entry) in enumerate(zip(keys, shot_report["keys"])):
             if k["bounds"]:
