@@ -1,0 +1,142 @@
+{
+ "cartoon_camera": 1,
+ "description": "Tea-cake bakery, directed: an establishing wide that pushes in as Milo reaches the counter, a slow push onto his refusal, a pull back when he spots the stand, Juniper's close-up and a pull-out after the handoff. Cuts stay on the film's cut cues.",
+ "bounds": [
+  0,
+  20,
+  960,
+  560
+ ],
+ "defaults": {
+  "safe": 0.05,
+  "headroom": 0.08,
+  "max_zoom": 3.2
+ },
+ "shots": [
+  {
+   "name": "wide",
+   "at": 0,
+   "keys": [
+    {
+     "center": [
+      480,
+      290
+     ],
+     "zoom": 1.0
+    },
+    {
+     "at": "milo_stop",
+     "offset": -25,
+     "ease": 36,
+     "frame": {
+      "subjects": {
+       "milo": "body",
+       "juniper": "body"
+      },
+      "max_zoom": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "name": "offer",
+   "at": "cut_offer",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": "body",
+       "juniper": "body"
+      }
+     }
+    },
+    {
+     "at": "tea_cake",
+     "offset": -4,
+     "ease": 30,
+     "curve": "inout",
+     "frame": {
+      "subjects": {
+       "milo": "head"
+      },
+      "look": 0.18,
+      "headroom": 0.1
+     }
+    },
+    {
+     "at": "spot",
+     "offset": -2,
+     "ease": 16,
+     "curve": "out",
+     "frame": {
+      "subjects": {
+       "milo": "body",
+       "juniper": "body"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "close_j",
+   "at": "cut_close_j",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "juniper": "head"
+      },
+      "look": -0.18,
+      "headroom": 0.1,
+      "over": [
+       312,
+       366
+      ]
+     }
+    },
+    {
+     "at": "muffin_up",
+     "offset": -6,
+     "ease": 14,
+     "frame": {
+      "subjects": {
+       "juniper": "head"
+      },
+      "look": -0.12
+     }
+    }
+   ]
+  },
+  {
+   "name": "handoff",
+   "at": "cut_hand",
+   "keys": [
+    {
+     "frame": {
+      "subjects": {
+       "milo": "head",
+       "juniper": "body"
+      }
+     }
+    },
+    {
+     "at": "transfer_b",
+     "offset": 30,
+     "ease": 40,
+     "frame": {
+      "subjects": {
+       "milo": "body",
+       "juniper": "body"
+      },
+      "headroom": 0.12
+     }
+    }
+   ]
+  },
+  {
+   "name": "terrace_half",
+   "at": "cut_terrace",
+   "keep": true
+  }
+ ]
+}
