@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import argparse
 
-from director import cartoon, cartoon_kit
+from director import cartoon, cartoon_camera, cartoon_kit
 
 HERE = Path(__file__).resolve().parent
 RIGHTS = dict(license="CC0-1.0", author="Aether contributors")
@@ -234,9 +234,10 @@ def project(root, name, spatial=False):
     return p
 
 
-def write(folder, spatial=False):
+def write(folder, spatial=False, parallax=False):
     folder = Path(folder)
     root = folder / "library"
+    spatial = spatial or parallax
     build_library(root, spatial)
     clips = []
     for i, name in enumerate(SHOTS):
@@ -247,6 +248,15 @@ def write(folder, spatial=False):
                         continuity=dict(camera="reset", subjects={}))
         clips.append(clip)
     (folder / "film.json").write_text(json.dumps(dict(sequence=1, clips=clips), indent=1) + "\n")
+    if parallax:
+        park = project(root, "park", spatial=True)
+        plan_path = HERE / "camera_park_parallax.json"
+        plan = cartoon.parse(plan_path.read_bytes(), str(plan_path))
+        directed, _ = cartoon_camera.direct(root, park, plan)
+        # The control uses the exact same rounded camera samples and locked assets.
+        flat = dict(directed, camera=[{k: v for k, v in key.items() if k != "parallax"} for key in directed["camera"]])
+        for name, take in (("park_parallax", directed), ("park_flat", flat)):
+            (folder / f"{name}.json").write_text(json.dumps(take, indent=1) + "\n")
     report = {"kit_anchors": 1, "items": {}}
     extra = ["sets/park_scene@2", "props/mug@2"] if spatial else []
     for ref in [*PIECES, *LAYOUTS, *extra]:
@@ -259,5 +269,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--spatial", action="store_true", help="use depth-tagged scenery and mug in park.json")
+    parser.add_argument("--parallax", action="store_true", help="also write matched flat and multiplane park cameras")
     args = parser.parse_args()
-    write(args.folder, args.spatial)
+    write(args.folder, args.spatial, args.parallax)

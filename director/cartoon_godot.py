@@ -170,6 +170,8 @@ def scene(picture, width, height, first, end):
         frames.append(dict(frame=f, time_s=f / fps, order=[layer["id"] for layer in state["layers"]],
                            drawings={layer["id"]: layer["drawing"] for layer in state["layers"]}, owners=owners,
                            view=[zoom, 0, 0, zoom, width / 2 - zoom * cx, height / 2 - zoom * cy]))
+        if "projection" in state:
+            frames[-1]["projection"] = state["projection"]
     bg = cartoon.rgb(canvas["background"])[0]
     return dict(cartoon_godot_scene=SCENE, size=[width, height], fps=fps, length_s=clock["frames"] / fps,
                 background=bg, drawings=drawings, figures=list(figures.values()), clip=clip, frames=frames)

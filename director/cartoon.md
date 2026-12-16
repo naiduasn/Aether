@@ -57,7 +57,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 | `canvas` | Stage `width`, `height` and `background` |
 | `refs`, `props` | Library items by instance ID. Each prop has one initial owner socket, such as `"table.plate"`. |
 | `cues` | Named frames |
-| `camera` | Stepped keys `{at, center, zoom}` starting at frame 0 |
+| `camera` | Stepped keys `{at, center, zoom}` starting at frame 0, with optional [parallax](cartoon_camera.md#multiplane-parallax-15b) |
 | `actions` | `{actor, pose?, joints?, drawings?, at \| after + offset_frames, frames?}` |
 | `attachments` | `{prop, from, to, at}` ownership changes |
 | `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
@@ -68,7 +68,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 
 ## Prepared picture
 
-`prepare` writes `picture.json` in place of `scene.metal`. It carries the version, canvas, clock, stepped camera, cast references, drawings with their hashes, sockets, layers, pose tracks, mouth cues and prop ownership. Each layer records its parent, pivot, base z and default drawing. A backend needs only this file and a frame number. Its key binds the frame cache, and its hash enters the sequence source identity.
+`prepare` writes `picture.json` in place of `scene.metal`. It carries the version, canvas, clock, stepped camera, cast references, drawings with their hashes, sockets, layers, pose tracks, mouth cues and prop ownership. Each layer records its parent, pivot, base z, default drawing and any authored depth. A backend needs only this file and a frame number. Its key binds the frame cache, and its hash enters the sequence source identity.
 
 ## Semantics
 

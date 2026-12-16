@@ -81,6 +81,18 @@ def point(value, label):
     return [finite(v, label) for v in value]
 
 
+def parallax_strength(value, label):
+    if type(value) not in (int, float) or not 0 <= value <= 1:
+        raise ValueError(f"{label}: expected a strength in [0, 1]")
+    return value
+
+
+def parallax_zoom(value, label):
+    if type(value) not in (int, float) or not 0.01 <= value <= 100:
+        raise ValueError(f"{label}: expected a parallax zoom in [0.01, 100]")
+    return value
+
+
 def color(value, label):
     if not isinstance(value, str) or not re.fullmatch("#[0-9a-f]{6}([0-9a-f]{2})?", value):
         raise ValueError(f"{label}: expected #rrggbb or #rrggbbaa")
@@ -346,11 +358,21 @@ def prepare(root, project, width, height, pinned=True):
 
     camera = []
     for i, c in enumerate(project["camera"]):
-        keys(c, {"at", "center", "zoom"}, label=f"camera[{i}]")
-        zoom = finite(c["zoom"], f"camera[{i}] zoom")
+        label = f"camera[{i}]"
+        keys(c, {"at", "center", "zoom"}, {"parallax"}, label=label)
+        zoom = finite(c["zoom"], f"{label} zoom")
         if zoom <= 0:
-            raise ValueError(f"camera[{i}]: zoom must be positive")
-        camera.append(dict(at=when(c, f"camera[{i}]"), center=point(c["center"], f"camera[{i}]"), zoom=zoom))
+            raise ValueError(f"{label}: zoom must be positive")
+        keyframe = dict(at=when(c, label), center=point(c["center"], f"{label} center"), zoom=zoom)
+        if "parallax" in c:
+            anchor = keys(c["parallax"], {"center", "zoom", "strength"}, label=f"{label} parallax")
+            strength = parallax_strength(anchor["strength"], f"{label} parallax strength")
+            center = point(anchor["center"], f"{label} parallax center")
+            anchor_zoom = parallax_zoom(anchor["zoom"], f"{label} parallax anchor zoom")
+            parallax_zoom(zoom, f"{label} zoom")
+            if strength:
+                keyframe["parallax"] = dict(center=center, zoom=anchor_zoom, strength=strength)
+        camera.append(keyframe)
     if not camera or camera[0]["at"] != 0 or any(a["at"] >= b["at"] for a, b in zip(camera, camera[1:])):
         raise ValueError("camera keys must start at frame 0 and increase")
 
@@ -579,6 +601,30 @@ def socket_world(picture, ref, frame):
     return mul(worlds(picture, frame)[s["part"]]["world"], [1, 0, 0, 1, *s["at"]])
 
 
+def parallax_projection(picture, camera):
+    """Sparse per-layer affines applied before the ordinary camera view."""
+    anchor = camera.get("parallax")
+    if not anchor or (camera["center"] == anchor["center"] and camera["zoom"] == anchor["zoom"]):
+        return {}
+    # All current and future prop supports stay on the action plane. A transfer then has one
+    # projection on both sides of the handoff, even if the supporting set part has authored depth.
+    contacts = {picture["sockets"][hold["owner"]]["part"]
+                for holds in picture["ownership"].values() for hold in holds}
+    cx, cy = camera["center"]
+    ax, ay = anchor["center"]
+    zoom_ratio = camera["zoom"] / anchor["zoom"]
+    projection = {}
+    for layer in picture["layers"]:
+        if layer["kind"] != "set" or layer["id"] in contacts:
+            continue
+        delta = anchor["strength"] * (2 * layer.get("depth", 0.5) - 1)
+        if delta:
+            scale = zoom_ratio ** delta
+            x, y = cx + delta * (cx - ax), cy + delta * (cy - ay)
+            projection[layer["id"]] = [scale, 0, 0, scale, cx - scale * x, cy - scale * y]
+    return projection
+
+
 def evaluate(picture, frame):
     """Draw list, prop owners and camera at an absolute source frame. Never replays earlier frames."""
     if type(frame) is not int or not 0 <= frame < picture["clock"]["frames"]:
@@ -599,8 +645,17 @@ def evaluate(picture, frame):
     draw = [dict(id=lid, world=state[lid]["world"], drawing=state[lid]["drawing"])
             for lid in sorted(order_key, key=order_key.get)]
     camera = stepped([[c["at"], c] for c in picture["camera"]], frame, None)
-    return dict(frame=frame, layers=draw, owners=owners,
-                camera=dict(center=camera["center"], zoom=camera["zoom"]))
+    result = dict(frame=frame, layers=draw, owners=owners,
+                  camera=dict(center=camera["center"], zoom=camera["zoom"]))
+    projection = parallax_projection(picture, camera)
+    if projection:
+        result["projection"] = projection
+    return result
+
+
+def projected_world(layer, projection):
+    correction = projection.get(layer["id"])
+    return mul(correction, layer["world"]) if correction is not None else layer["world"]
 
 
 def rgb(hex_color):
@@ -615,6 +670,7 @@ def raster(picture, width, height, frame):
     if width * canvas["height"] != height * canvas["width"]:
         raise ValueError("output aspect differs from the canvas")
     state = evaluate(picture, frame)
+    projection = state.get("projection", {})
     zoom, (cx, cy) = state["camera"]["zoom"], state["camera"]["center"]
     s = width / canvas["width"] * zoom
     view = [s, 0, 0, s, width / 2 - s * cx, height / 2 - s * cy]
@@ -624,7 +680,7 @@ def raster(picture, width, height, frame):
     for layer in state["layers"]:
         if layer["drawing"] is None:
             continue
-        m = mul(view, layer["world"])
+        m = mul(view, projected_world(layer, projection))
         to_local = inverse(m)
         for shape in picture["drawings"][layer["drawing"]]["shapes"]:
             if "ellipse" in shape:
