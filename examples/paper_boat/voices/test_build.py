@@ -5,6 +5,7 @@
 
 import json
 from pathlib import Path
+import re
 import shutil
 import sys
 import wave
@@ -13,6 +14,7 @@ import pytest
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[3])]
 from examples.paper_boat.voices import build  # noqa: E402
+from director import cartoon  # noqa: E402
 
 STORY = dict(film_id="paper_boat", fps=24, frames=7200, sample_rate=48000,
              shots=[dict(id="milo_bursts_in", start=624, end=840, set="porch", action="Milo shoulders through the door."),
@@ -116,3 +118,176 @@ def test_silent_placeholders_place_exactly(env):
     assert build.build(env / "story.json", env / "voices", lib, out, require="approved") == 1
     merged = build.merge(dict(refs={"milo": "cast/milo@1"}, dialogue=[]), frag)
     assert merged["refs"]["milo"] == "cast/milo@1" and len(merged["dialogue"]) == 2
+
+
+def test_full_story_script_and_deterministic_silent_stage(tmp_path):
+    story = build.story(build.STORY)
+    assert len(story["lines"]) == 18
+    script = tmp_path / "script"
+    build.script(build.STORY, script)
+    text = (script / "script.txt").read_text()
+    manifest = build.read(script / "manifest.json")
+    assert (manifest["film_id"], manifest["fps"], manifest["sample_rate"]) == ("paper_boat", 24, 48000)
+    assert sorted(re.findall(r"^\[([^]]+)\]", text, re.MULTILINE)) == sorted(line["id"] for line in story["lines"])
+
+    def stage(root):
+        args = [str(tmp_path / "voices"), str(root / "library"), str(root / "out"), "--silent"]
+        assert build.main(["build", *args]) == 0
+        return {path.relative_to(root): build.file_sha(path) for path in root.rglob("*") if path.is_file()}
+
+    first = tmp_path / "first"
+    hashes = stage(first)
+    assert len(hashes) == 38  # 18 WAV/JSON pairs, dialogue fragment and manifest
+    assert stage(first) == stage(tmp_path / "fresh") == hashes
+    fragment = build.read(first / "out/dialogue.json")
+    staged = build.read(first / "out/manifest.json")
+    assert fragment["mouth_overrides"] == staged["stale_overrides"] == {}
+    for line, row, staged_row, placement in zip(story["lines"], manifest["lines"], staged["lines"],
+                                                fragment["dialogue"], strict=True):
+        line_id, speaker, start, end = (line[k] for k in ("id", "speaker", "start", "end"))
+        shot, = [shot for shot in story["shots"] if shot["start"] <= start < end <= shot["end"]]
+        samples = (end - start) * 2000
+        assert row == dict(line, shot=shot["id"], start_sample=start * 2000, span_samples=samples,
+                           casting="unassigned", status="MISSING", take=None, reason="no selected take")
+        assert (f"[{line_id}]  shot {shot['id']}  frames {start}-{end}  budget {samples / 48000:.2f} s  "
+                f"status MISSING\n  {speaker.upper()}: {line['text']}") in text
+        ref = f"dialogue/{line_id}_silent@1"
+        assert staged_row == dict(row, status="MISSING (silent placeholder)", ref=ref)
+        assert fragment["refs"][line_id] == ref
+        assert placement == dict(speaker=speaker, clip=line_id, at=start, end=end, pan=build.roles()[speaker]["pan"])
+        path = first / "library" / cartoon.item_path(ref)[1]
+        item = build.read(path)
+        audio = path.with_name(item["audio"])
+        assert item["audio_sha256"] == build.file_sha(audio)
+        assert item["speaker"] == speaker and item["script"] == line["text"] and item["mouth"] == []
+        assert item["rights"]["note"].startswith("PLACEHOLDER")
+        with wave.open(str(audio)) as wav:
+            assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()) == (1, 2, 48000, samples)
+            assert wav.readframes(samples) == bytes(2 * samples)
+    assert build.main(["build", str(tmp_path / "voices"), str(first / "library"), str(first / "out"),
+                       "--silent", "--require", "approved"]) == 1
+
+
+@pytest.fixture
+def blank_takes(env, monkeypatch):
+    def mock_recognizer(wav, script, rate, samples, recognizer, exe):
+        with wave.open(str(wav)) as snapshot:
+            assert snapshot.getnframes() == samples
+            assert snapshot.readframes(samples) == bytes(2 * samples)
+        return [[0, "X"], [4000, "A"]]
+
+    monkeypatch.setattr(build.speech, "generate", mock_recognizer)
+    for line, speaker, samples in (("milo_look_what", "milo", 40000), ("juniper_very_big", "juniper", 30000)):
+        cast(env, speaker, "temp")
+        take(env, line, samples, f"{line}.wav")
+        build.set_state(line, 1, "selected")
+    return env
+
+
+def test_temp_then_approved_and_missing_wav_gate(blank_takes):
+    env = blank_takes
+    args = [env / "story.json", env / "voices", env / "lib", env / "out"]
+    assert build.build(*args, require="approved") == 1
+    assert [r["status"] for r in build.read(env / "out/manifest.json")["lines"]] == ["temp", "temp"]
+    for speaker in ("milo", "juniper"):
+        cast(env, speaker, "approved")
+    assert build.build(*args, require="approved") == 0
+    assert [r["status"] for r in build.read(env / "out/manifest.json")["lines"]] == ["approved", "approved"]
+    item = build.read(env / "lib/dialogue/milo_look_what/1.json")
+    assert item["audio_sha256"] == build.takes()[0]["sha256"]
+    assert item["lipsync"] == dict(build.speech.RHUBARB, recognizer="pocketSphinx", cues=[[0, "X"], [4000, "A"]])
+    assert item["rights"]["author"] == "Performer A" and "Permission TEST-ONLY, scope test" in item["rights"]["note"]
+    (env / "voices/milo_look_what.wav").unlink()
+    assert build.build(*args, require="approved") == 1
+    assert build.read(env / "out/manifest.json")["lines"][0]["status"] == "MISSING"
+    assert "milo_look_what" not in build.read(env / "out/dialogue.json")["refs"]
+
+
+def test_approval_requires_complete_cast_permission(env):
+    cast(env, "milo", "approved")
+    roles = build.read(build.ROLES)
+    del roles["roles"]["milo"]["casting"]["permission"]["scope"]
+    build.write(build.ROLES, roles)
+    with pytest.raises(ValueError, match=r"permission\.scope"):
+        build.build(env / "story.json", env / "voices", env / "lib", env / "out", require="approved")
+    assert not (env / "out/dialogue.json").exists()
+
+
+@pytest.mark.parametrize("changed", ["audio", "cues"])
+def test_stale_corrections_are_excluded_and_reported(blank_takes, changed):
+    env = blank_takes
+    story, lib, out = env / "story.json", env / "lib", env / "out"
+    args = [story, env / "voices", lib, out]
+    line = "milo_look_what"
+    assert build.build(*args) == 0
+    with pytest.raises(ValueError, match="inside the clip"):
+        build.cue(story, lib, line, 40000, "B")
+    assert build.read(build.OVERRIDES) == {}
+    build.cue(story, lib, line, 2000, "B")
+    correction = build.read(build.OVERRIDES)[line]
+    assert build.build(*args) == 0
+    assert build.read(out / "dialogue.json")["mouth_overrides"] == {line: correction}
+    if changed == "audio":
+        take(env, line, 41000, "replacement.wav")
+        build.set_state(line, 2, "selected")
+    else:
+        path = lib / "dialogue" / line / "1.json"
+        item = build.read(path)
+        item["lipsync"]["cues"][1][0] = 5000
+        build.write(path, item)
+    assert build.build(*args) == 0
+    assert build.read(out / "dialogue.json")["mouth_overrides"] == {}
+    assert build.read(out / "manifest.json")["stale_overrides"] == {line: correction}
+    assert build.read(build.OVERRIDES) == {line: correction}
+    build.cue(story, lib, line, 6000, "C")
+    assert build.read(build.OVERRIDES)[line]["set"] == [[6000, "C"]]
+
+
+@pytest.mark.parametrize("damage", ["missing", "changed"])
+def test_approval_checks_staged_bytes(blank_takes, damage):
+    env = blank_takes
+    for speaker in ("juniper", "milo"):
+        cast(env, speaker, "approved")
+    args = [env / "story.json", env / "voices", env / "lib", env / "out"]
+    assert build.build(*args, require="approved") == 0
+    staged = env / "lib/dialogue/milo_look_what/1.wav"
+    if damage == "missing":
+        staged.unlink()
+    else:
+        silence(staged, 40001)
+    with pytest.raises(ValueError, match="staged WAV"):
+        build.build(*args, require="approved")
+
+
+@pytest.mark.parametrize("change", ["permission", "missing"])
+def test_unavailable_take_reports_corrections(blank_takes, change):
+    env = blank_takes
+    for speaker in ("juniper", "milo"):
+        cast(env, speaker, "approved")
+    args = [env / "story.json", env / "voices", env / "lib", env / "out"]
+    assert build.build(*args, require="approved") == 0
+    build.cue(args[0], args[2], "milo_look_what", 2000, "B")
+    if change == "permission":
+        roles = build.read(build.ROLES)
+        roles["roles"]["milo"]["casting"]["permission"]["ref"] = "other"
+        build.write(build.ROLES, roles)
+    else:
+        (args[1] / "milo_look_what.wav").unlink()
+    assert build.build(*args, silent=True, require="approved") == 1
+    assert build.read(args[3] / "manifest.json")["stale_overrides"] == build.read(build.OVERRIDES)
+    assert not build.read(args[3] / "dialogue.json")["mouth_overrides"]
+
+
+def test_stage_dialogue_matches_board(tmp_path):
+    from examples.paper_boat.boards import build as boards
+
+    board = boards.Board(build.story(build.STORY), boards.read(boards.HERE / "board.json"))
+    plan = boards.shot_plan(board, "fixture")
+    build.build(build.STORY, tmp_path, tmp_path / "lib", tmp_path / "out", silent=True)
+    fragment = build.read(tmp_path / "out/dialogue.json")
+    for stage, count in [("porch", 6), ("pond", 9), ("porch_evening", 3)]:
+        bare = build.merge_stage(boards.animatic(board, stage, False), fragment, plan, stage)
+        scoped = build.merge_stage(boards.animatic(board, stage, True), fragment, plan, stage)
+        assert bare == scoped
+        assert len(bare["dialogue"]) == count
+        assert all("_silent@" in bare["refs"][r["clip"]] for r in bare["dialogue"])
