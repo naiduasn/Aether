@@ -256,7 +256,7 @@ Each was fixed in data or code and all five jobs were run again. The numbers abo
   - At the handoff (111–119) the boxes overlap by up to 61 square units, and the noses nearly meet. After the handoff edit, they overlap by up to 148 at frames 122–132.
   - During the crouch (209–229) the overlap reaches 117. In decoded frames, Juniper's ear passes behind Milo's muzzle.
   - These overlaps are accepted for this test scene, not solved.
-- **Walks and crouches.** Each actor gets one walk, and a crouch may come only after that walk's last contact.
+- **Walks and crouches.** An actor's walks run one after another, each starting where the last stopped (the request's `walk.then`), and a crouch may come only after the last walk's last contact.
 - **Carrier rig.** A falling prop needs an attachment row to a carrier rig at the release frame. In `--metrics`, a step outside the clip is `null`. A carrier-only scene reports `null` for ground soles.
 - **Staging.** Milo's idle near arm reads as a dark shape against his belly.
 - **Review.** The acting has been reviewed only on contact sheets decoded from the fetched movie, not watched at playback speed. There is no interactive viewer yet.
