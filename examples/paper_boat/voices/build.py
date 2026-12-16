@@ -36,7 +36,10 @@ the mix can be built before anyone records. Placeholders are marked as such in t
 generated cues as director.speech requires. A replaced take makes its corrections stale: build drops them from
 the fragment and lists them under stale_overrides for review instead of failing the film.
 
-Merge the fragment with merge(project, fragment) below: it unions refs and replaces dialogue and mouth_overrides.
+Use merge(project, fragment) for a whole film. For each unlocked 1.5C stage, use
+merge_stage(project, fragment, shot_plan, stage) with shot_plan.json from the same board build.
+This replaces C's optional dialogue defaults with the selected takes or explicit silent placeholders.
+Lock the resulting project before export. Permission references must match the current casting record.
 """
 
 import argparse
@@ -203,6 +206,8 @@ def status(s, voices=None):
             why = "role is unassigned"
         elif sel["performer"] != c["performer"]:
             why = f"take {sel['take']} is by {sel['performer']}, not the {c['state']} performer {c['performer']}"
+        elif sel["permission_ref"] != c["permission"]["ref"]:
+            why = f"take {sel['take']} permission does not match the current casting permission"
         elif sel["samples"] > span:
             why = f"take {sel['take']} overruns its span by {sel['samples'] - span} samples; trim the recording or widen the span in 1.5A"
         elif voices is not None:
@@ -292,6 +297,12 @@ def imported(library, ref, take):
         item = read(path)
         if item["audio_sha256"] != take["sha256"]:
             raise ValueError(f"{ref} in the Library holds other audio than take {take['take']} of {take['line']}")
+        wav = path.with_suffix(".wav")
+        if item["audio"] != wav.name or not wav.is_file() or file_sha(wav) != take["sha256"]:
+            raise ValueError(f"{ref}: missing or changed staged WAV")
+        with wave.open(str(wav)) as w:
+            if (w.getframerate(), w.getsampwidth(), w.getnchannels(), w.getnframes()) != (RATE, 2, 1, take["samples"]):
+                raise ValueError(f"{ref}: staged WAV format or duration differs from the ledger")
         return item
     return None
 
@@ -303,7 +314,7 @@ def build(story_path, voices, library, out, silent=False, exe=None, recognizer="
     rows = status(s, voices)
     overrides = read(OVERRIDES)
     frag = dict(refs={}, dialogue=[], mouth_overrides={})
-    stale = {}
+    stale = dict(overrides)
     for row in rows:
         line = next(x for x in s["lines"] if x["id"] == row["id"])
         role = r[row["speaker"]]
@@ -312,15 +323,16 @@ def build(story_path, voices, library, out, silent=False, exe=None, recognizer="
             ref = f"dialogue/{row['id']}@{row['take']}"
             item = imported(library, ref, take)
             if item is None:
-                item = speech.import_line(library, ref, Path(voices) / take["path"], row["speaker"],
-                                          take.get("script", line["text"]), rights(take, role), recognizer, exe)
+                speech.import_line(library, ref, Path(voices) / take["path"], row["speaker"],
+                                   take.get("script", line["text"]), rights(take, role), recognizer, exe)
+                item = imported(library, ref, take)
+            if item is None or item["speaker"] != row["speaker"]:
+                raise ValueError(f"{ref}: missing item or wrong speaker")
             row["ref"] = ref
             o = overrides.get(row["id"])
-            if o is not None:
-                if o["audio_sha256"] != item["audio_sha256"] or o["cues_sha256"] != digest(item["lipsync"]["cues"]):
-                    stale[row["id"]] = o
-                else:
-                    frag["mouth_overrides"][row["id"]] = o
+            if (o is not None and o["audio_sha256"] == item["audio_sha256"]
+                    and o["cues_sha256"] == digest(item["lipsync"]["cues"])):
+                frag["mouth_overrides"][row["id"]] = stale.pop(row["id"])
         elif silent:
             row["ref"] = placeholder(library, line, row["speaker"], row["span_samples"])
             row["status"] = "MISSING (silent placeholder)"
@@ -378,6 +390,26 @@ def merge(project, fragment):
     p["dialogue"] = fragment["dialogue"]
     p["mouth_overrides"] = fragment["mouth_overrides"]
     return p
+
+
+def merge_stage(project, fragment, shot_plan, stage):
+    """Use only this stage's lines. Replace only the board generator's default dialogue refs."""
+    shots = [shot for shot in shot_plan["shots"] if shot["stage"] == stage]
+    if not shots:
+        raise ValueError(f"unknown stage {stage!r}")
+    lines = {line["id"]: line for shot in shots for line in shot["lines"]}
+    refs = dict(project["refs"])
+    for key in lines:
+        if refs.get(key) == f"dialogue/{key}@1":
+            del refs[key]
+    rows = [row for row in fragment["dialogue"] if row["clip"] in lines]
+    for row in rows:
+        line = lines[row["clip"]]
+        if (row["speaker"], row["at"], row["end"]) != (line["speaker"], line["start"], line["end"]):
+            raise ValueError(f"{row['clip']}: dialogue does not match the shot plan")
+    selected = {row["clip"]: fragment["refs"][row["clip"]] for row in rows}
+    overrides = {k: v for k, v in fragment["mouth_overrides"].items() if k in selected}
+    return merge(dict(project, refs=refs), dict(refs=selected, dialogue=rows, mouth_overrides=overrides))
 
 
 def main(argv=None):
