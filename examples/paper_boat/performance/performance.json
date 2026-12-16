@@ -15,8 +15,10 @@
   "stash": {"ref": "cast/carrier@1", "z": -30, "role": "Parked offstage, behind the set's back drawing (z -20) so nothing it holds is ever drawn. Holds swap variants until their swap: on the swap frame it sits on the target socket, so the incoming variant lands with no offset, and on the next frame it takes the replaced prop away"},
   "rest": {"ref": "cast/carrier@1", "z": -4.5, "role": "Static. Holds a prop that rests off its set socket since an earlier shot (an attachment keeps the world pose it was put down at, but a new shot starts its owner at the socket). Behind the table (z -4), so props put on the table top draw in front of it"}
  },
- "swaps": [
-  {"at": "glug+12", "out": "galleon", "in": "galleon_soggy", "why": "Under the water lip after the first sinking, so galleon_retrieve at 2712 lifts the soggy one"},
+ "variants": {"galleon_bent": {"ref": "props/galleon_bent@1", "need": "The galleon after the lamp snag, mast bent over"}},
+  "swaps": [
+  {"at": "mast_snag+56", "out": "galleon", "in": "galleon_bent", "carries": true, "why": "The crumple: the third tug bends the mast against the lamp; the bent galleon is the story's galleon from here to the sinking"},
+    {"at": "glug+12", "out": "galleon_bent", "in": "galleon_soggy", "why": "Under the water lip after the first sinking, so galleon_retrieve at 2712 lifts the soggy one"},
   {"at": "tip_over", "out": "small_boat", "in": "small_boat_tipped", "why": "The button gag: the crooked boat falls over on the table"}
  ],
  "poses": {
@@ -33,6 +35,8 @@
   "wince":     {"joints": {"body": {"angle": 3}, "head": {"angle": 10}, "ear_l": {"angle": 10, "y": 2}, "ear_r": {"angle": -10, "y": 2}, "brow": {"y": 1.5}}, "drawings": {"eyes": "eyes_closed", "mouth": "mouth_closed"}},
   "tug_back":  {"joints": {"body": {"angle": -10}, "head": {"angle": -4}, "tail": {"angle": 12}, "brow": {"y": -2}}, "drawings": {"eyes": "eyes_closed", "mouth": "mouth_closed"}},
   "tug_slack": {"joints": {"body": {"angle": -2}, "head": {"angle": 2}, "tail": {"angle": 0}}},
+  "tug_pin": {"joints": {"body": {"angle": -10}, "head": {"angle": -4}, "tail": {"angle": 12}, "brow": {"y": -2}, "arm_l": {"angle": 17}, "paw_l": {"angle": 2}}, "drawings": {"eyes": "eyes_closed", "mouth": "mouth_closed"}},
+  "tug_pin_slack": {"joints": {"body": {"angle": -2}, "head": {"angle": 2}, "tail": {"angle": 0}, "arm_l": {"angle": 9}, "paw_l": {"angle": 0}}},
   "haul_back": {"joints": {"body": {"angle": -10}, "head": {"angle": -16}, "tail": {"angle": 14}, "brow": {"y": -2}}, "drawings": {"eyes": "eyes_closed", "mouth": "mouth_closed"}},
   "windmill_a":{"joints": {"body": {"angle": 8}, "head": {"angle": -8}, "arm_r": {"angle": -150}, "tail": {"angle": -25}, "ear_l": {"y": -6}, "ear_r": {"y": -6}}, "drawings": {"eyes": "eyes_wide", "mouth": "mouth_wide"}},
   "windmill_b":{"joints": {"body": {"angle": 10}, "head": {"angle": -6}, "arm_r": {"angle": 40}, "tail": {"angle": -32}}},
@@ -177,18 +181,18 @@
    "camera": [{"frame": {"subjects": {"milo": ["head", "body"], "juniper": "head"}}}]},
 
   {"id": "galleon_stuck",
-   "intent": "Three tugs with escalating follow-through, a crumple, and he waddles out anyway. Juniper has already gone, exiting left (her facing) behind him: he is lifted a depth step for the shot so their heads never meet; Milo exits right.",
+   "intent": "He hurries for the steps; at mast_snag the mast catches the lamp and stops him dead. Three tugs with escalating follow-through, the third bends the mast (the bent variant swaps in), and he waddles out anyway under the lamp. Juniper has already gone, exiting left (her facing) behind him: he is lifted a depth step for the shot so their heads never meet; Milo exits right.",
    "blocking": {"juniper": {"x": 532, "walk": -200, "at": 10, "until": 114, "every": 8},
-                "milo": {"x": 404, "walk": 1060, "at": "mast_snag+100", "until": 280, "every": 8}},
-   "props": ["paper_boat", "galleon"],
+                "milo": {"x": 404, "walk": 672, "at": 12, "until": "mast_snag", "every": 8, "then": [{"walk": 1160, "at": "mast_snag+96", "until": 260, "every": 8}]}},
+   "props": ["paper_boat", "galleon", "galleon_bent"],
    "acts": [
     {"actor": "milo", "at": 0, "joints": {"root": {"z": 10}, "tail": {"z": 11}, "tail_tip": {"z": 11.1}, "leg_b": {"z": 12}, "shin_b": {"z": 12.1}, "foot_b": {"z": 12.2}, "arm_r": {"z": 12.5}, "fore_r": {"z": 12.6}, "body": {"z": 13}, "leg_f": {"z": 14}, "shin_f": {"z": 14.1}, "foot_f": {"z": 14.2}, "ear_l": {"z": 14.5}, "ear_r": {"z": 14.6}, "cheek": {"z": 14.9}, "head": {"z": 15}, "eyes": {"z": 16}, "mouth": {"z": 16}, "brow": {"z": 16.1}, "arm_l": {"z": 17}, "fore_l": {"z": 11.95}, "paw_l": {"z": 12}, "crumb": {"z": 19}}},
     {"actor": "milo", "at": 0, "act": "eager", "frames": 1},
-    {"actor": "milo", "at": "mast_snag+4", "act": "tug_back", "frames": 5, "follow": true},
-    {"actor": "milo", "at": "mast_snag+16", "act": "tug_slack", "frames": 6},
-    {"actor": "milo", "at": "mast_snag+26", "act": "tug_back", "frames": 5, "follow": true},
-    {"actor": "milo", "at": "mast_snag+38", "act": "tug_slack", "frames": 6},
-    {"actor": "milo", "at": "mast_snag+50", "act": "tug_back", "frames": 4, "follow": true},
+    {"actor": "milo", "at": "mast_snag+4", "act": "tug_pin", "frames": 5, "follow": true},
+    {"actor": "milo", "at": "mast_snag+16", "act": "tug_pin_slack", "frames": 6},
+    {"actor": "milo", "at": "mast_snag+26", "act": "tug_pin", "frames": 5, "follow": true},
+    {"actor": "milo", "at": "mast_snag+38", "act": "tug_pin_slack", "frames": 6},
+    {"actor": "milo", "at": "mast_snag+50", "act": "tug_pin", "frames": 4, "follow": true},
     {"actor": "milo", "at": "mast_snag+62", "act": "startle", "frames": 3, "follow": true},
     {"actor": "milo", "at": "mast_snag+86", "act": "proud", "frames": 10, "follow": true}
    ],
@@ -201,13 +205,13 @@
    "acts": [
     {"actor": "milo", "at": 0, "joints": {"fore_l": {"z": 1.95}, "paw_l": {"z": 2}}}
    ],
-   "props": ["paper_boat", "galleon"],
+   "props": ["paper_boat", "galleon_bent"],
    "camera": [{"center": [480, 270], "zoom": 1.0}]},
 
   {"id": "heroic_pose",
    "intent": "Trophy pose on the stone: galleon overhead, chest out, eyes shut. Juniper holds hers closer.",
    "blocking": {"milo": {"x": 400}, "juniper": {"x": 556, "walk": 690, "at": 120, "until": 160, "every": 10}},
-   "props": ["paper_boat", "galleon"],
+   "props": ["paper_boat", "galleon_bent"],
    "acts": [
     {"actor": "milo", "at": 0, "joints": {"fore_l": {"z": 1.95}, "paw_l": {"z": 2}}},
     {"actor": "milo", "at": 20, "act": "proud", "frames": 10, "follow": true, "drop": ["mouth"]},
@@ -219,13 +223,13 @@
           {"actor": "juniper", "at": 0, "frames": 1, "path": [[566, 380]]},
           {"actor": "juniper", "at": 120, "frames": 40, "path": [[700, 380]]}],
    "views": {"milo": [{"at": 30, "turn": "quarter"}, {"at": "milo_launch_one.end+8", "turn": "profile"}]},
-   "camera": [{"frame": {"subjects": {"milo": "root", "galleon": "galleon"}, "look": 0.1}},
-              {"at": "milo_launch_one.end+4", "ease": 20, "frame": {"subjects": {"milo": "root", "juniper": "root", "galleon": "galleon"}}}]},
+   "camera": [{"frame": {"subjects": {"milo": "root", "galleon_bent": "galleon_bent"}, "look": 0.1}},
+              {"at": "milo_launch_one.end+4", "ease": 20, "frame": {"subjects": {"milo": "root", "juniper": "root", "galleon_bent": "galleon_bent"}}}]},
 
   {"id": "launch_one",
    "intent": "He sets it down with ceremony. It sits proudly. Then it leans, and so does he.",
    "blocking": {"milo": {"x": 400}, "juniper": {"x": 690}},
-   "props": ["paper_boat", "galleon"],
+   "props": ["paper_boat", "galleon_bent"],
    "float": [[0, -24, -39, 0, 1], ["launch_one+1", 30, 0, 0, 14], ["launch_one+30", 70, -1, -2, 24], ["launch_one+60", 96, 0, 2, 16],
              ["launch_one+96", 98, 1, 10, 30], ["launch_one+140", 98, 3, 18, 16]],
    "float_front": ["launch_one", "launch_one+60"],
@@ -242,14 +246,14 @@
           {"actor": "milo", "at": "launch_one-24", "frames": 24, "path": [{"anchor": "water", "offset": [-24, -39]}]},
           {"actor": "milo", "at": "launch_one+10", "frames": 16, "path": [[420, 390]]},
           {"actor": "juniper", "at": 0, "frames": 1, "path": [[700, 380]]}],
-   "gaze": [{"actor": "milo", "at": "launch_one", "until": 186, "look": "galleon"},
-            {"actor": "juniper", "at": "launch_one", "until": 186, "look": "galleon"}],
-   "camera": [{"frame": {"subjects": {"milo": "root", "galleon": "galleon"}, "look": 0.15}}]},
+   "gaze": [{"actor": "milo", "at": "launch_one", "until": 186, "look": "galleon_bent"},
+            {"actor": "juniper", "at": "launch_one", "until": 186, "look": "galleon_bent"}],
+   "camera": [{"frame": {"subjects": {"milo": "root", "galleon_bent": "galleon_bent"}, "look": 0.15}}]},
 
   {"id": "sink_one",
    "intent": "A slow, dignified sinking. Milo salutes it, eyes shut. Juniper winces on the glug.",
    "blocking": {"milo": {"x": 400}, "juniper": {"x": 690}},
-   "props": ["paper_boat", "galleon", "galleon_soggy"],
+   "props": ["paper_boat", "galleon_bent", "galleon_soggy"],
    "float": [[0, 98, 3, 18, 1], ["sink_one", 98, 3, 18, 1], ["sink_one+60", 98, 120, 24, 48], ["glug-10", 98, 260, 30, 10]],
    "acts": [
     {"actor": "milo", "at": 0, "act": "worry", "frames": 1},
@@ -298,6 +302,8 @@
    "props": ["paper_boat", "galleon_soggy"],
    "float": [[0, 76, 90, 450, 1]],
    "acts": [
+    {"actor": "juniper", "at": "tail_grab-18", "joints": {"arm_r": {"z": 7.2}, "fore_r": {"z": 7.3}}},
+    {"actor": "juniper", "at": "tail_grab+54", "joints": {"arm_r": {"z": 2.5}, "fore_r": {"z": 2.6}}},
     {"actor": "milo", "at": 0, "act": "droop", "frames": 1},
     {"actor": "milo", "at": "wobble-40", "act": "eager", "frames": 20, "follow": true},
     {"actor": "milo", "at": "wobble", "act": "windmill_a", "frames": 6, "follow": true},
@@ -315,7 +321,7 @@
           {"actor": "milo", "at": "tail_grab-14", "frames": 12, "path": [[452, 380]]},
           {"actor": "milo", "at": "tail_grab+40", "frames": 16, "path": [[420, 400]]},
           {"actor": "juniper", "at": 0, "frames": 1, "path": [[746, 388]]},
-          {"actor": "juniper", "at": 1, "frames": 70, "path": [[468, 388]]},
+          {"actor": "juniper", "at": 1, "frames": 70, "path": [[504, 356]]},
           {"actor": "juniper", "arm": "arm_r", "at": "tail_grab-18", "frames": 18, "path": [{"socket": "milo.paw_l", "at": "tail_grab", "offset": [0, 0]}]},
           {"actor": "juniper", "arm": "arm_r", "at": "tail_grab+40", "frames": 14, "path": [[510, 410]]}],
    "touches": ["tail_grab"],
@@ -346,7 +352,7 @@
   {"id": "best_boat",
    "intent": "He sits hard; ears drop; a long sigh. Juniper watches him the whole time and says nothing.",
    "blocking": {"milo": {"x": 400}, "juniper": {"x": 506}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "acts": [
     {"actor": "milo", "at": 0, "act": "droop", "frames": 1},
     {"actor": "milo", "at": "slump", "joints": {"body": {"angle": 10}, "head": {"angle": 18}}, "frames": 5, "ease": "sine_in_out"},
@@ -386,7 +392,7 @@
   {"id": "offer",
    "intent": "She sits beside him and holds the boat out on her open paw. She is still a little afraid; her ears say so.",
    "blocking": {"milo": {"x": 404}, "juniper": {"x": 500}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "acts": [
     {"actor": "juniper", "at": 0, "act": "resolve", "frames": 1},
     {"actor": "juniper", "at": "offer+4", "act": "tender", "frames": 14, "follow": true, "drop": ["mouth"]},
@@ -424,7 +430,7 @@
   {"id": "for_sailing",
    "intent": "She places it in his paw and closes his fingers around it. The handoff happens on both paws at once.",
    "blocking": {"milo": {"x": 404}, "juniper": {"x": 504, "walk": 556, "at": "handoff+20", "until": "handoff+44", "every": 8}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "acts": [
     {"actor": "juniper", "at": 0, "act": "tender", "frames": 1},
     {"actor": "juniper", "at": "handoff+6", "act": "content", "frames": 14, "follow": true},
@@ -447,7 +453,7 @@
   {"id": "gentle_launch",
    "intent": "Both lean in and hold their breath. He sets it down like an egg. Neither body moves on the release.",
    "blocking": {"milo": {"x": 404}, "juniper": {"x": 556}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "float": [[0, -13, -33, 0, 1], ["gentle_launch+1", 30, 0, -1, 18], ["gentle_launch+30", 30, 0, 1, 16]],
    "float_front": ["gentle_launch", "gentle_launch+20"],
    "acts": [
@@ -468,7 +474,7 @@
   {"id": "it_floats",
    "intent": "The sail catches a breath. Wonder opens on Milo's face, turned to us.",
    "blocking": {"milo": {"x": 404}, "juniper": {"x": 556}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "float": [[0, 30, 0, 1, 1], ["floats", 30, 0, -2, 12], ["floats+30", 30, 0, 1, 40], ["floats+90", 30, 0, -1, 50]],
    "acts": [
     {"actor": "milo", "at": 0, "act": "hold_breath", "frames": 1},
@@ -541,16 +547,18 @@
   {"id": "boat_returns",
    "intent": "It bumps the bank. He lifts it out and returns it with both paws, like a promise kept.",
    "blocking": {"milo": {"x": 404}, "juniper": {"x": 556, "walk": 504, "at": "return_handoff-48", "until": "return_handoff-24", "every": 8}},
-   "props": ["paper_boat"],
+   "props": ["paper_boat", "galleon_soggy"],
    "float": [[0, 244, 0, -2, 1], [10, 0, 0, 3, 36], [48, 0, 0, 0, 6]],
    "acts": [
     {"actor": "milo", "at": 0, "act": "relief", "frames": 1},
+    {"actor": "milo", "at": "return_bank-16", "joints": {"body": {"angle": 20}}, "frames": 14, "ease": "sine_in_out"},
+    {"actor": "milo", "at": "return_bank+6", "joints": {"body": {"angle": -2}}, "frames": 16, "ease": "sine_in_out"},
     {"actor": "milo", "at": "milo_thank_you-8", "act": "heart", "frames": 10, "follow": true, "drop": ["mouth"]},
     {"actor": "juniper", "at": 0, "act": "relief", "frames": 1},
     {"actor": "juniper", "at": "return_handoff-26", "act": "tender", "frames": 14, "follow": true}
    ],
    "ik": [{"actor": "milo", "at": 0, "frames": 1, "path": [[440, 408]]},
-          {"actor": "milo", "at": "return_bank-14", "frames": 14, "path": [{"anchor": "water", "offset": [0, -4]}]},
+          {"actor": "milo", "at": "return_bank-14", "frames": 14, "path": [{"anchor": "water", "offset": [2, -20]}]},
           {"actor": "milo", "at": "return_bank+6", "frames": 18, "path": [[440, 380]]},
           {"actor": "milo", "at": "return_handoff-18", "frames": 16, "path": [[448, 372]]},
           {"actor": "juniper", "at": 0, "frames": 1, "path": [[532, 384]]},

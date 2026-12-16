@@ -255,15 +255,21 @@ def request(root, perf, actor=None, where=None):
             cartoon.keys(a, {"actor", "walk", "until"}, {"at", "after", "offset_frames"}, label=label)
             w = cartoon.keys(a["walk"], {"to_x", "every", "sync"}, label=f"{label} walk")
             end = when({"at": a["until"]}, cues, frames, label)
-            if walk or not cartoon.positive(w["every"]) or end - w["every"] < at:
-                raise ValueError(f"{label}: one walk, with a positive step period that fits before until")
+            last = walk and (walk.get("then") or [walk])[-1]["contacts"][-1]
+            if walk and at <= last or not cartoon.positive(w["every"]) or end - w["every"] < at:
+                raise ValueError(f"{label}: walks one after another, each with a positive step period that fits "
+                                 f"before until")
             contacts = list(range(end, at + w["every"] // 2 - 1, -w["every"]))[::-1]
             if len(contacts) < 3:
                 raise ValueError(f"{label}: a walk needs at least three contacts")
             for c in w["sync"]:
                 if when({"at": c}, cues, frames, label) not in contacts:
                     raise ValueError(f"{label}: cue {c!r} at frame {cues.get(c)} is not a footfall {contacts}")
-            walk = dict(start=at, to_x=cartoon.finite(w["to_x"], label), contacts=contacts)
+            seg = dict(start=at, to_x=cartoon.finite(w["to_x"], label), contacts=contacts)
+            if walk:  # a later walk continues from where the last one stopped (only then does the request say so)
+                walk.setdefault("then", []).append(seg)
+            else:
+                walk = seg
         elif kind == ["ik"]:
             cartoon.keys(a, {"actor", "ik", "frames", "path"}, {"at", "after", "offset_frames", "ease", "behind", "flip"},
                          label=label)
@@ -331,7 +337,7 @@ def request(root, perf, actor=None, where=None):
     root_y = [r for r in fk.get("root.y", []) if r[0] == 0]
     if not root_x or not root_y or len(fk["root.x"]) != 1 or "root.angle" in fk:
         raise ValueError("set root x and y once at frame 0; the walk moves the root")
-    if any(r[0] < walk["contacts"][-1] for r in fk["root.y"][1:]):
+    if any(r[0] < (walk.get("then") or [walk])[-1]["contacts"][-1] for r in fk["root.y"][1:]):
         raise ValueError("a later root.y key crouches, so it must follow the walk's last contact")
     bones = []
     tips = {j["chain"][0]: j for j in jiggle}
@@ -354,6 +360,9 @@ def request(root, perf, actor=None, where=None):
     walk.update(WALK, full=full, reach=full - 0.5, from_x=root_x[0][2], root_y=root_y[0][2],
                 ankle_y=root_y[0][2] + foot_y, lead=LEGS[0][0],
                 legs=[dict(thigh=t, shin=s, foot=f, hip=parts[t]["at"], flip=facing < 0) for t, s, f in LEGS])
+    prev = walk
+    for seg in walk.get("then", []):
+        seg["from_x"], prev = prev["to_x"], seg
     held = [s for k, item in figures.items() if item["kind"] == "prop" for d in item["drawings"].values() for s in d]
     req = dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
                fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=jiggle, blinks=sorted(blinks), eyes="eyes", facing=facing,
