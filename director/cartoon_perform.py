@@ -722,6 +722,12 @@ def bake_scene(root, perf):
     raise ValueError(f"the contact solve still changed after {PASSES} passes; a target depends on a later frame")
 
 
+def walk_contacts(walk):
+    """Report actual footfalls across all walks, excluding the stationary solver placeholder."""
+    return [frame for segment in (walk, *walk.get("then", [])) if not segment.get("stand")
+            for frame in segment["contacts"]]
+
+
 def metrics(root, project, req, solved, swap):
     """Renderer-neutral checks of the solved motion, from Director's own evaluation of the baked picture."""
     prepared = cartoon.prepare(root, project, project["canvas"]["width"], project["canvas"]["height"])
@@ -761,7 +767,7 @@ def metrics(root, project, req, solved, swap):
     states = [json.dumps({k: v for k, v in cartoon.evaluate(picture, f).items() if k != "frame"}, sort_keys=True)
               for f in range(frames)]
     held = [f for f in range(1, frames) if states[f] == states[f - 1]]
-    steps = sorted(set(req["walk"]["contacts"]))
+    steps = walk_contacts(req["walk"])
     ik_err = max((e for _, e in solved["diagnostics"]["ik_arm_error"]), default=0)
     visible = None
     if swap:
@@ -841,7 +847,7 @@ def contact_metrics(root, project, reqs, solves, falls):
                 low += [extent(picture, worlds[f][f"{actor}/{foot}"])[3] for f in range(int(plan["from"]), end)]
             feet[thigh] = dict(stances=len(drift), max_drift=r(max(drift)), sole=r([min(low), max(low)]))
         rooty = [spot(f, f"{actor}/root")[1] for f in range(frames)]
-        actors[actor] = dict(feet=feet, contacts=reqs[actor]["walk"]["contacts"], facing=reqs[actor]["facing"],
+        actors[actor] = dict(feet=feet, contacts=walk_contacts(reqs[actor]["walk"]), facing=reqs[actor]["facing"],
                              crouch=r(max(rooty) - rooty[0]), arm_ik_max_error=r(max(
                                  (e for _, e in solved["diagnostics"]["ik_arm_error"]), default=0), 4),
                              arm_ik_misses={f: r(e) for f, e in solved["diagnostics"]["ik_arm_error"] if e > 0.1})

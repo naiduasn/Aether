@@ -34,6 +34,15 @@ class PerformanceTest(unittest.TestCase):
         ctx = self.ctx if ctx is None else ctx
         return build.source(ctx["story"], ctx["perf"], self.shots[sid], ctx)
 
+    def test_contact_metrics_exclude_standing_and_include_walk_after_pause(self):
+        from director.cartoon_perform import walk_contacts
+
+        self.assertEqual(walk_contacts({"stand": True, "contacts": [109, 117, 125]}), [])
+        walk = {"contacts": [8, 16, 24]}
+        self.assertEqual(walk_contacts(walk), [8, 16, 24])
+        walk["then"] = [{"contacts": [128, 136, 144]}]
+        self.assertEqual(walk_contacts(walk), [8, 16, 24, 128, 136, 144])
+
     def test_all_shots_have_absolute_source_and_sequence_trims(self):
         clips = build.sequence(self.story)["clips"]
         self.assertEqual(len(clips), 32)
