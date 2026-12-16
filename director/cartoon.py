@@ -205,10 +205,13 @@ def figure(item, label):
             raise ValueError(f"{where}: missing drawing {value!r}")
         return value
 
+    optional = {"depth"} if kind in ("set", "prop") else set()
     for k, p in parts.items():
-        keys(p, {"parent", "at", "z", "drawing"}, label=f"{label} part {name(k)}")
+        keys(p, {"parent", "at", "z", "drawing"}, optional, label=f"{label} part {name(k)}")
         point(p["at"], f"{label} part {k}")
         finite(p["z"], f"{label} part {k} z")
+        if "depth" in p and (type(p["depth"]) not in (int, float) or not 0 <= p["depth"] <= 1):
+            raise ValueError(f"{label} part {k} depth: expected 0 (far) to 1 (near)")
         drawn(p["drawing"], f"{label} part {k}")
         if p["parent"] is not None and p["parent"] not in parts:
             raise ValueError(f"{label} part {k}: unknown joint {p['parent']!r}")
@@ -469,6 +472,8 @@ def prepare(root, project, width, height, pinned=True):
             layers.append(dict(id=f"{iid}/{part}", instance=iid, kind=item["kind"], order=[index, p],
                                parent=spec["parent"] and f"{iid}/{spec['parent']}", at=spec["at"],
                                z=spec["z"], drawing=spec["drawing"] and f"{iid}/{spec['drawing']}"))
+            if "depth" in spec:
+                layers[-1]["depth"] = spec["depth"]
     picture = dict(
         cartoon_picture=FORMAT, title=project["title"], canvas=canvas,
         clock=dict(fps=fps, frames=frames, sample_rate=rate, samples_per_frame=step),
