@@ -43,7 +43,7 @@ D fits recorded takes inside it. When a take runs long, A moves the span. D does
 Socket names follow the Director convention `instance.socket`. `milo.paw_l` and `juniper.paw_l` exist on the
 rigs. `room.table_top`, `room.water` and `room.bank` are sockets on B's set layouts, with `room` as the set
 instance. See `examples/paper_boat/art/manifest.json` (1.5B). `room.water` is a fixed point at `[450, 440]`. E
-animates the boat's drift on its own carrier, and B owns the waterline. `milo.tail` names a part, not a socket.
+animates the boat's drift on its own carrier, and B owns the waterline.
 
 ## Asset needs
 
@@ -51,7 +51,7 @@ animates the boat's drift on its own carrier, and B owns the waterline. `milo.ta
   `porch_evening` onward. `pond` uses `sets/paper_pond@1`.
 - **Props:** `paper_boat`, `galleon`, `galleon_soggy`, `small_boat`, `small_boat_tipped`. See `props` in
   `story.json`. The soggy and tipped props replace their originals by swapping visibility on the cut or the cue.
-- **Cast:** `cast/milo_listener@1`, `cast/juniper_listener@1`. No new rigs.
+- **Cast:** `cast/milo_listener@1`, `cast/juniper_listener@1`. Use the socket variant below for the rescue.
 
 ## Timeline checks
 
@@ -59,9 +59,15 @@ From the repository root, run `python3 -B -m unittest discover -s examples/paper
 The tests compare the screenplay with the timeline, check ownership through both launches and limit
 dialogue to 2.5 words per second for planning. Recorded takes still need individual timing checks.
 
-## Known gaps
+## Staging and open checks
 
-- The screenplay calls for a tail grab. The performance draft stages a paw grab instead. Resolve
-  that difference during the performance review before approving the shot.
+- Keep the cue ID `tail_grab` for existing timing references. At 3120 Juniper holds the paper boat
+  in her left paw and catches Milo’s left paw with her right. Use B’s socket-compatible
+  `cast/juniper_pb@1` for this shot. Check the free paw in the performance bake.
+- Card artwork is independent of live prop ownership. Composite the painted water and boat for
+  the title and the evening tabletop with both boats for credits. Cut to black at 7152.
+- The small boat is offscreen until the evening gift reveal. Its starting owner applies only
+  once it appears. Swap to the tipped drawing at `tip_over`. The refolding happens offscreen.
+- `title_in` and `credits_in` mark shot starts. Use the text ranges for lettering.
 - `galleon_soggy` has no contact before `galleon_retrieve`. Its initial owner is `room.water`, hidden until the swap.
 - Credits use no personal names until voices and crew are confirmed.

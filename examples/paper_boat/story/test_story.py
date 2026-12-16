@@ -276,7 +276,8 @@ class StoryTest(unittest.TestCase):
             previous_frame = frame
             if contact["kind"] == "touch":
                 self.assertNotIn("prop", contact)
-                self.assertEqual((contact["from"], contact["to"]), (JUNIPER, "milo.tail"))
+                self.assertNotEqual(contact["from"], owners["paper_boat"], "boat paw is occupied")
+                self.assertEqual((contact["from"], contact["to"]), ("juniper.paw_r", MILO))
                 continue
             self.assertEqual(contact["kind"], "prop")
             prop = contact["prop"]
@@ -319,6 +320,12 @@ class StoryTest(unittest.TestCase):
             ],
         )
         self.assertEqual([c["id"] for c in contacts if c["kind"] == "touch"], ["tail_grab"])
+
+    def test_rescue_requires_a_free_paw(self):
+        contacts = deepcopy(self.story["contacts"])
+        next(c for c in contacts if c["id"] == "tail_grab")["from"] = JUNIPER
+        with self.assertRaisesRegex(AssertionError, "boat paw is occupied"):
+            self.assert_ownership(contacts)
 
     def test_ownership_controls_reject_missing_fish_out_and_wrong_variant(self):
         contacts = self.story["contacts"]

@@ -15,7 +15,7 @@ half, and Milo marches on as if it hasn't.
 
 At the pond, Milo gives the galleon a hero's launch. It sits proudly on the water, leans, and sinks with great
 dignity, mast last, with a small glug. He fishes it out and shoves it off harder. It spins in a circle and sinks
-faster. He leans out to blow it back up and nearly falls in. Juniper catches him by the tail.
+faster. He leans out to blow it back up and nearly falls in. Juniper catches his paw.
 
 Then the fun stops. Milo sits on the bank with the soggy lump at his feet and says it was going to be the best
 boat. Juniper looks at her own boat, the one she has kept so safe, then at her friend. Keeping it dry would be
@@ -61,7 +61,7 @@ back home beside a crooked new friend.
 | Credits | 6720–7200 | Over the two boats, then black from 7152 |
 
 Comedy comes from timing and props rather than jokes: the drooping mast, the snag on the lamp, the slow dignified
-sink and salute, the spin, the windmill and tail grab, and the last tip-over. The emotional beats are kept
+sink and salute, the spin, the windmill and paw grab, and the last tip-over. The emotional beats are kept
 quiet: one held close-up with no words (`the_choice`, 12 s) and one breath-held launch.
 
 ## Screenplay
@@ -120,7 +120,7 @@ crumple. Milo waddles out anyway, chin high. Juniper follows, boat held close.
 
 A hard shove (2856). It spins in a circle and goes under faster (2928).
 
-`wobble` 2976–3264. Milo leans out to blow it back up. He tips (3060), windmills, and Juniper grabs his tail
+`wobble` 2976–3264. Milo leans out to blow it back up. He tips (3060), windmills, and Juniper catches his paw with her free right paw
 (3120). Hold on the lean.
 
 `soggy_lump` 3264–3408. Milo upright. He fishes the dripping galleon out of the water (3276). It plops at his feet (3336).
