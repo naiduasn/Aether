@@ -50,7 +50,7 @@ its camera enables [multiplane parallax](cartoon_camera.md#multiplane-parallax-1
 
 * **1.5B** Add a shot-level setting to the existing absolute-frame camera keys. The
   park fixture has matched flat and multiplane takes for the Farm.
-* **1.5C** Test occlusion against the hedge and table using existing paint and ownership rules.
+* **1.5C** [Key the park hedge and table's paint order](#foreground-staging-15c) while preserving socket contacts.
 * **1.5D** Use the same layer values for optional focus and atmosphere.
 * **1.5E** Evaluate reconstruction separately. Any proposed estimates should become
   editable manifest values. This kit has no model dependency.
@@ -102,6 +102,55 @@ its camera enables [multiplane parallax](cartoon_camera.md#multiplane-parallax-1
 ## Paint order and occlusion
 
 Milo and Juniper occupy z 0–9. A prop paints right after the part holding it. Backdrops go at about −20, furniture behind the actors at −9 to −1 and foreground pieces at 20 or above. In `park` the hedge (z 20 and 20.5) paints after every actor part and the flower and overlaps Juniper's back foot and the lamp base. In `porch` the railing at z 20 visibly crosses her legs. The table at −4 stays behind both actors.
+
+## Foreground staging (1.5C)
+
+Give a project an optional `staging` list to change the paint order of specific scenery layers over a shot.
+
+```json
+"staging": [
+  {"at": 0, "set": "room", "z": {"hedge_right": 4.35}},
+  {"at": 18, "set": "room", "z": {"table": 4.35}},
+  {"at": 80, "set": "room", "z": {"table": -4}}
+]
+```
+
+`set` is the set instance in `refs`. The `z` map names its parts after layout renaming and gives each a finite number. `at` is an absolute source frame or a cue. The key takes effect on that frame and holds until the same part's next key. Before its first key, the part uses the pinned Library z. Key each layer of a multi-layer piece that should change order. Two keys for one part at the same frame are ambiguous and refused. An empty or omitted list uses the Library order throughout.
+
+Use `depth` to choose how a layer responds to camera movement and `z` to choose which drawing paints over an overlap. The evaluator applies the sampled z to the existing painter's order and the depth correction to the layer's camera projection. A supported mug follows the table's paint order and shares its projection. The flower follows Juniper's paw. Choose z values between lower-body and face or hand layers to keep those drawings in front. Place changes where the silhouettes are clear so a stepped key takes effect without a visible pop. Check the whole move for cross-actor overlaps and cropping.
+
+### Worker verification
+
+After the phase is published on `main`, generate the data-only park fixture with the [SVG helper](#try-it) available. Run tests and media work on the designated worker. Farm submit runs the published `main` engine and offers preview or sequence jobs for cartoons. The unit tests require an approved shell on the worker.
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+export AETHER_BISCUIT_LIBRARY="$PWD/examples/biscuit/library"
+cargo +1.95.0 build --locked --manifest-path director/svg_art/Cargo.toml --target-dir build/svg-art
+uv run --frozen --project resonance python -B -m unittest \
+    tests.test_cartoon tests.test_cartoon_contact tests.test_cartoon_camera \
+    tests.test_cartoon_parallax tests.test_cartoon_kit -v
+uv run --frozen --project resonance python -B -m examples.biscuit.kit_art --parallax --staging build/park-staging
+```
+
+The two 96-frame takes reuse the 1.5B park camera and match in acting, art pins and sound. Milo crosses the table from frames 18–78. The staged table and mug paint over his lower silhouette during `[18, 80)`. Juniper's feet pass behind the right hedge in screen space as the camera moves. The hedge and table are below both actors' face and left-paw layers in the staged order. These are authored priorities for these two rigs.
+
+Use the [1.5B matched park procedure](cartoon_camera.md#matched-park-demonstration) to pin the worker and renderer identity, then submit the following takes on each eligible backend (`synthetic`, `thorvg`, `godot`). Set `park_worker`, `park_backend` and `park_backend_identity` from the worker inventory.
+
+```sh
+park_dir=build/park-staging
+for take in control staged; do
+    farmctl submit sequence "$park_dir/crossing_${take}_sequence.json" --library "$park_dir/library" \
+        --backend "$park_backend" --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960
+done
+farmctl submit sequence "$park_dir/crossing_seek_sequence.json" --library "$park_dir/library" \
+    --backend "$park_backend" --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960 \
+    --frames 56:57
+```
+
+Record the engine SHA, job IDs, renderer identities, timings and decoded frame counts. Compare the two full runs' PCM hashes, frame 0 and the table crossing at frame 56. Inspect the decoded motion around frames 18, 56, 66 and 80 for the table, moving hedge, faces, mug and flower grip. Check that frame 56 from the seek equals frame 56 of the full staged take in `frames.json`, with `shots.park.reused_frames` equal to `0` in both timing receipts. Use a fresh title if a retry needs a cold cache. For a legacy regression check, rerender the 1.5B `park_flat` and `park_parallax` takes on the same worker and compare their raw frames and PCM with the archived 1.5B receipts for the same backend. Keep all proof media outside Git.
+
+The prepared picture still carries authored depth for 1.5D focus and atmosphere. The park sequence leaves 1.5E reconstruction research and the matched *Quite calmly* opening for their respective phases.
 
 ## Anchors for framing
 

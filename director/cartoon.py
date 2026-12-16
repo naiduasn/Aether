@@ -313,7 +313,7 @@ def prepare(root, project, width, height, pinned=True):
     """Validate a cartoon project and prepare its picture, sound plan and schedule before any rendering."""
     keys(project, {"cartoon", "title", "fps", "sample_rate", "duration_s", "time_unit", "canvas", "refs", "props",
                    "cues", "camera", "actions", "attachments", "dialogue", "sounds"},
-         {"library", "description", "mouth_overrides"},
+         {"library", "description", "mouth_overrides", "staging"},
          label="cartoon project")
     if type(project["cartoon"]) is not int or project["cartoon"] != FORMAT or project["time_unit"] != "source_frame":
         raise ValueError(f"expected cartoon {FORMAT} with time_unit source_frame")
@@ -414,6 +414,24 @@ def prepare(root, project, width, height, pinned=True):
                 key(f"{a['actor']}/{part}", c, at, v, blend, label)
         for part, drawing in sorted(spec["drawings"].items()):
             key(f"{a['actor']}/{part}", "drawing", at, drawing, None, label)
+
+    # A shot can step individual set layers through the existing painter's order.
+    staging = project.get("staging", [])
+    if not isinstance(staging, list):
+        raise ValueError("staging: expected a list of set paint keys")
+    for i, s in enumerate(staging):
+        label = f"staging[{i}]"
+        keys(s, {"set", "at", "z"}, label=label)
+        iid = s["set"]
+        item = figures.get(iid) if isinstance(iid, str) else None
+        if item is None or item["kind"] != "set":
+            raise ValueError(f"{label}: unknown set {iid!r}")
+        orders = keys(s["z"], (), item["parts"], label=f"{label} z")
+        if not orders:
+            raise ValueError(f"{label}: expected at least one set part in z")
+        at = when(s, label)
+        for part, z in sorted(orders.items()):
+            key(f"{iid}/{part}", "z", at, finite(z, f"{label} z.{part}"), None, label)
 
     # Dialogue: place verified clips on the source clock and add the speaker's mouth cues.
     from . import speech

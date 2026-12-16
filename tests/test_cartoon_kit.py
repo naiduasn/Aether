@@ -1,4 +1,5 @@
 """Data-only SVG kit checks. Build the helper to enable geometry tests."""
+import copy
 import json
 from hashlib import sha256
 from math import cos, hypot, radians, sin
@@ -110,6 +111,55 @@ class Preflight(unittest.TestCase):
 
 @GEOMETRY
 class Geometry(unittest.TestCase):
+    def test_park_staging_changes_visible_occlusion_and_preserves_contacts(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "park"
+            kit_art.write(folder, staging=True)
+            root = folder / "library"
+            control, staged, seek = [read_json(folder / f"park_crossing_{name}.json")
+                                     for name in ("control", "staged", "seek")]
+            self.assertEqual(control, {k: v for k, v in staged.items() if k != "staging"})
+            self.assertEqual(staged, dict(seek, title=staged["title"]))
+            a, b = [cartoon.prepare(root, take, 960, 540) for take in (control, staged)]
+            for field in ("sound", "schedule", "lock"):
+                self.assertEqual(a[field], b[field])
+            picture = b["picture"]
+            for frame in range(96):
+                with self.subTest(frame=frame):
+                    state = cartoon.evaluate(picture, frame)
+                    order = [layer["id"] for layer in state["layers"]]
+                    self.assertEqual(order.index("room/table") > order.index("milo/foot_f"), 18 <= frame < 80)
+                    self.assertGreater(order.index("room/hedge_right"), order.index("juniper/foot_f"))
+                    self.assertEqual(order.index("cup/mug"), order.index("room/table") + 1)
+                    self.assertEqual(order.index("flower/flower"), order.index("juniper/paw_l") + 1)
+                    for actor in ("milo", "juniper"):
+                        for part in ("head", "eyes", "mouth", "brow", "ear_l", "ear_r", "paw_l"):
+                            self.assertGreater(order.index(f"{actor}/{part}"), order.index("room/hedge_right"))
+                            self.assertGreater(order.index(f"{actor}/{part}"), order.index("cup/mug"))
+                    projection = state.get("projection", {})
+                    for prop, layer_id in (("cup", "cup/mug"), ("flower", "flower/flower")):
+                        owner = state["owners"][prop]
+                        self.assertNotIn(picture["sockets"][owner]["part"], projection)
+                        layer = state["layers"][order.index(layer_id)]
+                        self.assertEqual(cartoon.projected_world(layer, projection)[4:],
+                                         cartoon.socket_world(picture, owner, frame)[4:])
+
+            def pixel(source, frame, x, y):
+                camera = cartoon.evaluate(source, frame)["camera"]
+                cx, cy = camera["center"]
+                zoom = camera["zoom"]
+                px, py = int(480 + (x - cx) * zoom), int(270 + (y - cy) * zoom)
+                offset = (py * 960 + px) * 4
+                return cartoon.raster(source, 960, 540, frame)[offset:offset + 3].hex()
+
+            # Sample inside the overlapping shapes, away from their edges.
+            self.assertEqual(pixel(a["picture"], 56, 484, 467), "5a361d")
+            self.assertEqual(pixel(picture, 56, 484, 467), "7d878a")
+            unoccluded = copy.deepcopy(picture)
+            next(layer for layer in unoccluded["layers"] if layer["id"] == "room/hedge_right")["drawing"] = None
+            self.assertEqual(pixel(unoccluded, 66, 655, 468), "783024")
+            self.assertEqual(pixel(picture, 66, 655, 468), "5e9550")
+
     def test_park_parallax_demo_has_matched_cameras_and_backdrop_coverage(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "park"
