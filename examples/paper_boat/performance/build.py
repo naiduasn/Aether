@@ -79,9 +79,12 @@ def digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def write(path, obj):
+def write(path, obj, *, expected=None):
+    data = (json.dumps(obj, indent=1) + "\n").encode("utf-8")
+    if expected is not None and hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError(f"{path.stem} is locked but rebaked to a different result: the bake is not repeatable")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=1) + "\n")
+    path.write_bytes(data)
 
 
 # ---------- inputs ----------
@@ -738,10 +741,9 @@ def cmd_bake(library, out, story_path, only=None, unlock=(), **inputs):
             final, rep = lock(library, bundle["project"]), {"card": True}
         else:
             final, rep = direct(library, bundle, shot)
-        write(dest, final)
+        expected = pin["baked"] if pin and sid not in unlock else None
+        write(dest, final, expected=expected)
         reports[sid]["bake"] = rep
-        if pin and sid not in unlock and sha_file(dest) != pin["baked"]:
-            raise ValueError(f"{sid} is locked but rebaked to a different result: the bake is not repeatable")
         status[sid] = "locked, rebaked identically" if pin and sid not in unlock else "built"
         print(sid, status[sid])
     write(out / "sequence.json", sequence(ctx["story"]))
