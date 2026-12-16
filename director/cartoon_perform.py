@@ -40,6 +40,8 @@ JIGGLE = [dict(chain=["tail", "tail_tip"], parent="root", tip=[-80, -22], stiffn
           dict(chain=["ear_r"], parent="head", tip=[0, -16], stiffness=8.0, mass=0.6, damping=0.85)]
 LEGS = [("leg_f", "shin_f", "foot_f"), ("leg_b", "shin_b", "foot_b")]
 ARM = dict(upper="arm_l", fore="fore_l", paw="paw_l", flip=True)
+# Optional second arm: a rig with a paw_r socket on fore_r may also reach with arm_r. Its tip is the socket itself.
+ARM_R = dict(upper="arm_r", fore="fore_r", paw=None, flip=True)
 WALK = dict(lift=7.0, crouch=1.5, lean=4.0, arm_swing=0.9, toe=14.0)
 BREATH = dict(angle=0.5, every=60)
 PREROLL = 48
@@ -185,6 +187,17 @@ def proportions(rig):
     return lengths, spans[0], hips[0] + spans[0], dict(ARM, socket=grip["at"])
 
 
+def right_arm(rig):
+    """arm_r -> fore_r reaching to a paw_r socket on fore_r's positive Y axis: lengths and the arm spec."""
+    parts, grip = rig["parts"], rig["sockets"].get("paw_r")
+    if not grip or grip["part"] != ARM_R["fore"] or grip["at"][0] != 0 or grip["at"][1] <= 0:
+        raise ValueError("ik arm_r needs a paw_r socket on fore_r's positive Y axis")
+    x, y = parts[ARM_R["fore"]]["at"]
+    if parts[ARM_R["fore"]]["parent"] != ARM_R["upper"] or x != 0 or y <= 0:
+        raise ValueError("fore_r must lie on the positive Y axis of arm_r")
+    return {ARM_R["upper"]: y, ARM_R["fore"]: grip["at"][1]}, dict(ARM_R, socket=[0, 0])
+
+
 def request(root, perf, actor=None, where=None):
     """The data-only solve request for one rig actor: rig, resolved keys and solver actions. Raises ValueError on
     bad input. `where(spec, frame)` places a moving path target, from the scene's previous solve."""
@@ -201,6 +214,7 @@ def request(root, perf, actor=None, where=None):
     arm["flip"] = ARM["flip"] == (facing > 0)
     locate = where and (lambda spec: where(spec, when({"at": spec["at"]}, cues, frames, f"{actor} path target")))
     fk, steps, walk, ik, blinks, breath, gazes = {}, {}, None, [], [], None, []
+    ik_r, arm_r = [], None
     for i, a in enumerate(perf["actions"]):
         label = f"actions[{i}]"
         if a["actor"] != actor:
@@ -241,25 +255,44 @@ def request(root, perf, actor=None, where=None):
             cartoon.keys(a, {"actor", "walk", "until"}, {"at", "after", "offset_frames"}, label=label)
             w = cartoon.keys(a["walk"], {"to_x", "every", "sync"}, label=f"{label} walk")
             end = when({"at": a["until"]}, cues, frames, label)
-            if walk or not cartoon.positive(w["every"]) or end - w["every"] < at:
-                raise ValueError(f"{label}: one walk, with a positive step period that fits before until")
+            last = walk and (walk.get("then") or [walk])[-1]["contacts"][-1]
+            if walk and at <= last or not cartoon.positive(w["every"]) or end - w["every"] < at:
+                raise ValueError(f"{label}: walks one after another, each with a positive step period that fits "
+                                 f"before until")
             contacts = list(range(end, at + w["every"] // 2 - 1, -w["every"]))[::-1]
             if len(contacts) < 3:
                 raise ValueError(f"{label}: a walk needs at least three contacts")
             for c in w["sync"]:
                 if when({"at": c}, cues, frames, label) not in contacts:
                     raise ValueError(f"{label}: cue {c!r} at frame {cues.get(c)} is not a footfall {contacts}")
-            walk = dict(start=at, to_x=cartoon.finite(w["to_x"], label), contacts=contacts)
+            seg = dict(start=at, to_x=cartoon.finite(w["to_x"], label), contacts=contacts)
+            if walk:  # a later walk continues from where the last one stopped (only then does the request say so)
+                walk.setdefault("then", []).append(seg)
+            else:
+                walk = seg
         elif kind == ["ik"]:
             cartoon.keys(a, {"actor", "ik", "frames", "path"}, {"at", "after", "offset_frames", "ease", "behind", "flip"},
                          label=label)
-            if a["ik"] != ARM["upper"] or not cartoon.positive(a["frames"]) or not a["path"]:
-                raise ValueError(f"{label}: expected ik {ARM['upper']!r}, positive frames and a path")
+            if a["ik"] not in (ARM["upper"], ARM_R["upper"]) or not cartoon.positive(a["frames"]) or not a["path"]:
+                raise ValueError(f"{label}: expected ik {ARM['upper']!r} or {ARM_R['upper']!r}, positive frames and a path")
+            right = a["ik"] == ARM_R["upper"]
+            if right and arm_r is None:
+                arm_lengths, arm_r = right_arm(rig)
+                lengths = dict(lengths, **arm_lengths)
+                arm_r["flip"] = ARM_R["flip"] == (facing > 0)
+            side = arm_r if right else arm
             trans, kind_ = ease(a.get("ease"), label)
-            if type(a.get("flip", arm["flip"])) is not bool:
+            if type(a.get("flip", side["flip"])) is not bool:
                 raise ValueError(f"{label}: flip must be true or false")
-            row = dict(at=at, frames=a["frames"], trans=trans, ease=kind_, flip=a.get("flip", arm["flip"]),
+            row = dict(at=at, frames=a["frames"], trans=trans, ease=kind_, flip=a.get("flip", side["flip"]),
                        points=[point(p, figures, f"{label} path[{j}]", locate) for j, p in enumerate(a["path"])])
+            if right:
+                if "behind" in a:
+                    raise ValueError(f"{label}: behind is for arm_l only")
+                if ik_r and ik_r[-1]["at"] >= at:
+                    raise ValueError(f"{label}: ik actions must start at increasing frames")
+                ik_r.append(row)
+                continue
             if "behind" in a:
                 if a["behind"] not in parts:
                     raise ValueError(f"{label}: unknown joint {a['behind']!r}")
@@ -294,8 +327,8 @@ def request(root, perf, actor=None, where=None):
             breath = dict(BREATH, **{k: cartoon.finite(v, label) for k, v in settings.items()})
             if breath["every"] <= 0:
                 raise ValueError(f"{label}: breath period must be positive")
-    if walk is None:
-        raise ValueError("a performance needs a walk action")
+    if walk is None:  # a rig that stands its ground: a walk that would start after the last frame never moves it
+        walk = dict(start=frames + 1, to_x=None, contacts=[frames + 9, frames + 17, frames + 25], stand=True)
     for g in sorted(gazes, key=lambda g: g["at"]):
         gaze(g, actor, rig, facing, fk, steps, where)
     for rows in (*fk.values(), *steps.values()):
@@ -304,7 +337,7 @@ def request(root, perf, actor=None, where=None):
     root_y = [r for r in fk.get("root.y", []) if r[0] == 0]
     if not root_x or not root_y or len(fk["root.x"]) != 1 or "root.angle" in fk:
         raise ValueError("set root x and y once at frame 0; the walk moves the root")
-    if any(r[0] < walk["contacts"][-1] for r in fk["root.y"][1:]):
+    if any(r[0] < (walk.get("then") or [walk])[-1]["contacts"][-1] for r in fk["root.y"][1:]):
         raise ValueError("a later root.y key crouches, so it must follow the walk's last contact")
     bones = []
     tips = {j["chain"][0]: j for j in jiggle}
@@ -322,13 +355,21 @@ def request(root, perf, actor=None, where=None):
             dy = tips["tail"]["tip"][1] - p["at"][1]
             b.update(length=math.hypot(dx, dy), bone_angle=math.degrees(math.atan2(dy, dx)))
         bones.append(b)
+    if walk.pop("stand", False):
+        walk["to_x"] = root_x[0][2]
     walk.update(WALK, full=full, reach=full - 0.5, from_x=root_x[0][2], root_y=root_y[0][2],
                 ankle_y=root_y[0][2] + foot_y, lead=LEGS[0][0],
                 legs=[dict(thigh=t, shin=s, foot=f, hip=parts[t]["at"], flip=facing < 0) for t, s, f in LEGS])
+    prev = walk
+    for seg in walk.get("then", []):
+        seg["from_x"], prev = prev["to_x"], seg
     held = [s for k, item in figures.items() if item["kind"] == "prop" for d in item["drawings"].values() for s in d]
-    return dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
-                fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=jiggle, blinks=sorted(blinks), eyes="eyes", facing=facing,
-                breath=breath or dict(angle=0, every=60), held=held, preroll=PREROLL, inertia=INERTIA, settle=SETTLE)
+    req = dict(fps=perf["fps"], frames=frames, bones=bones, layers=[k for k in parts], drawings=rig["drawings"],
+               fk=fk, steps=steps, walk=walk, arm=arm, ik=ik, jiggle=jiggle, blinks=sorted(blinks), eyes="eyes", facing=facing,
+               breath=breath or dict(angle=0, every=60), held=held, preroll=PREROLL, inertia=INERTIA, settle=SETTLE)
+    if arm_r is not None:  # only when used, so a one-arm request is unchanged
+        req.update(arm_r=arm_r, ik_r=ik_r)
+    return req
 
 
 def gaze_target(spec, figures, label):
@@ -467,8 +508,24 @@ def bake(root, perf, solved=None):
 FALL = dict(angular_damp=2.0, spin=0.0, min_impact=40.0)
 
 
+def keyed_carriers(perf, items):
+    """Carrier rigs (no legs) moved by plain F0 keys alone: they pass through the solve unchanged."""
+    out = set()
+    for a in perf["actions"]:
+        item = items.get(a["actor"], {})
+        if item.get("kind") == "rig" and LEGS[0][0] not in item.get("parts", {}):
+            out.add(a["actor"])
+    for a in perf["actions"]:
+        if a["actor"] in out and (any(k in a for k in (*SOLVER, "fall", "pose", "drawings"))
+                                  or set(a) - {"actor", "at", "after", "offset_frames", "joints", "frames"}):
+            out.discard(a["actor"])  # a fall or a solver action keeps the existing rules
+    return out
+
+
 def scene(perf, items):
-    """Rig actors to solve, and carrier rigs whose only action is a fall."""
+    """Rig actors to solve, and carrier rigs whose only action is a fall. Keyed carriers are left out of both."""
+    passed = keyed_carriers(perf, items)
+    perf = dict(perf, actions=[a for a in perf["actions"] if a["actor"] not in passed])
     falls = {}
     for i, a in enumerate(perf["actions"]):
         if "fall" in a:
@@ -484,8 +541,9 @@ def scene(perf, items):
 
 
 def is_scene(root, perf):
-    actors, falls = scene(perf, cartoon.resolve(root, perf)[0])
-    return len(actors) > 1 or bool(falls)
+    items = cartoon.resolve(root, perf)[0]
+    actors, falls = scene(perf, items)
+    return len(actors) > 1 or bool(falls) or bool(keyed_carriers(perf, items))
 
 
 def fall_spec(perf, items, i, cues, frames):
@@ -614,6 +672,7 @@ def bake_scene(root, perf):
     solves, and each fall's request, solve and impact frames."""
     items, _ = cartoon.resolve(root, perf)
     actors, falls = scene(perf, items)
+    carried = [a for a in perf["actions"] if a["actor"] in keyed_carriers(perf, items)]
     frames = perf["fps"] * perf["duration_s"]
     cues = dict(perf["cues"])
     specs = [fall_spec(perf, items, i, cues, frames) for i in falls.values()]
@@ -640,6 +699,7 @@ def bake_scene(root, perf):
         for actor in actors:
             reqs[actor] = request(root, p, actor, where)
             rows += actions(reqs[actor], run(reqs[actor], SCRIPT), actor)[0]
+        rows += copy.deepcopy(carried)
         p["actions"] = rows
         done = {}
         for spec in specs:
@@ -660,6 +720,12 @@ def bake_scene(root, perf):
             return p, reqs, {a: run(reqs[a], SCRIPT) for a in actors}, done
         seen = state
     raise ValueError(f"the contact solve still changed after {PASSES} passes; a target depends on a later frame")
+
+
+def walk_contacts(walk):
+    """Report actual footfalls across all walks, excluding the stationary solver placeholder."""
+    return [frame for segment in (walk, *walk.get("then", [])) if not segment.get("stand")
+            for frame in segment["contacts"]]
 
 
 def metrics(root, project, req, solved, swap):
@@ -701,7 +767,7 @@ def metrics(root, project, req, solved, swap):
     states = [json.dumps({k: v for k, v in cartoon.evaluate(picture, f).items() if k != "frame"}, sort_keys=True)
               for f in range(frames)]
     held = [f for f in range(1, frames) if states[f] == states[f - 1]]
-    steps = sorted(set(req["walk"]["contacts"]))
+    steps = walk_contacts(req["walk"])
     ik_err = max((e for _, e in solved["diagnostics"]["ik_arm_error"]), default=0)
     visible = None
     if swap:
@@ -781,7 +847,7 @@ def contact_metrics(root, project, reqs, solves, falls):
                 low += [extent(picture, worlds[f][f"{actor}/{foot}"])[3] for f in range(int(plan["from"]), end)]
             feet[thigh] = dict(stances=len(drift), max_drift=r(max(drift)), sole=r([min(low), max(low)]))
         rooty = [spot(f, f"{actor}/root")[1] for f in range(frames)]
-        actors[actor] = dict(feet=feet, contacts=reqs[actor]["walk"]["contacts"], facing=reqs[actor]["facing"],
+        actors[actor] = dict(feet=feet, contacts=walk_contacts(reqs[actor]["walk"]), facing=reqs[actor]["facing"],
                              crouch=r(max(rooty) - rooty[0]), arm_ik_max_error=r(max(
                                  (e for _, e in solved["diagnostics"]["ik_arm_error"]), default=0), 4),
                              arm_ik_misses={f: r(e) for f, e in solved["diagnostics"]["ik_arm_error"] if e > 0.1})
