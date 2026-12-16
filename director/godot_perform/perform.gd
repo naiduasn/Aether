@@ -12,6 +12,7 @@ var sk: Skeleton2D
 var stack: SkeletonModificationStack2D
 var targets = {}        # name -> Node2D IK or jiggle target
 var arm_ik: SkeletonModification2DTwoBoneIK
+var arm_r_ik = null     # the optional second arm, only when the request carries arm_r
 var jiggles = []        # SkeletonModification2DJiggle per chain
 var fk_state = {}       # "part.channel" -> {"i": active key index, "start": value, "prev": value}
 var done = false
@@ -72,6 +73,10 @@ func build():
 	var arm = req["arm"]
 	mods.append(two_bone(arm["upper"], arm["fore"], "ik_" + arm["upper"], arm["flip"]))
 	arm_ik = mods[-1][0]
+	if req.has("arm_r"):
+		var right = req["arm_r"]
+		mods.append(two_bone(right["upper"], right["fore"], "ik_" + right["upper"], right["flip"]))
+		arm_r_ik = mods[-1][0]
 	for j in req["jiggle"]:
 		var t = Node2D.new()
 		t.name = "aim_" + j["chain"][0]
@@ -224,11 +229,12 @@ func paw_path(action, start):
 		c.add_point(pts[i], tin, tout)
 	return c
 
-func refine_arm(pose, target, godot_upper, godot_fore):
+func refine_arm(pose, target, godot_upper, godot_fore, arm = null):
 	# Godot's TwoBoneIK runs in float32 and its answer drifts by ~1e-4 degree with the skeleton's history. Re-derive
 	# the same two-bone solution in double precision on the configuration Godot chose, so an edit to one beat
 	# cannot flip a rounded angle in another. Returns [upper, fore, paw] local degrees and the correction.
-	var arm = req["arm"]
+	if arm == null:
+		arm = req["arm"]
 	var lengths = [bones[arm["upper"]].get_length(), bones[arm["fore"]].get_length()]
 	var body_rot = deg_to_rad(pose["body"][0])
 	var body_at = v2(req_bone("body")["at"]) + Vector2(pose["body"][1], pose["body"][2])
@@ -348,6 +354,13 @@ func solve():
 	var path = null
 	var paw_hold = null
 	var last_socket = null
+	var right = req.get("arm_r")
+	var r_active = null
+	var r_index = -1
+	var r_path = null
+	var r_last = null
+	if right != null:
+		diag["ik_arm_r_error"] = []
 	var z = {}
 	var drawing = {}
 	for part in req["layers"]:
@@ -424,8 +437,23 @@ func solve():
 			var first = bones[j["chain"][0]]
 			var tip = first.position + v2(j["tip"]).rotated(first.rotation)
 			targets["aim_" + j["chain"][0]].position = tip
+		var r_goal = null
+		if right != null:
+			while r_index + 1 < req["ik_r"].size() and req["ik_r"][r_index + 1]["at"] <= f and step >= 0:
+				r_index += 1
+				r_active = req["ik_r"][r_index]
+				r_path = paw_path(r_active, r_last if r_index == 0 else v2(req["ik_r"][r_index - 1]["points"][-1]))
+				arm_r_ik.flip_bend_direction = r_active["flip"]
+			if r_active != null:
+				var er = eased(0.0, 1.0, f - r_active["at"] + 1, r_active["frames"], r_active["trans"], r_active["ease"])
+				r_goal = r_path.sample_baked(er * r_path.get_baked_length())
+				targets["ik_" + right["upper"]].position = r_goal - r
+		var fk_arm_r = null
+		if right != null:
+			fk_arm_r = [bones[right["upper"]].rotation, bones[right["fore"]].rotation]
 		var fk_arm = [bones[arm["upper"]].rotation, bones[arm["fore"]].rotation]
 		var refined = null
+		var refined_r = null
 		# 4. Godot solves: two-bone IK for both legs and the arm, then jiggle follow-through.
 		sk.execute_modifications(dt, 0)
 		# A spring that has settled on its authored pose is re-seeded there, so it holds exactly and carries no
@@ -448,12 +476,23 @@ func solve():
 			bones[arm["paw"]].global_rotation = 0.0
 			refined = refine_arm(pose, targets["ik_" + arm["upper"]].position, bones[arm["upper"]].rotation, bones[arm["fore"]].rotation)
 			diag["ik_refine_max_deg"] = max(diag["ik_refine_max_deg"], refined[3])
+		if right != null:
+			if r_goal == null:
+				bones[right["upper"]].rotation = fk_arm_r[0]
+				bones[right["fore"]].rotation = fk_arm_r[1]
+			else:
+				refined_r = refine_arm(pose, targets["ik_" + right["upper"]].position, bones[right["upper"]].rotation, bones[right["fore"]].rotation, right)
+				diag["ik_refine_max_deg"] = max(diag["ik_refine_max_deg"], refined_r[3])
 		for leg in w["legs"]:
 			var foot = bones[leg["foot"]]
 			var fa = feet[leg["thigh"]]
 			foot.global_rotation = deg_to_rad(-w["toe"] * facing * sin(PI * fa[2])) if not fa[1] else 0.0
 		var socket = bones[arm["paw"]].global_transform * v2(arm["socket"]) + r
 		last_socket = socket
+		var r_socket = null
+		if right != null:
+			r_socket = bones[right["fore"]].global_transform * Vector2(0.0, bones[right["fore"]].get_length()) + r
+			r_last = r_socket
 		if step < 0:
 			continue
 		# 5. Drawings and depth: authored steps, blinks over the eyes.
@@ -466,6 +505,8 @@ func solve():
 				drawing[req["eyes"]] = lid
 		if goal != null:
 			diag["ik_arm_error"].append([f, socket.distance_to(goal)])
+		if r_goal != null:
+			diag["ik_arm_r_error"].append([f, r_socket.distance_to(r_goal)])
 		for leg in w["legs"]:
 			var ankle = bones[leg["foot"]].global_position + r
 			diag["foot"][leg["thigh"] + "@" + str(f)] = [ankle.x, ankle.y, feet[leg["thigh"]][1]]
@@ -479,6 +520,9 @@ func solve():
 			for i in 3:
 				var name = [arm["upper"], arm["fore"], arm["paw"]][i]
 				row[name][0] = refined[i]
+		if refined_r != null:
+			row[right["upper"]][0] = refined_r[0]
+			row[right["fore"]][0] = refined_r[1]
 		out_frames.append({"joints": row, "drawing": drawing.duplicate(), "z": z.duplicate(), "socket": [socket.x, socket.y]})
 		# Occlusion: how much of the forearm, paw and held prop a depth swap would cover at this frame.
 		if active_ik != null and active_ik.get("behind") != null:
