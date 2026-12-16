@@ -4,7 +4,9 @@ Shape-exact point sampling of the evaluated draw list: how much of a face is hid
 and how much of a prop is inside the camera view. Used by test_performance.py.
 """
 
-from director import cartoon_camera
+import math
+
+from director import cartoon, cartoon_camera
 
 ACTORS = ("milo", "juniper")
 FACE = ("head", "eyes", "mouth", "brow", "cheek")
@@ -98,3 +100,17 @@ class Shot:
                if not any(inside(self.pic, l, x, y) for l in layers[top + 1:] if l["id"].split("/")[0] != iid)]
         return sum(x0 <= x <= x1 and y0 <= y <= y1 for x, y in pts) / len(pts) if pts else None
 
+    def gap(self, f, iid, socket):
+        """Distance from a socket (a holding paw) to the nearest drawn point of the instance; 0 means touching."""
+        at = cartoon.socket_world(self.pic, socket, f)[4:]
+        return min((math.dist(at, (x, y)) for x, y, _ in self.points(f, self.ids(f, iid), n=32)), default=math.inf)
+
+    def covered(self, f, iid, parts, by=None):
+        """Share of the parts' points drawn under some later layer (of instance `by` only, if given) that is not one
+        of `parts` itself or the other actor's grab: how hidden a clasp or a hold is."""
+        st = self.state(f)
+        mine = self.ids(f, iid, parts)
+        pts = self.points(f, mine)
+        hit = sum(any(l["id"] not in mine and (by is None or l["id"].split("/")[0] == by) and inside(self.pic, l, x, y)
+                      for l in st["layers"][top + 1:]) for x, y, top in pts)
+        return hit / len(pts) if pts else 1.0

@@ -73,6 +73,10 @@ class PerformanceTest(unittest.TestCase):
                 bundle, _ = self.source(sid)
                 project = bundle["project"]
                 prop = contact["prop"]
+                for sw in self.ctx["perf"].get("swaps", []):  # a carried variant is the story's prop from its swap on
+                    if sw.get("carries") and sw["out"] == prop and \
+                            build.film_frame(sw["at"], build.cue_table(self.story), "swap") < at:
+                        prop = sw["in"]
                 old = "float.hold" if contact["from"] == "room.water" else contact["from"]
                 new = "float.hold" if contact["to"] == "room.water" else contact["to"]
                 owner = project["props"][prop]
@@ -105,7 +109,8 @@ class PerformanceTest(unittest.TestCase):
 
     def test_float_and_stash_swap_both_variants_on_the_same_frame(self):
         for sid, at, old, new, owner in (
-            ("sink_one", 2652, "galleon", "galleon_soggy", "float.hold"),
+            ("galleon_stuck", 1756, "galleon", "galleon_bent", "milo.paw_l"),
+            ("sink_one", 2652, "galleon_bent", "galleon_soggy", "float.hold"),
             ("tip_over", 6528, "small_boat", "small_boat_tipped", "room.table_top"),
         ):
             with self.subTest(shot=sid):
@@ -288,6 +293,16 @@ class StagedPerformanceTest(unittest.TestCase):
         self.assertEqual(milo["walk"]["to_x"], milo["walk"]["from_x"])
         self.assertEqual((juniper["walk"]["from_x"], juniper["walk"]["to_x"]), (760, 482))
 
+        self.assertNotIn("then", juniper["walk"])  # a single walk's request is unchanged
+        # galleon_stuck: Milo walks into the lamp snag, then on out; the second walk starts where the first stopped
+        bundle, _ = build.source(self.story, self.ctx["perf"], shots["galleon_stuck"], self.ctx)
+        p2, _, _, _, d2 = build.acted(self.library, bundle, shots["galleon_stuck"])
+        walk = cp.request(self.library, p2, "milo")["walk"]
+        self.assertEqual((walk["from_x"], walk["to_x"], walk["contacts"][-1] + d2),
+                         (404, 672, self.story["cues"]["mast_snag"]))
+        self.assertEqual([(w["from_x"], w["to_x"], w["start"] + d2) for w in walk["then"]],
+                         [(672, 1160, self.story["cues"]["mast_snag"] + 96)])
+
         rig = copy.deepcopy(items["juniper"])
         del rig["sockets"]["paw_r"]
         with self.assertRaisesRegex(ValueError, "paw_r socket"):
@@ -305,12 +320,16 @@ class StagedPerformanceTest(unittest.TestCase):
     def check_staging(self, sid, shot, picture, canvas):
         """Geometry from keys, sampled every STEP frames: faces are seen, heads never pass through each other, the
         sailing boat stays in frame, Juniper's silent choice is hers alone, and no face or prop hangs as a
-        fragment (under half in view) longer than an entrance or exit (24 frames)."""
+        fragment (under half in view) longer than an entrance or exit (24 frames); the soggy lump parked on the bank
+        may be cropped. Then the props: held boats touch the paw, afloat ones sit on the water line, the lump stays
+        put on the bank, swaps replace in place out of sight, and the snag and the rescue read."""
         from examples.paper_boat.performance.staging import ACTORS, FACE, Shot
 
         s = Shot(picture, canvas)
+        self.check_props(sid, shot, s)
         runs = {}
         for f in range(shot["start"], shot["end"], self.STEP):
+            owners = s.state(f)["owners"]
             ids = {l["id"].split("/")[0] for l in s.state(f)["layers"]} - {"room", "float", "stash", "rest"}
             cast = [actor for actor in ACTORS if actor in ids]
             if not cast:
@@ -324,13 +343,69 @@ class StagedPerformanceTest(unittest.TestCase):
                 self.assertLessEqual(s.faces_meet(f, *ACTORS), 0.02, f"heads meet at {f}")
             if sid in ("it_floats", "toward_reeds"):
                 self.assertEqual(s.in_view(f, "paper_boat", view=view), 1.0, f"boat cut at {f}")
+            if sid in ("gentle_launch", "sailing_away", "breeze_turns", "boat_returns"):  # the hero boat, after entries
+                out = s.in_view(f, "paper_boat", view=view) != 1.0
+                runs["hero"] = runs.get("hero", 0) + self.STEP if out else 0
+                self.assertLessEqual(runs["hero"], 24, f"hero boat out of view at {f}")
             if sid == "the_choice":
                 self.assertIn(s.in_view(f, "milo", view=view), (0.0, None), f"Milo in the close-up at {f}")
             for iid in ids:
+                if owners.get(iid) == "room.bank":
+                    continue  # the parked lump: a close shot may crop it, it never moves
                 share = s.in_view(f, iid, FACE if iid in ACTORS else None, view)  # close-ups crop bodies
                 cut = share is not None and 0 < share < 0.5  # a stray fragment, not a cropped hold
                 runs[iid, "cut"] = runs.get((iid, "cut"), 0) + self.STEP if cut else 0
                 self.assertLessEqual(runs[iid, "cut"], 24, f"{iid} a fragment at the frame edge at {f}")
+
+    def check_props(self, sid, shot, s):
+        from director import cartoon
+
+        pic, cues, room = s.pic, self.story["cues"], "room/" + shot["set"]
+        drop = next(c["frame"] for c in self.story["contacts"] if c["id"] == "galleon_drop")
+        afloat = None
+        for f in range(shot["start"], shot["end"], 2):
+            owners = s.state(f)["owners"]
+            o = owners.get("paper_boat")
+            if o and o.split(".")[0] in ("milo", "juniper") and f % self.STEP == 0:
+                self.assertLessEqual(s.gap(f, "paper_boat", o), 2.0, f"{o} not touching the boat at {f}")
+            afloat = (afloat if afloat is not None else f) if o == "float.hold" else None
+            if afloat is not None and f - afloat >= 24:  # the water line, once a launch has settled
+                bottom = s.subj.box(list(s.ids(f, "paper_boat")), set(), False, f)[3]
+                self.assertTrue(436 <= bottom <= 446, f"paper boat hull bottom {bottom} off the water at {f}")
+            if shot["set"] == "pond" and f >= drop:  # the lump stays on the bank for the rest of the pond
+                self.assertEqual(owners.get("galleon_soggy"), "room.bank", f"soggy lump left the bank at {f}")
+                at = cartoon.worlds(pic, f)["galleon_soggy/galleon_soggy"]["world"]
+                bank = cartoon.socket_world(pic, "room.bank", f)
+                self.assertLess(max(abs(a - b) for a, b in zip(at, bank)), 0.05, f"soggy lump moved at {f}")
+        for prop, rows in pic["ownership"].items():  # swaps: in place, and the outgoing variant behind the set
+            for r in rows[1:]:
+                f = r["at"]
+                if r["owner"] != "stash.hold" or not shot["start"] <= f < shot["end"]:
+                    continue
+                new = next(q for q, rr in pic["ownership"].items() if any(x["at"] == f for x in rr[1:]) and q != prop)
+                w0 = cartoon.worlds(pic, f - 1)[f"{prop}/{prop}"]["world"]
+                w1 = cartoon.worlds(pic, f)[f"{new}/{new}"]["world"]
+                self.assertLess(max(abs(a - b) for a, b in zip(w0, w1)), 0.1, f"{new} swaps in off {prop}'s pose")
+                order = [l["id"] for l in s.state(f)["layers"]]
+                self.assertLess(order.index(f"{prop}/{prop}"), order.index(room), f"{prop} seen on its swap frame")
+        if sid == "galleon_stuck":  # the mast catches the lamp at the cue and holds there through the tugs
+            lamp = s.subj.box(["room/lamp"], set(), False, cues["mast_snag"])
+            bent = next(r["at"] for r in pic["ownership"]["galleon_bent"][1:] if r["owner"] == "milo.paw_l")
+            self.assertEqual(bent, cues["mast_snag"] + 56)
+            for f in range(cues["mast_snag"], bent):
+                tip = cartoon.socket_world(pic, "galleon.mast_tip", f)[4:]
+                self.assertLessEqual(abs(tip[0] - lamp[0]), 10, f"mast tip {tip} off the lamp {lamp} at {f}")
+                self.assertLessEqual(tip[1], lamp[1], f)
+            for f in range(bent, bent + 40):
+                tip = cartoon.socket_world(pic, "galleon_bent.mast_tip", f)[4:]
+                self.assertTrue(lamp[0] <= tip[0] <= lamp[2] + 30 and lamp[1] <= tip[1] <= lamp[1] + 45,
+                                f"bent mast tip {tip} not over the lamp {lamp} at {f}")
+        if sid == "wobble":  # the clasp is in view and clear of the boat Juniper holds
+            for f in range(cues["tail_grab"], cues["tail_grab"] + 37, 4):
+                for actor, parts in (("milo", ("fore_l", "paw_l")), ("juniper", ("fore_r",))):
+                    self.assertEqual(s.covered(f, actor, parts, by="paper_boat"), 0, f"{actor}'s grab under the boat")
+                    self.assertLessEqual(s.covered(f, actor, parts, by=actor), 0.1, f"{actor}'s grab behind the body")
+                    self.assertEqual(s.in_view(f, actor, parts), 1.0, f"{actor}'s grab out of view at {f}")
 
     def test_headless_bake_and_director_preflight_for_each_shot(self):
         from director import cartoon, cartoon_camera, cartoon_godot, preview, sequence
@@ -380,7 +455,8 @@ class StagedPerformanceTest(unittest.TestCase):
                                          "juniper.paw_l")
                     if sid == "sink_one":
                         layers = [layer["id"] for layer in cartoon.evaluate(picture, 2651)["layers"]]
-                        self.assertLess(layers.index("galleon/galleon"), layers.index("room/pond_water_front"))
+                        self.assertLess(layers.index("galleon_bent/galleon_bent"),
+                                        layers.index("room/pond_water_front"))
                         self.assertEqual(cartoon.evaluate(picture, 2652)["owners"]["galleon_soggy"], "float.hold")
                     build.write(out / f"{sid}.json", final)
             if all((out / f"{shot['id']}.json").is_file() for shot in self.story["shots"]):

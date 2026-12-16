@@ -176,21 +176,29 @@ def water(socket):
 def owners(story, perf):
     """Each prop's owner changes as (frame, from, to, why), from the story's prop contacts plus E's swaps.
     Contacts to or from room.water go to the float carrier. A swap sends `out` to the stash and brings `in` from the
-    stash to wherever `out` was. Raises on a contact whose `from` is not the current owner."""
+    stash to wherever `out` was; a `carries` swap also hands `in` the story's later contacts for `out` (the variant
+    is the story's prop from then on). Raises on a contact whose `from` is not the current owner."""
     cues = cue_table(story)
     events = {}
     for c in story.get("contacts", []):
         if c["kind"] == "prop":
             events.setdefault(c["prop"], []).append([c["frame"], water(c["from"]), water(c["to"]), c["id"]])
-    swaps = [(film_frame(sw["at"], cues, f"swap {sw['out']}"), sw) for sw in perf.get("swaps", [])]
+    swaps = sorted(((film_frame(sw["at"], cues, f"swap {sw['out']}"), sw) for sw in perf.get("swaps", [])),
+                   key=lambda s: s[0])
     ins = {sw["in"] for _, sw in swaps}
+    first = {prop: min(ev)[1] for prop, ev in events.items()}  # who holds each prop when the film opens
+    for f, sw in swaps:
+        if sw.get("carries"):
+            out = events.get(sw["out"], [])
+            events.setdefault(sw["in"], []).extend(e for e in out if e[0] > f)
+            events[sw["out"]] = [e for e in out if e[0] <= f]
     for f, sw in swaps:
         events.setdefault(sw["out"], []).append([f, None, "stash.hold", f"swap_{sw['out']}"])
     timeline = {}
 
     def walk(prop):
         ev = sorted(events.get(prop, []), key=lambda e: e[0])
-        cur = "stash.hold" if prop in ins else (ev[0][1] if ev else None)
+        cur = "stash.hold" if prop in ins else first.get(prop)
         rows = [(0, cur)]
         for f, src, dst, why in ev:
             if src is not None and src != cur:
@@ -201,11 +209,10 @@ def owners(story, perf):
 
     for prop in [p for p in events if p not in ins]:
         walk(prop)
-    for f, sw in swaps:
+    for f, sw in swaps:  # in time order, so a variant that is swapped out again is placed before that
         held = owner_at(timeline[sw["out"]], f - 1)
         events.setdefault(sw["in"], []).append([f, "stash.hold", held, f"swap_{sw['in']}"])
-    for prop in ins:
-        walk(prop)
+        walk(sw["in"])
     return timeline
 
 
@@ -226,7 +233,8 @@ STAND_BODY = {"joints": {p: {"angle": 0} for p in ("body", "arm_l", "arm_r", "le
 
 
 def mark_actions(actor, block, shot, cues, ground, offstage, label, gazed=False):
-    """Stance from frame 0 (so the cut's first frame is already set), breath, and an optional walk with footfall cues."""
+    """Stance from frame 0 (so the cut's first frame is already set), breath, and an optional walk with footfall cues;
+    `then` lists later walks, each starting where the one before stopped."""
     x = block["x"] if block else offstage
     stance = {"actor": actor, "at": 0, "pose": "stand", "joints": {"root": {"x": x, "y": ground}}}
     if gazed:
@@ -234,13 +242,15 @@ def mark_actions(actor, block, shot, cues, ground, offstage, label, gazed=False)
                   "drawings": dict(STAND_BODY["drawings"])}
     out = [stance, {"actor": actor, "at": 0, "breath": dict(BREATH[actor])}]
     extra = {}
-    if block and "walk" in block:
-        a, u, every = frame(block["at"], shot, cues, label), frame(block["until"], shot, cues, label), block["every"]
+    walks = [block] + block.get("then", []) if block and "walk" in block else []
+    for i, w in enumerate(walks):
+        a, u, every = frame(w["at"], shot, cues, label), frame(w["until"], shot, cues, label), w["every"]
         if (u - a) % every or u <= a:
             raise ValueError(f"{label}: walk [{a}, {u}) is not a whole number of {every}-frame steps")
-        names = [f"{shot['id']}_{actor}_{k}" for k in range(1, (u - a) // every)] + [f"{shot['id']}_{actor}_stop"]
-        extra = {n: a + every * (k + 1) for k, n in enumerate(names)}
-        out.append({"actor": actor, "at": a, "walk": {"to_x": block["walk"], "every": every, "sync": names}, "until": u})
+        tag = f"{shot['id']}_{actor}" + (f"_{i + 1}" if i else "")
+        names = [f"{tag}_{k}" for k in range(1, (u - a) // every)] + [f"{tag}_stop"]
+        extra.update({n: a + every * (k + 1) for k, n in enumerate(names)})
+        out.append({"actor": actor, "at": a, "walk": {"to_x": w["walk"], "every": every, "sync": names}, "until": u})
     return out, extra
 
 
@@ -388,7 +398,7 @@ def source(story, perf, shot, ctx):
     anchors = dict(stage["anchors"], **ctx["anchors"].get(room, {}).get("sockets", {}))
     p["refs"].update({"room": room, **{a: perf.get("cast", {}).get(a) or story["cast"][a]["ref"] for a in ACTORS}})
     for prop in sp.get("props", []):
-        p["refs"][prop] = story["props"][prop]["ref"]
+        p["refs"][prop] = (story["props"].get(prop) or perf["variants"][prop])["ref"]
     timeline, s0, s1 = ctx["owners"], shot["start"], shot["end"]
     held = {prop: owner_at(timeline[prop], s0 - 1) if prop in timeline else None for prop in sp.get("props", [])}
     for prop, o in held.items():
@@ -459,6 +469,8 @@ def source(story, perf, shot, ctx):
                     pose.update(a["joints"]["root"])
             elif to.startswith("room.") and to[5:] in anchors:
                 pose = {"x": anchors[to[5:]][0], "y": anchors[to[5:]][1], "angle": 0}
+            elif to.split(".")[0] in ACTORS:
+                pose = {"x": 0, "y": 0, "angle": 0}  # a held prop: direct() sets the paw's solved pose after the bake
             else:
                 raise ValueError(f"{label}: {m['prop']} swaps onto {to}; only float.hold and set sockets are placed")
             acts += [{"actor": "stash", "at": at, "joints": {"root": dict(pose)}, "frames": 1},
@@ -685,6 +697,23 @@ def acted(library, bundle, shot):
     return expanded, beats, views, plan, d
 
 
+def stash_on_paw(library, baked):
+    """A variant swapped into a paw: on the swap frame the stash stands exactly on the paw's solved pose, so the
+    incoming prop's grip is identity and it replaces the outgoing one in place."""
+    from director import cartoon
+    swaps = [m for m in baked["attachments"] if m["from"] == "stash.hold" and m["to"].split(".")[0] in ACTORS]
+    if not swaps:
+        return
+    picture = cartoon.prepare(library, baked, STAGE[2], STAGE[3])["picture"]
+    for m in swaps:
+        a, b, c, dd, x, y = cartoon.socket_world(picture, m["to"], m["at"])
+        if a * dd - b * c <= 0:
+            raise ValueError(f"{m['prop']}: {m['to']} is mirrored at {m['at']}; a stash cannot stand on it")
+        key = next(k for k in baked["actions"]
+                   if k["actor"] == "stash" and k["at"] == m["at"] and "x" in k["joints"].get("root", {}))
+        key["joints"]["root"] = {"x": round(x, 4), "y": round(y, 4), "angle": round(math.degrees(math.atan2(b, a)), 4)}
+
+
 def direct(library, bundle, shot):
     """The 1.4 chain on one shot, baked on a shot-local clock and shifted back to the film's absolute frames.
 
@@ -696,6 +725,7 @@ def direct(library, bundle, shot):
     src = bundle["project"]
     expanded, beats, views, plan, d = acted(library, bundle, shot)
     baked, _ = bake(library, expanded)
+    stash_on_paw(library, baked)
     faced, faces = cartoon_face.expand(library, baked, views, faces=acting_faces())
     local, cam = cartoon_camera.direct(library, faced, plan)
     final = copy.deepcopy(local)

@@ -143,9 +143,24 @@ func stepped(rows, frame, default):
 		v = r[1]
 	return v
 
+# The walk segment that moves the root at time t: a later walk (walk.then) takes over the frame before it starts,
+# where the one before it has already stopped on its last contact.
+func walk_seg(t):
+	var s = req["walk"]
+	for n in req["walk"].get("then", []):
+		if t >= n["start"] - 1:
+			s = n
+	return s
+
+func walking_at(f):
+	for s in [req["walk"]] + req["walk"].get("then", []):
+		if f >= s["start"] and f <= s["contacts"][-1]:
+			return true
+	return false
+
 # Root travel for the walk: sine ramps in and out around a constant cruise, ending exactly on the last contact.
 func walk_x(t):
-	var w = req["walk"]
+	var w = walk_seg(t)
 	var c = w["contacts"]
 	var t0 = float(w["start"] - 1)
 	var x0 = float(w["from_x"])
@@ -173,28 +188,29 @@ func walk_speed(t):
 # rest offsets under the final root position, so the walk ends with both feet planted.
 func foot_plan():
 	var w = req["walk"]
-	var c = w["contacts"]
 	var plans = {}
-	var n = c.size()
 	for li in w["legs"].size():
 		var leg = w["legs"][li]
 		var hip = float(leg["hip"][0])
 		var stances = [{"from": 0, "to": null, "x": float(w["from_x"]) + hip}]
 		var swings = []
-		var mine = []
-		for k in n:
-			if (k % 2 == 0) == (leg["thigh"] == w["lead"]):
-				mine.append(k)
-		for k in mine:
-			var lift = w["start"] if k == 0 else c[k - 1]
-			var x
-			if k >= n - 2:
-				x = float(w["to_x"]) + hip
-			else:
-				x = walk_x((c[k] + c[k + 1]) / 2.0) + hip
-			stances[-1]["to"] = lift
-			swings.append({"from": lift, "to": c[k], "x0": stances[-1]["x"], "x1": x})
-			stances.append({"from": c[k], "to": null, "x": x})
+		for s in [w] + w.get("then", []):
+			var c = s["contacts"]
+			var n = c.size()
+			var mine = []
+			for k in n:
+				if (k % 2 == 0) == (leg["thigh"] == w["lead"]):
+					mine.append(k)
+			for k in mine:
+				var lift = s["start"] if k == 0 else c[k - 1]
+				var x
+				if k >= n - 2:
+					x = float(s["to_x"]) + hip
+				else:
+					x = walk_x((c[k] + c[k + 1]) / 2.0) + hip
+				stances[-1]["to"] = lift
+				swings.append({"from": lift, "to": c[k], "x0": stances[-1]["x"], "x1": x})
+				stances.append({"from": c[k], "to": null, "x": x})
 		plans[leg["thigh"]] = {"stances": stances, "swings": swings}
 	return plans
 
@@ -322,7 +338,7 @@ func solve():
 	for f in frames:
 		var x = walk_x(f)
 		var b = 0.0
-		var walking = f >= w["start"] and f <= w["contacts"][-1]
+		var walking = walking_at(f)
 		for leg in w["legs"]:
 			var ft = foot_at(plans[leg["thigh"]], f)[0]
 			var hip = Vector2(x + leg["hip"][0], w["root_y"] + leg["hip"][1])
@@ -378,7 +394,8 @@ func solve():
 		if step < 0:
 			fk_state.clear()
 		# 2. Walk: root travel, hip lowering, lean and arm swing.
-		var speed = abs(walk_speed(f)) / max(abs(walk_speed((w["contacts"][0] + w["contacts"][-2]) / 2.0)), 0.001)
+		var ws = walk_seg(f)
+		var speed = abs(walk_speed(f)) / max(abs(walk_speed((ws["contacts"][0] + ws["contacts"][-2]) / 2.0)), 0.001)
 		# The skeleton solves in the root's frame: Godot's Jiggle leans into steady translation, so the root
 		# stays put and its acceleration enters the springs as gravity, the inertial force a moving frame feels.
 		var r = Vector2(walk_x(f), w["root_y"] + bob[f])
