@@ -91,7 +91,7 @@
              {"phrase": "cadence_bass", "instrument": "bass", "gain_db": -18}]},
   {"id": "m16b_tip", "anchor": "tip_over", "bpm": 60, "intent": "Milo's boat tips over: one high plink, then the laugh plays dry.",
    "parts": [{"phrase": "plink", "instrument": "mallet", "gain_db": -17}]},
-  {"id": "m17_credits", "anchor": "credits_in", "bpm": 96, "sdh": "♪ gentle music ♪", "intent": "End credits: the theme and its answer.",
+  {"id": "m17_credits", "anchor": "credits_in", "bpm": 102, "sdh": "♪ gentle music ♪", "intent": "End credits: the theme and its answer, a touch quicker so the last note and its release finish about a second before the film ends (7175 of 7200).",
    "parts": [{"phrase": "theme_a", "instrument": "mallet", "gain_db": -14},
              {"phrase": "theme_b", "instrument": "pluck", "gain_db": -15, "at_beat": 16},
              {"phrase": "bass_a", "instrument": "bass", "gain_db": -18},
