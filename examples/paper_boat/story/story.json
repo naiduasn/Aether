@@ -1,7 +1,7 @@
 {
  "film_id": "paper_boat",
  "title": "The Paper Boat",
- "status": "draft, pending creative approval; untested",
+ "status": "draft, pending creative approval",
  "fps": 24,
  "frames": 7200,
  "sample_rate": 48000,
@@ -14,7 +14,7 @@
   "juniper": {"ref": "cast/juniper_listener@1", "who": "Juniper the red squirrel in her teal scarf. Careful, kind, keeps what matters."}
  },
  "sets": {
-  "card": {"ref": null, "need": "Plain title and credits card, no characters"},
+  "card": {"ref": null, "need": "No characters. Composite a boat on painted water for the title and both boats on the evening table for credits until black."},
   "porch": {"ref": "sets/paper_porch@1", "evening_ref": "sets/paper_porch_evening@1", "need": "B's porch (art/manifest.json). Morning ref; evening_ref from porch_evening onward. Socket room.table_top"},
   "pond": {"ref": "sets/paper_pond@1", "need": "B's pond (art/manifest.json). room.water is a fixed point at [450, 440]; E animates the drift on a carrier; B owns the waterline. Socket room.bank"}
  },
@@ -40,7 +40,7 @@
   {"id": "launch_one", "start": 2304, "end": 2496, "set": "pond", "action": "He sets the galleon on the water. It sits proudly. Then it leans."},
   {"id": "sink_one", "start": 2496, "end": 2688, "set": "pond", "action": "It sinks, very slowly, mast last, with a small glug. Milo salutes. Juniper winces."},
   {"id": "launch_two", "start": 2688, "end": 2976, "set": "pond", "action": "Milo fishes out the soggy lump, reshapes it, and shoves it off hard. It spins in a circle and sinks faster."},
-  {"id": "wobble", "start": 2976, "end": 3264, "set": "pond", "action": "Milo leans over the edge to blow it back up. He tips, windmills his arms; Juniper grabs his tail just in time."},
+  {"id": "wobble", "start": 2976, "end": 3264, "set": "pond", "action": "Milo leans over the edge to blow it back up. He tips, windmills his arms; Juniper catches his paw with her free right paw just in time."},
   {"id": "soggy_lump", "start": 3264, "end": 3408, "set": "pond", "action": "Milo upright. He fishes the dripping galleon out of the water. It plops at his feet."},
   {"id": "best_boat", "start": 3408, "end": 3648, "set": "pond", "action": "Milo sits down hard on the bank. Ears droop. A long sigh."},
   {"id": "the_choice", "start": 3648, "end": 3936, "set": "pond", "action": "Close on Juniper. She looks at her boat. At Milo. At her boat. She almost turns away, and doesn't."},
@@ -123,7 +123,7 @@
   {"id": "galleon_launch_one", "frame": 2340, "kind": "prop", "prop": "galleon", "from": "milo.paw_l", "to": "room.water"},
   {"id": "galleon_retrieve", "frame": 2712, "kind": "prop", "prop": "galleon_soggy", "from": "room.water", "to": "milo.paw_l"},
   {"id": "galleon_launch_two", "frame": 2856, "kind": "prop", "prop": "galleon_soggy", "from": "milo.paw_l", "to": "room.water"},
-  {"id": "tail_grab", "frame": 3120, "kind": "touch", "from": "juniper.paw_l", "to": "milo.tail"},
+  {"id": "tail_grab", "frame": 3120, "kind": "touch", "from": "juniper.paw_r", "to": "milo.paw_l"},
   {"id": "galleon_fish_out", "frame": 3276, "kind": "prop", "prop": "galleon_soggy", "from": "room.water", "to": "milo.paw_l"},
   {"id": "galleon_drop", "frame": 3336, "kind": "prop", "prop": "galleon_soggy", "from": "milo.paw_l", "to": "room.bank"},
   {"id": "handoff", "frame": 4440, "kind": "prop", "prop": "paper_boat", "from": "juniper.paw_l", "to": "milo.paw_l"},
