@@ -89,7 +89,7 @@ def identity():
     binary, record = runtime()
     return digest(dict(adapter="thorvg", format=FORMAT, build=record,
                        code={p.name: file_sha(p) for p in (Path(__file__), SOURCE, Path(cartoon.__file__))},
-                       python=sys.version.split()[0]))
+                       numpy=cartoon.aperture_numpy_version(), python=sys.version.split()[0]))
 
 
 def install(tarball=None):
@@ -175,19 +175,21 @@ def scene(picture, width, height, frames):
                            + rgba(s["fill"]))
     yield ("\n".join(out) + "\n").encode()
     back = " ".join(map(str, cartoon.rgb(canvas["background"])[0]))
+    count = 0
     for frame in frames:
         state = cartoon.evaluate(picture, frame)
-        projection = state.get("projection", {})
         zoom, (cx, cy) = state["camera"]["zoom"], state["camera"]["center"]
         s = width / canvas["width"] * zoom
         view = [s, 0, 0, s, width / 2 - s * cx, height / 2 - s * cy]  # same camera as director.cartoon.raster
         layers = [layer for layer in state["layers"] if layer["drawing"] is not None]
-        lines = [f"f {back} {len(layers)}"]
-        for layer in layers:
-            m = cartoon.mul(view, cartoon.projected_world(layer, projection))
-            lines.append(f"l {index[layer['drawing']]} " + " ".join(map(number, m)) + " -1")
-        yield ("\n".join(lines) + "\n").encode()
-    yield f"end {len(frames)}\n".encode()
+        for projection in cartoon.aperture_projections(picture, state):
+            lines = [f"f {back} {len(layers)}"]
+            for layer in layers:
+                m = cartoon.mul(view, cartoon.projected_world(layer, projection))
+                lines.append(f"l {index[layer['drawing']]} " + " ".join(map(number, m)) + " -1")
+            yield ("\n".join(lines) + "\n").encode()
+            count += 1
+    yield f"end {count}\n".encode()
 
 
 def frames_of(picture, first, end):
@@ -207,9 +209,15 @@ def feed(proc, chunks):
 
 
 def render(picture, width, height, frames, stdout):
-    """Stream the scene into the adapter, whose RGBA8 goes straight to the stdout file."""
+    """Stream native output directly when no aperture samples need resolving."""
+    frames = list(frames)
+    if any(cartoon.aperture_count(picture, frame) > 1 for frame in frames):
+        for data in rgba_frames(picture, width, height, frames):
+            stdout.write(data)
+        stdout.flush()
+        return
     binary, _ = runtime()
-    chunks = list(scene(picture, width, height, list(frames)))  # every pose is evaluated before any byte is written
+    chunks = list(scene(picture, width, height, frames))  # every pose is evaluated before any byte is written
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=stdout) as proc:
         feed(proc, chunks)
     if proc.returncode:
@@ -226,15 +234,22 @@ def rgba_frames(picture, width, height, frames):
     with subprocess.Popen([str(binary), "render"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         writer = threading.Thread(target=feed, args=(proc, chunks), daemon=True)
         writer.start()
-        for _ in frames:
-            data = proc.stdout.read(size)
-            if len(data) != size:
-                break
-            yield data
-        rest = proc.stdout.read()
-        writer.join()
-    if proc.returncode or len(data) != size or rest:
-        raise ValueError(f"ThorVG adapter exited {proc.returncode} with a short or long frame stream")
+        def samples():
+            while data := proc.stdout.read(size):
+                if len(data) != size:
+                    raise ValueError("ThorVG adapter returned a truncated frame")
+                yield data
+
+        raw = samples()
+        try:
+            for frame in frames:
+                yield cartoon.resolve_aperture(raw, cartoon.aperture_count(picture, frame))
+            if proc.stdout.read(1) or proc.wait():
+                raise ValueError("ThorVG adapter failed or returned extra frames")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            writer.join()
 
 
 def spec(text, picture):

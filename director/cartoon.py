@@ -313,7 +313,7 @@ def prepare(root, project, width, height, pinned=True):
     """Validate a cartoon project and prepare its picture, sound plan and schedule before any rendering."""
     keys(project, {"cartoon", "title", "fps", "sample_rate", "duration_s", "time_unit", "canvas", "refs", "props",
                    "cues", "camera", "actions", "attachments", "dialogue", "sounds"},
-         {"library", "description", "mouth_overrides", "staging"},
+         {"library", "description", "mouth_overrides", "staging", "focus", "atmosphere"},
          label="cartoon project")
     if type(project["cartoon"]) is not int or project["cartoon"] != FORMAT or project["time_unit"] != "source_frame":
         raise ValueError(f"expected cartoon {FORMAT} with time_unit source_frame")
@@ -375,6 +375,30 @@ def prepare(root, project, width, height, pinned=True):
         camera.append(keyframe)
     if not camera or camera[0]["at"] != 0 or any(a["at"] >= b["at"] for a, b in zip(camera, camera[1:])):
         raise ValueError("camera keys must start at frame 0 and increase")
+
+    focus = []
+    focus_rows = project.get("focus", [])
+    if not isinstance(focus_rows, list):
+        raise ValueError("focus: expected a list")
+    for i, row in enumerate(focus_rows):
+        label = f"focus[{i}]"
+        keys(row, {"at", "depth", "radius"}, label=label)
+        at = when(row, label)
+        depth = parallax_strength(row["depth"], f"{label} depth")
+        radius = finite(row["radius"], f"{label} radius")
+        if not 0 <= radius <= 12:
+            raise ValueError(f"{label} radius: expected [0, 12] stage units")
+        if focus and at <= focus[-1][0]:
+            raise ValueError("focus keys must increase")
+        focus.append([at, dict(depth=depth, radius=radius)])
+
+    atmosphere = None
+    if "atmosphere" in project:
+        atmosphere = keys(project["atmosphere"], {"color", "strength"}, label="atmosphere")
+        haze = color(atmosphere["color"], "atmosphere color")
+        if len(haze) != 7:
+            raise ValueError("atmosphere color: expected opaque #rrggbb")
+        parallax_strength(atmosphere["strength"], "atmosphere strength")
 
     # Pose tracks: absolute keys per part channel. Same-frame keys on one channel are ambiguous.
     tracks = {}
@@ -554,6 +578,10 @@ def prepare(root, project, width, height, pinned=True):
         socket(a["to"], label)
         held = mul(socket_world(picture, current["owner"], at), current["grip"])
         rows.append(dict(at=at, owner=a["to"], grip=mul(inverse(socket_world(picture, a["to"], at)), held)))
+    if any(row["radius"] for _, row in focus):
+        picture["focus"] = focus
+    if atmosphere and atmosphere["strength"]:
+        apply_atmosphere(picture, atmosphere)
     events = {k: dict(frame=f, cue_sample=f * step) for k, f in cues.items()}
     if cues.keys() & lines.keys():
         raise ValueError(f"cue conflicts with dialogue event {sorted(cues.keys() & lines.keys())}")
@@ -619,6 +647,18 @@ def socket_world(picture, ref, frame):
     return mul(worlds(picture, frame)[s["part"]]["world"], [1, 0, 0, 1, *s["at"]])
 
 
+def prop_supports(picture):
+    # All current and future supports share the action plane with attached props.
+    return {picture["sockets"][hold["owner"]]["part"]
+            for holds in picture["ownership"].values() for hold in holds}
+
+
+def optical_depths(picture):
+    supports = prop_supports(picture)
+    return {layer["id"]: layer.get("depth", 0.5) if layer["kind"] == "set" and layer["id"] not in supports else 0.5
+            for layer in picture["layers"]}
+
+
 def parallax_projection(picture, camera):
     """Sparse per-layer affines applied before the ordinary camera view."""
     anchor = camera.get("parallax")
@@ -626,8 +666,7 @@ def parallax_projection(picture, camera):
         return {}
     # All current and future prop supports stay on the action plane. A transfer then has one
     # projection on both sides of the handoff, even if the supporting set part has authored depth.
-    contacts = {picture["sockets"][hold["owner"]]["part"]
-                for holds in picture["ownership"].values() for hold in holds}
+    contacts = prop_supports(picture)
     cx, cy = camera["center"]
     ax, ay = anchor["center"]
     zoom_ratio = camera["zoom"] / anchor["zoom"]
@@ -680,15 +719,113 @@ def rgb(hex_color):
     return [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)], int(hex_color[7:9] or "ff", 16)
 
 
+def apply_atmosphere(picture, atmosphere):
+    """Compile the depth-dependent palette into ordinary drawings without changing their geometry or alpha."""
+    haze, _ = rgb(atmosphere["color"])
+    depths = optical_depths(picture)
+    variants = {}
+
+    def tint(drawing, amount):
+        if drawing is None or not amount:
+            return drawing
+        key = drawing, amount
+        if key not in variants:
+            shapes = []
+            for shape in picture["drawings"][drawing]["shapes"]:
+                channels, _ = rgb(shape["fill"])
+                fill = "#" + "".join(f"{round(c + (h - c) * amount):02x}" for c, h in zip(channels, haze))
+                shapes.append(dict(shape, fill=fill + shape["fill"][7:]))
+            sha = digest(shapes)
+            variant = f"{drawing}@{sha}"
+            picture["drawings"][variant] = dict(sha256=sha, shapes=shapes)
+            variants[key] = variant
+        return variants[key]
+
+    for layer in picture["layers"]:
+        amount = atmosphere["strength"] * (1 - depths[layer["id"]])
+        layer["drawing"] = tint(layer["drawing"], amount)
+        for row in picture["tracks"].get(layer["id"], {}).get("drawing", []):
+            row[1] = tint(row[1], amount)
+
+
+# One centered sample, four cardinal directions and four diagonals on the unit disk.
+DIAGONAL = math.sqrt(0.5)
+APERTURE = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1),
+            (DIAGONAL, DIAGONAL), (-DIAGONAL, DIAGONAL), (DIAGONAL, -DIAGONAL), (-DIAGONAL, -DIAGONAL))
+
+
+def focus_at(picture, frame):
+    return stepped(picture.get("focus", []), frame, None)
+
+
+def aperture_count(picture, frame):
+    focus = focus_at(picture, frame)
+    return len(APERTURE) if focus and focus["radius"] else 1
+
+
+def aperture_projections(picture, state):
+    """Sample the same pose through the aperture, offsetting the existing camera projection in stage space."""
+    base = state.get("projection", {})
+    focus = focus_at(picture, state["frame"])
+    yield base
+    if focus and focus["radius"]:
+        radius = focus["radius"] / state["camera"]["zoom"]
+        shifts = {lid: (depth - focus["depth"]) * radius for lid, depth in optical_depths(picture).items()}
+        for x, y in APERTURE[1:]:
+            projection = dict(base)
+            for lid, shift in shifts.items():
+                if shift:
+                    a, b, c, d, tx, ty = base.get(lid, (1, 0, 0, 1, 0, 0))
+                    projection[lid] = [a, b, c, d, tx + shift * x, ty + shift * y]
+            yield projection
+
+
+def resolve_aperture(samples, count):
+    """Average a single group of opaque display-sRGB samples using integer arithmetic."""
+    first = next(samples, None)
+    if first is None:
+        raise ValueError("missing aperture sample")
+    if count == 1:
+        return first
+    try:
+        import numpy as np
+    except ImportError:
+        raise ValueError("cartoon focus requires NumPy") from None
+
+    total = np.frombuffer(first, np.uint8).astype(np.uint16)
+    for _ in range(count - 1):
+        sample = next(samples, None)
+        if sample is None or len(sample) != len(first):
+            raise ValueError("missing or truncated aperture sample")
+        total += np.frombuffer(sample, np.uint8)
+    return ((total + count // 2) // count).astype(np.uint8).tobytes()
+
+
+def aperture_numpy_version():
+    # The native backends can still identify and render ordinary pictures without NumPy.
+    from importlib.metadata import PackageNotFoundError, version
+
+    try:
+        return version("numpy")
+    except PackageNotFoundError:
+        return None
+
+
 def raster(picture, width, height, frame):
     """One opaque RGBA8 frame: point-sampled pixel centers, straight-alpha over in display sRGB, painter's order."""
-    import numpy as np
-
     canvas = picture["canvas"]
     if width * canvas["height"] != height * canvas["width"]:
         raise ValueError("output aspect differs from the canvas")
     state = evaluate(picture, frame)
-    projection = state.get("projection", {})
+    samples = (_raster_sample(picture, width, height, state, projection)
+               for projection in aperture_projections(picture, state))
+    return resolve_aperture(samples, aperture_count(picture, frame))
+
+
+def _raster_sample(picture, width, height, state, projection):
+    import numpy as np
+
+    canvas = picture["canvas"]
     zoom, (cx, cy) = state["camera"]["zoom"], state["camera"]["center"]
     s = width / canvas["width"] * zoom
     view = [s, 0, 0, s, width / 2 - s * cx, height / 2 - s * cy]

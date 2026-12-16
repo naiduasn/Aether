@@ -186,3 +186,88 @@ class CartoonParallaxTests(unittest.TestCase):
         ):
             with self.subTest(staging=staging), self.assertRaisesRegex(ValueError, message):
                 self.prepare(dict(self.project, staging=staging))
+
+    def test_focus_keeps_the_selected_plane_sharp_and_blends_the_other_edge(self):
+        project = dict(self.project, focus=[dict(at=0, depth=0, radius=6), dict(at=1, depth=1, radius=6),
+                                            dict(at="pickup", depth=1, radius=0)])
+        control = self.prepare(self.project)["picture"]
+        picture = self.prepare(project)["picture"]
+
+        def pixel(data, x, y):
+            offset = (y * WIDTH + x) * 4
+            return data[offset:offset + 4]
+
+        baseline = cartoon.raster(control, WIDTH, HEIGHT, 0)
+        far, near = [cartoon.raster(picture, WIDTH, HEIGHT, f) for f in (0, 1)]
+        for x, y, sharp, blurred in ((43, 28, far, near), (73, 40, near, far)):
+            self.assertEqual(pixel(sharp, x, y), pixel(baseline, x, y))
+            self.assertLess(pixel(blurred, x, y)[0], 255)
+            self.assertGreater(pixel(blurred, x, y)[0], 36)
+            self.assertEqual(pixel(blurred, x, y)[3], 255)
+        self.assertEqual(cartoon.raster(picture, WIDTH, HEIGHT, 7), cartoon.raster(control, WIDTH, HEIGHT, 7))
+        self.assertEqual(cartoon.raster(picture, WIDTH, HEIGHT, 0), far)
+
+    def test_optics_preserve_contact_projection_and_render_schedule(self):
+        project = self.takes()[1]
+        control = self.prepare(project)
+        focused = self.prepare(dict(project, focus=[dict(at="pickup", depth=1, radius=6)]))
+        picture = focused["picture"]
+        for field in ("sound", "schedule", "lock"):
+            self.assertEqual(control[field], focused[field])
+        for f in (6, 7, 9, 10, 23):
+            base = cartoon.evaluate(control["picture"], f)
+            self.assertEqual(cartoon.evaluate(picture, f), base)
+            projections = list(cartoon.aperture_projections(picture, base))
+            for projection in projections:
+                support = picture["sockets"][base["owners"]["cup"]]["part"]
+                self.assertEqual(projection.get("cup/cup"), projection.get(support))
+            self.assertEqual(len(projections), 1 if f < 7 else len(cartoon.APERTURE))
+        godot = cartoon_godot.scene(picture, WIDTH, HEIGHT, 6, 9)["frames"]
+        self.assertEqual([pose["frame"] for pose in godot], [6] + [7] * 9 + [8] * 9)
+        self.assertEqual(godot[1:10], cartoon_godot.scene(picture, WIDTH, HEIGHT, 7, 8)["frames"])
+        thor = list(cartoon_thorvg.scene(picture, WIDTH, HEIGHT, [6, 7, 8]))
+        seek = list(cartoon_thorvg.scene(picture, WIDTH, HEIGHT, [7]))
+        self.assertEqual(thor[-1], b"end 19\n")
+        self.assertEqual(thor[2:11], seek[1:-1])
+
+    def test_atmosphere_bakes_depth_falloff_without_changing_geometry_or_alpha(self):
+        project = dict(self.project, actions=self.project["actions"] + [
+            dict(actor="actor", at=2, drawings=dict(body="mark")),
+            dict(actor="actor", at=3, drawings=dict(body=None)),
+        ])
+        path = self.root / cartoon.item_path("sets/room@1")[1]
+        room = json.loads(path.read_bytes())
+        room["drawings"]["mark"][0]["fill"] = "#2468aa80"
+        path.write_text(json.dumps(room))
+        project["library"] = cartoon.resolve(self.root, project, pinned=False)[1].lock()
+        control = self.prepare(project)
+        self.assertEqual(self.prepare(dict(project, focus=[dict(at=0, depth=1, radius=0)],
+                                           atmosphere=dict(color="#ffffff", strength=0))), control)
+        hazed = self.prepare(dict(project, atmosphere=dict(color="#ffffff", strength=1)))
+        a, b = [take["picture"] for take in (control, hazed)]
+        for field in ("lock", "sound", "schedule"):
+            self.assertEqual(control[field], hazed[field])
+        expected = {"room/far": "#ffffff80", "room/near": "#2468aa80", "room/flat": "#92b4d480",
+                    "room/table": "#92b4d480", "room/shelf": "#92b4d480",
+                    "cup/cup": "#92b4d4", "actor/body": "#92b4d4"}
+        for f in (0, 2, 3, 7, 10):
+            old, new = [cartoon.evaluate(p, f)["layers"] for p in (a, b)]
+            for before, after in zip(old, new, strict=True):
+                self.assertEqual(after["id"], before["id"])
+                self.assertEqual(after["world"], before["world"])
+                if before["drawing"] is None:
+                    self.assertIsNone(after["drawing"])
+                    continue
+                original = a["drawings"][before["drawing"]]["shapes"][0]
+                tinted = b["drawings"][after["drawing"]]["shapes"][0]
+                self.assertEqual(tinted, dict(original, fill=expected[after["id"]]))
+
+    def test_invalid_optical_settings_are_refused(self):
+        row = dict(at=0, depth=0.5, radius=6)
+        for focus in (None, [dict(row, depth=True)], [dict(row, radius=float("inf"))], [dict(row, radius=13)],
+                      [dict(row, at=24)], [row, dict(row, at=0)]):
+            with self.subTest(focus=focus), self.assertRaisesRegex(ValueError, "focus"):
+                self.prepare(dict(self.project, focus=focus))
+        for atmosphere in (None, dict(color="#ffffff80", strength=0.5), dict(color="#ffffff", strength=-1)):
+            with self.subTest(atmosphere=atmosphere), self.assertRaisesRegex(ValueError, "atmosphere"):
+                self.prepare(dict(self.project, atmosphere=atmosphere))
