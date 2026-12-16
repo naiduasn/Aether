@@ -60,6 +60,8 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 | `camera` | Stepped keys `{at, center, zoom}` starting at frame 0, with optional [parallax](cartoon_camera.md#multiplane-parallax-15b) |
 | `actions` | `{actor, pose?, joints?, drawings?, at \| after + offset_frames, frames?}` |
 | `staging` | Optional set paint keys `[{at, set, z: {part: value}}]`. See [foreground staging](cartoon_kit.md#foreground-staging-15c). |
+| `focus` | Optional stepped lens keys `[{at, depth, radius}]`. See [depth of field](cartoon_kit.md#focus-and-atmosphere-15d). |
+| `atmosphere` | Optional depth-dependent paint tint `{color, strength}`. See [atmospheric perspective](cartoon_kit.md#focus-and-atmosphere-15d). |
 | `attachments` | `{prop, from, to, at}` ownership changes |
 | `dialogue` | `{speaker, clip, at, end, gain_db?, pan?}`. `end` is the last frame of the line's span, exclusive. |
 | `sounds` | Foley or music `{id, generator, at, frames, seed, args, gain_db?, pan?, stem?}`. See [Music](#music). |
@@ -69,7 +71,7 @@ A cartoon Library is a folder with `library.json` (`"cartoon_library": 1`, title
 
 ## Prepared picture
 
-`prepare` writes `picture.json` in place of `scene.metal`. It carries the version, canvas, clock, stepped camera, cast references, drawings with their hashes, sockets, layers, pose tracks, mouth cues and prop ownership. Each layer records its parent, pivot, base z, default drawing and any authored depth. A backend needs only this file and a frame number. Its key binds the frame cache, and its hash enters the sequence source identity.
+`prepare` writes `picture.json` in place of `scene.metal`. It carries the version, canvas, clock, stepped camera, cast references, drawings with their hashes, sockets, layers, pose tracks, mouth cues and prop ownership. Each layer records its parent, pivot, base z, default drawing and any authored depth. Opt-in focus carries absolute lens keys. Opt-in atmosphere compiles tinted drawings with their own hashes. A backend needs only this file and a frame number. Its key binds the frame cache, and its hash enters the sequence source identity.
 
 ## Semantics
 

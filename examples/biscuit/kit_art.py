@@ -234,6 +234,13 @@ def project(root, name, spatial=False):
     return p
 
 
+def write_park_take(folder, name, take):
+    project_path = f"park_{name}.json"
+    (folder / project_path).write_text(json.dumps(take, indent=1) + "\n")
+    sequence = dict(sequence=1, clips=[dict(id="park", project=project_path, first=0, end=96)])
+    (folder / f"{name}_sequence.json").write_text(json.dumps(sequence, indent=1) + "\n")
+
+
 def write_staging(folder, directed):
     """Matched park takes with Milo crossing the table and Juniper holding her flower."""
     poses = actions((380, 675))
@@ -244,15 +251,23 @@ def write_staging(folder, directed):
         {"at": 18, "set": "room", "z": {"table": 4.35}},
     ])
     for name, take in (("control", control), ("staged", staged), ("seek", dict(staged, title="Kit · Park seek"))):
-        project_path = f"park_crossing_{name}.json"
-        (folder / project_path).write_text(json.dumps(take, indent=1) + "\n")
-        sequence = dict(sequence=1, clips=[dict(id="park", project=project_path, first=0, end=96)])
-        (folder / f"crossing_{name}_sequence.json").write_text(json.dumps(sequence, indent=1) + "\n")
+        write_park_take(folder, f"crossing_{name}", take)
+    return staged
 
 
-def write(folder, spatial=False, parallax=False, staging=False):
+def write_optics(folder, control):
+    haze = dict(control, atmosphere=dict(color="#d8eaf4", strength=0.45))
+    far = dict(haze, focus=[dict(at=0, depth=0, radius=6)])
+    near = dict(haze, focus=[dict(at=0, depth=1, radius=6)])
+    seek = dict(near, title="Kit · Park optics seek")
+    for name, take in (("haze", haze), ("far", far), ("near", near), ("seek", seek)):
+        write_park_take(folder, f"optics_{name}", take)
+
+
+def write(folder, spatial=False, parallax=False, staging=False, optics=False):
     folder = Path(folder)
     root = folder / "library"
+    staging = staging or optics
     spatial = spatial or parallax or staging
     build_library(root, spatial)
     clips = []
@@ -276,7 +291,9 @@ def write(folder, spatial=False, parallax=False, staging=False):
             for name, take in (("park_parallax", directed), ("park_flat", flat)):
                 (folder / f"{name}.json").write_text(json.dumps(take, indent=1) + "\n")
         if staging:
-            write_staging(folder, directed)
+            control = write_staging(folder, directed)
+            if optics:
+                write_optics(folder, control)
     report = {"kit_anchors": 1, "items": {}}
     extra = ["sets/park_scene@2", "props/mug@2"] if spatial else []
     for ref in [*PIECES, *LAYOUTS, *extra]:
@@ -291,5 +308,6 @@ if __name__ == "__main__":
     parser.add_argument("--spatial", action="store_true", help="use depth-tagged scenery and mug in park.json")
     parser.add_argument("--parallax", action="store_true", help="also write matched flat and multiplane park cameras")
     parser.add_argument("--staging", action="store_true", help="also write matched park foreground crossing takes")
+    parser.add_argument("--optics", action="store_true", help="also write matched park haze and near/far focus takes")
     args = parser.parse_args()
-    write(args.folder, args.spatial, args.parallax, args.staging)
+    write(args.folder, args.spatial, args.parallax, args.staging, args.optics)

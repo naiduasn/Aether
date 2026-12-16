@@ -51,7 +51,7 @@ its camera enables [multiplane parallax](cartoon_camera.md#multiplane-parallax-1
 * **1.5B** Add a shot-level setting to the existing absolute-frame camera keys. The
   park fixture has matched flat and multiplane takes for the Farm.
 * **1.5C** [Key the park hedge and table's paint order](#foreground-staging-15c) while preserving socket contacts.
-* **1.5D** Use the same layer values for optional focus and atmosphere.
+* **1.5D** [Focus and atmosphere](#focus-and-atmosphere-15d) use the same layer values.
 * **1.5E** Evaluate reconstruction separately. Any proposed estimates should become
   editable manifest values. This kit has no model dependency.
 * **1.5F** Match the Quite calmly opening on the Farm with identical timing and motion,
@@ -151,7 +151,50 @@ farmctl submit sequence "$park_dir/crossing_seek_sequence.json" --library "$park
 
 Record the engine SHA, job IDs, renderer identities, timings and decoded frame counts. Verify that the full runs have matching PCM and frame 0 hashes and different frame 56 hashes. Inspect the decoded motion around frames 18, 56, 66 and 78–95 for the table, moving hedge, faces, mug and flower grip. Check that frame 56 from the seek equals frame 56 of the full staged take in `frames.json`, with `shots.park.reused_frames` equal to `0` in both timing receipts. Use a fresh title if a retry needs a cold cache. For a legacy regression check, rerender the 1.5B `park_flat` and `park_parallax` takes on the same worker and backend as the archived 1.5B runs. Require zero reused frames in both new timing receipts and compare their raw frames and PCM with the archives. Keep all proof media outside Git.
 
-The prepared picture still carries authored depth for 1.5D focus and atmosphere. The park sequence leaves 1.5E reconstruction research and the matched *Quite calmly* opening for their respective phases.
+## Focus and atmosphere (1.5D)
+
+Each effect is optional on a cartoon project. Use either or both with the same artwork, camera and staging keys.
+
+```json
+"focus": [{"at": 0, "depth": 0.5, "radius": 6}, {"at": 48, "depth": 1, "radius": 6}],
+"atmosphere": {"color": "#d8eaf4", "strength": 0.45}
+```
+
+- **Focus.** `at` is an absolute source frame or cue. Keys increase strictly, step on their frame and hold. With no earlier key, or a radius of zero, the renderer takes a single centered sample. `depth` is 0 (far) to 1 (near). The offset radius on a plane is `radius × abs(layer_depth − focus_depth) × output_width / canvas_width` in output pixels, independent of camera zoom. Radius is in [0, 12]. An isolated edge at the selected depth stays sharp. Overlapping defocused drawings can still soften its visible contour.
+- **Atmosphere.** The opaque `#rrggbb` color and strength in [0, 1] apply to the shot. Director blends each fill toward that color in display sRGB by `strength × (1 − layer_depth)` and keeps its alpha. The near plane receives zero haze, the far plane the full strength. The flat canvas clear color is separate from the drawn backdrop.
+- **Contacts.** The optics share the parallax action plane (0.5) for actors, props, untagged scenery and all parts that support a prop at any point in the shot. This keeps a prop and either side of a handoff on the same plane in every sample. Other set parts use their authored depths. Each sample uses the same source frame, camera motion, poses, socket grips and painter's order.
+
+Defocus averages nine opaque RGBA samples of the whole composition in display sRGB. Synthetic, ThorVG and Godot use the existing rasterizers. Godot records one temporary PNG per sample, so allow for extra time and scratch space. Strong defocus can show multiple outlines on high-contrast details, especially in the point-sampled synthetic renderer. Check the shot at delivery size. Scenery uses one depth per layer and should cover camera overscan when it is used as a full-frame backing. Partial overlap follows the authored painter's order. The atmospheric tint approximates distance cues using the cutout palette. These effects approximate a lens and aerial perspective on flat planes, with no volumetric scattering, depth buffer or depth reconstruction. The native ThorVG scene protocol and binary build key stay the same.
+
+### Matched park verification
+
+Use the designated worker after Phase C releases it. Run the exact PR head from an isolated checkout with the pinned Godot, ThorVG, FFmpeg and SVG helper. The Godot park comparison uses the polygon normalization merged in PR #74. The fixture reuses the staged crossing from 1.5C, including its Library lock, camera, staging, animation and score. Run tests and generate data on that worker.
+
+```sh
+export PYTHONPATH="$PWD:$PWD/resonance/src"
+export AETHER_BISCUIT_LIBRARY="$PWD/examples/biscuit/library"
+cargo +1.95.0 build --locked --manifest-path director/svg_art/Cargo.toml --target-dir build/svg-art
+py() { uv run --frozen --project resonance python -B "$@"; }
+py -m unittest tests.test_cartoon tests.test_cartoon_contact tests.test_cartoon_camera \
+    tests.test_cartoon_parallax tests.test_cartoon_kit tests.test_cartoon_backend \
+    tests.test_cartoon_thorvg tests.test_cartoon_godot -v
+park_dir=build/park-optics
+py -m examples.biscuit.kit_art --optics "$park_dir"
+py -m director.cartoon_backend available
+for backend in synthetic thorvg godot; do
+    for take in crossing_staged optics_haze optics_far optics_near; do
+        py -m director.sequence "$park_dir/library" "$park_dir/${take}_sequence.json" \
+            "$park_dir/$backend/$take" --backend "$backend" --aspect 16:9 --width 960
+    done
+    py -m director.sequence "$park_dir/library" "$park_dir/optics_seek_sequence.json" \
+        "$park_dir/$backend/optics_seek" --backend "$backend" --aspect 16:9 --width 960 --frames 56:57
+done
+```
+
+- Require zero unexpected test skips. Record the engine SHA, backend identities, source and decoded frame counts, raw RGBA hashes and timings. Verify the ThorVG probe uses the same native binary hash as the baseline. Exports above omit the frame cache.
+- Compare `crossing_staged` against a cold optics-disabled baseline for each backend at main `f8e8a982`, which includes the Godot polygon normalization. Use the same Library pins, worker and runtime. Require matching RGBA and PCM. An archived run is usable when it matches those inputs.
+- Compare the four full takes within a backend. Require 96 decoded frames each, matching Library pins and matching `range_pcm_sha256`. Compare `crossing_staged` against `optics_haze` for stronger color and contrast falloff in the distant park and tree than in the hedge. Compare `optics_far` and `optics_near` to `optics_haze` at identical source frames. Sample edge contrast at the sun or hill crest and at the right hedge berries where visible. Confirm sharper distant edges in `optics_far` and sharper foreground edges in `optics_near`. Inspect decoded motion through frames 18, 56, 66 and 78–95 for softened silhouettes, correct table and hedge overlap, and planted mug and flower contacts.
+- Compare the sole raw hash in the `optics_seek` export's `frames.json` with frame 56 of `optics_near`. Repeat with the same backend, width and runtime for each adapter. Keep rendered proof outside Git.
 
 ## Anchors for framing
 

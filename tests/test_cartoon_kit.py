@@ -111,6 +111,23 @@ class Preflight(unittest.TestCase):
 
 @GEOMETRY
 class Geometry(unittest.TestCase):
+    def test_park_optics_match_the_staged_control_and_isolate_each_effect(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "park"
+            kit_art.write(folder, optics=True)
+            control = read_json(folder / "park_crossing_staged.json")
+            haze, far, near, seek = [read_json(folder / f"park_optics_{name}.json")
+                                     for name in ("haze", "far", "near", "seek")]
+            self.assertEqual(control, {k: v for k, v in haze.items() if k != "atmosphere"})
+            for take, depth in ((far, 0), (near, 1)):
+                self.assertEqual(haze, {k: v for k, v in take.items() if k != "focus"})
+                self.assertEqual(take["focus"], [dict(at=0, depth=depth, radius=6)])
+            self.assertEqual(near, dict(seek, title=near["title"]))
+            prepared = [cartoon.prepare(folder / "library", take, 960, 540)
+                        for take in (control, haze, far, near, seek)]
+            for field in ("sound", "schedule", "lock"):
+                self.assertTrue(all(take[field] == prepared[0][field] for take in prepared))
+
     def test_park_staging_changes_visible_occlusion_and_preserves_contacts(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp) / "park"

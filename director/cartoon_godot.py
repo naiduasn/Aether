@@ -79,7 +79,7 @@ def identity():
                        code=sha256(Path(__file__).read_bytes()).hexdigest(), project=project,
                        evaluator=sha256(Path(cartoon.__file__).read_bytes()).hexdigest(), decoder=ffmpeg(),
                        settings=dict(segments=SEGMENTS, renderer="gl_compatibility", msaa=0, antialiased=False),
-                       python=sys.version.split()[0], host=machine()))
+                       numpy=cartoon.aperture_numpy_version(), python=sys.version.split()[0], host=machine()))
 
 
 def polygon(shape):
@@ -180,11 +180,11 @@ def scene(picture, width, height, first, end):
             hold = cartoon.stepped([[r["at"], r] for r in rows], f, None)
             owners[prop] = [hold["owner"], hold["grip"]]
         zoom, (cx, cy) = s * state["camera"]["zoom"], state["camera"]["center"]
-        frames.append(dict(frame=f, time_s=f / fps, order=[layer["id"] for layer in state["layers"]],
-                           drawings={layer["id"]: layer["drawing"] for layer in state["layers"]}, owners=owners,
-                           view=[zoom, 0, 0, zoom, width / 2 - zoom * cx, height / 2 - zoom * cy]))
-        if "projection" in state:
-            frames[-1]["projection"] = state["projection"]
+        pose = dict(frame=f, time_s=f / fps, order=[layer["id"] for layer in state["layers"]],
+                    drawings={layer["id"]: layer["drawing"] for layer in state["layers"]}, owners=owners,
+                    view=[zoom, 0, 0, zoom, width / 2 - zoom * cx, height / 2 - zoom * cy])
+        for projection in cartoon.aperture_projections(picture, state):
+            frames.append(dict(pose, projection=projection) if projection else pose)
     bg = cartoon.rgb(canvas["background"])[0]
     return dict(cartoon_godot_scene=SCENE, size=[width, height], fps=fps, length_s=clock["frames"] / fps,
                 background=bg, drawings=drawings, figures=list(figures.values()), clip=clip, frames=frames)
@@ -202,6 +202,7 @@ def png_rgba(path, width, height):
 def render(picture, width, height, first, end, out):
     """Run Godot once for frames [first, end) and write opaque RGBA8 to the binary stream out."""
     data = scene(picture, width, height, first, end)
+    expected = [pose["frame"] for pose in data["frames"]]
     godot = runtime()
     with TemporaryDirectory(prefix="aether-godot-") as tmp:
         tmp = Path(tmp)
@@ -218,7 +219,7 @@ def render(picture, width, height, first, end, out):
                    # beside other windows and allows output larger than the display.
                    "--resolution", "64x36", "--position", f"{os.getpid() % 16 * 72},{os.getpid() // 16 % 12 * 44}",
                    # A backstop: a broken script cannot quit, so Movie Maker would record forever.
-                   "--quit-after", str(end - first + 2), "--", str(tmp / "scene.json")]
+                   "--quit-after", str(len(expected) + 2), "--", str(tmp / "scene.json")]
         env = dict(os.environ, HOME=str(tmp / "home"))
         done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=TIMEOUT_S)
         drawn = [line.split() for line in done.stdout.splitlines() if line.startswith("frame ")]
@@ -227,27 +228,35 @@ def render(picture, width, height, first, end, out):
             raise ValueError(f"Godot exited with {done.returncode}")
         if any(line.startswith(("ERROR:", "SCRIPT ERROR:")) for line in done.stderr.splitlines()):
             raise ValueError("Godot reported an error")
-        if [int(d[1]) for d in drawn] != list(range(first, end)):
+        if [int(d[1]) for d in drawn] != expected:
             raise ValueError("Godot did not draw the requested frames in order")
         pngs = sorted((tmp / "movie").glob("frame*.png"))
-        if len(pngs) != end - first:
-            raise ValueError(f"Godot wrote {len(pngs)} frames for {end - first}")
+        if len(pngs) != len(expected):
+            raise ValueError(f"Godot wrote {len(pngs)} samples for {len(expected)}")
         for p in pngs:
             png_rgba(p, width, height)
         size = width * height * 4
         decode = ["ffmpeg", "-nostdin", "-v", "error", "-f", "image2", "-start_number", "0",
                   "-i", str(tmp / "movie/frame%08d.png"), "-f", "rawvideo", "-pix_fmt", "rgba", "pipe:1"]
         with subprocess.Popen(decode, stdout=subprocess.PIPE) as process:
-            count = 0
-            while frame := process.stdout.read(size):
-                if len(frame) != size:
-                    raise ValueError("truncated frame from the PNG decoder")
-                if frame[3::4].count(255) != width * height:
-                    raise ValueError(f"frame {first + count} is not opaque")
-                out.write(frame)
-                count += 1
-            if process.wait() or count != end - first:
-                raise ValueError(f"decoded {count} frames for {end - first}")
+            def samples():
+                for frame in expected:
+                    pixels = process.stdout.read(size)
+                    if len(pixels) != size:
+                        raise ValueError(f"truncated sample from the PNG decoder at frame {frame}")
+                    if pixels[3::4].count(255) != width * height:
+                        raise ValueError(f"frame {frame} is not opaque")
+                    yield pixels
+
+            raw = samples()
+            try:
+                for frame in range(first, end):
+                    out.write(cartoon.resolve_aperture(raw, cartoon.aperture_count(picture, frame)))
+                if process.stdout.read(1) or process.wait():
+                    raise ValueError("PNG decoder failed or returned extra frames")
+            finally:
+                if process.poll() is None:
+                    process.kill()
     out.flush()
 
 
