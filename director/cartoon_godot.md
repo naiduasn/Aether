@@ -98,7 +98,7 @@ The first long run exposed the occlusion problem. After about 70 frames, macOS s
 
 ## Unsupported input and limits
 
-- Polygons must be simple. Godot triangulates and Director fills even-odd, and the two disagree on any outline whose edges touch or cross. Such a shape is refused before Godot starts (`self-intersecting polygon`). F0 accepts it, so a Library item could still carry one. Godot's own triangulation check remains as a second guard.
+- Polygons must be simple. Exact consecutive repeats, including an explicit closing vertex, are collapsed when building the Godot scene. This removes zero-length edges such as the one introduced by SVG coordinate quantization in the park hedge. The prepared picture and Library pins retain the original vertices. Collapsed outlines, zero-area triangles and outlines whose nonadjacent edges touch or cross are refused before Godot starts. Godot's own triangulation check remains as a second guard.
 - A picture may have at most 4,096 layers, because draw order uses Godot's `z_index` ranks. Unknown drawings or parents are refused before Godot starts. Any `ERROR:` line from Godot fails the render, as does a nonzero exit, a skipped draw or a wrong frame count. Any refusal exits 2 with `invalid:`. SIGTERM stops Godot and removes the temporary directory.
 - Ellipses are 128-sided polygons, and edge pixels differ from the point-sampled reference. Compare poses, owners, order and interior colors across backends. Compare hashes only within one backend and identity.
 - Godot stores 2D transforms in 32-bit floats. Poses agree with Director's double-precision evaluator to well below a pixel at 1080p.

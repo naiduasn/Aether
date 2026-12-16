@@ -11,7 +11,7 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-from director import cartoon, cartoon_art as art, cartoon_kit as kit
+from director import cartoon, cartoon_art as art, cartoon_godot, cartoon_kit as kit
 from examples.biscuit import kit_art
 from tests.test_cartoon_art import BACK, FRONT, RIGHTS, svg
 
@@ -163,6 +163,16 @@ class Geometry(unittest.TestCase):
             next(layer for layer in unoccluded["layers"] if layer["id"] == "room/hedge_right")["drawing"] = None
             self.assertEqual(pixel(unoccluded, 66, 655, 468), "783024")
             self.assertEqual(pixel(picture, 66, 655, 468), "5e9550")
+
+            for take in (a, b):
+                data = take["picture"]
+                prepared = copy.deepcopy(data)
+                full = cartoon_godot.scene(data, 960, 540, 0, 96)
+                seek_data = cartoon_godot.scene(data, 960, 540, 56, 57)
+                self.assertEqual(seek_data["frames"], [full["frames"][56]])
+                self.assertEqual(data, prepared)
+                self.assertEqual(len(full["drawings"]["room/hedge_right"]),
+                                 len(data["drawings"]["room/hedge_right"]["shapes"]))
 
     def test_park_parallax_demo_has_matched_cameras_and_backdrop_coverage(self):
         with TemporaryDirectory() as tmp:
