@@ -1,0 +1,32 @@
+{
+ "status": "DRAFT role briefs for 'The Paper Boat' (1.5D). Pending user creative approval and the 1.5A story. No one is cast: every role is unassigned, no recording exists and no permission has been granted.",
+ "states": {
+  "unassigned": "No performer. Lines play as silent timing placeholders only (build --silent).",
+  "temp": "A named performer with a written permission record for internal review cuts only. Takes play, every manifest row is marked temp, and delivery must refuse them.",
+  "approved": "Final casting signed off by the user, with a permission record that covers release. Only takes by this performer are used."
+ },
+ "roles": {
+  "milo": {
+   "character": "Milo, a young river otter. Owner of the paper boat.",
+   "brief": "A bright, eager child's voice, quick to laugh and quick to plan. He talks a little faster when excited and goes very small and quiet when something matters. Natural and unforced: no cartoon squeak, no put-on accent. Comic beats come from sincerity, not mugging. Breaths, giggles and effort sounds are welcome and kept in the take.",
+   "range": "Light, mid-high speaking voice; plausible for a child of about seven to nine. An adult performer playing young is fine if it stays natural.",
+   "notes": "Record close and dry (no room reverb), as the mix adds the porch and pond spaces. Leave at least a quarter second of room tone before and after each line.",
+   "pan": -0.15,
+   "casting": {"state": "unassigned", "performer": null, "permission": null}
+  },
+  "juniper": {
+   "character": "Juniper, a red squirrel in her teal scarf. Milo's friend.",
+   "brief": "Warm, curious and practical; the one who notices things. Slightly lower and steadier than Milo, with dry little asides. When the emotional choice comes she should sound like she means it without speechifying: short, plain, kind.",
+   "range": "Mid speaking voice; plausible for a child of about eight to ten. Natural delivery, no affected cuteness.",
+   "notes": "Same recording setup as Milo. If both are recorded together, record each to her or his own mono file so lines can be placed independently.",
+   "pan": 0.15,
+   "casting": {"state": "unassigned", "performer": null, "permission": null}
+  }
+ },
+ "permission_fields": {
+  "ref": "Where the signed release or written consent is kept (an identifier, never the document itself or personal contact details).",
+  "scope": "What it covers, for example 'internal review only' (temp) or 'worldwide release of The Paper Boat, all media' (approved).",
+  "granted_by": "The performer, or the parent or guardian for a minor.",
+  "date": "ISO date the permission was given."
+ }
+}
