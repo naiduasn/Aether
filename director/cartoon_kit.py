@@ -121,7 +121,10 @@ def layout(root, spec):
             at = [x + part["at"][0], y + part["at"][1]] if part["parent"] is None else part["at"]
             parent = "stage" if part["parent"] is None else rename[part["parent"]]
             drawing = part["drawing"] and rename[layer]
-            claim(parts, rename[layer], dict(part, parent=parent, at=at, z=part["z"] + dz, drawing=drawing), "part")
+            placed = dict(parent=parent, at=at, z=part["z"] + dz, drawing=drawing)
+            if "depth" in part:
+                placed["depth"] = part["depth"]
+            claim(parts, rename[layer], placed, "part")
             if drawing:
                 shapes = item["drawings"][part["drawing"]]
                 vertices += sum(len(s.get("poly", ())) or 1 for s in shapes)

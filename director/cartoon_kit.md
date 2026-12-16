@@ -19,7 +19,7 @@ python3 -B -m unittest tests.test_cartoon_kit -v
 | `park_close` | Same layout, static close-up on the table at zoom 4 |
 | `porch` | Second room built from the reused pieces, teapot, foreground railing |
 
-`film.json` cuts the four together. `anchors.json` lists the bounds, sockets and depth of every item for camera framing.
+`film.json` cuts the four together. `anchors.json` lists the bounds, sockets, paint order and any authored depth for camera framing.
 
 ## Spatial sets (1.5A, optional)
 
@@ -100,7 +100,7 @@ changes no pixels, camera keys, actor motion or worker inputs derived from evalu
    Each piece's root lands at `at`, and every layer's z shifts by `z`. Parts are named `ID` for the piece root and `ID_LAYER` for its other layers. Sockets become `ID_SOCKET`, so the table top above is `room.table_top` when the project calls the set `room`. Drawings, paint order and pivots are copied unchanged. Reusing a piece in another layout gives byte-identical drawings. Name collisions, props as pieces, more than 64 pieces, 512 parts or 262,144 vertices are refused. The set's rights combine the piece licences and authors. They list every piece ref with its SHA-256 and that piece's own note, so attribution travels with the room.
 6. **Use it** in a project: add `"room": "sets/garden@1"` and `"cup": "props/vase@1"` to `refs`, put `"cup": "room.table_top"` in `props`, then lock with `preview … --lock`. To swap a prop, change only its ref and relock. Pins change, other drawings stay the same.
 
-## Depth and occlusion
+## Paint order and occlusion
 
 Milo and Juniper occupy z 0–9. A prop paints right after the part holding it. Backdrops go at about −20, furniture behind the actors at −9 to −1 and foreground pieces at 20 or above. In `park` the hedge (z 20 and 20.5) paints after every actor part and the flower and overlaps Juniper's back foot and the lamp base. In `porch` the railing at z 20 visibly crosses her legs. The table at −4 stays behind both actors.
 
