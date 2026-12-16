@@ -1,0 +1,70 @@
+{
+ "post_sound": 1,
+ "film_id": "paper_boat",
+ "status": "provisional: Foley and mix are timed against story cues before the voice and performance locks",
+ "anchors": {
+  "story_start": "porch_open", "porch_intro": "porch_open", "boat_reveal": "shot:treasured_boat",
+  "galleon_reveal": "shot:galleon_reveal", "set_off": "shot:galleon_stuck", "pond_arrive": "pond_open",
+  "launch_1": "launch_one", "sink_1": "sink_one", "launch_2": "launch_two", "sink_2": "sink_two",
+  "slip": "wobble", "catch": "tail_grab", "sad_bank": "slump", "give": "handoff", "sail": "gentle_launch",
+  "boat_return": "breeze_turn", "porch_coda": "evening_open", "gift": "gift", "side_by_side": "boats_set",
+  "film_end": "black"
+ },
+ "anchors_note": "Maps a post anchor to a story.json cue name when A names it differently. `shot:<id>` names a shot's first frame. Mapped against story.json at 1a1e0b9 (PR #66, t3/paper-boat-story-contract). An anchor not listed here is looked up by its own name.",
+ "beds": {
+  "porch": [
+   {"id": "porch_air", "generator": "wind", "args": {"intensity": 0.05}, "gain_db": -32, "sdh": "[Soft breeze]"},
+   {"id": "porch_chimes", "generator": "tune", "phrase": "chimes", "loop_s": 14, "args": {"instrument": "mallet"}, "gain_db": -30,
+    "sdh": "[Wind chimes]"}
+  ],
+  "pond": [
+   {"id": "pond_air", "generator": "wind", "args": {"intensity": 0.14}, "gain_db": -29, "sdh": "[Breeze over water]"},
+   {"id": "pond_water", "generator": "flow", "args": {"intensity": 0.08}, "gain_db": -31, "sdh": "[Water laps]"}
+  ]
+ },
+ "beds_note": "A bed runs across each continuous run of shots on its set, cut at the run's edges, so the room changes on the cut. Title and credit shots carry no bed.",
+ "foley": [
+  {"id": "boat_unfold", "anchor": "boat_reveal", "offset_s": -0.4, "generator": "rustle", "args": {"seconds": 0.6, "intensity": 0.3}, "gain_db": -16, "pan": 0.2, "sdh": "[Paper rustles]"},
+  {"id": "galleon_set_down", "anchor": "galleon_reveal", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.6, "size": 1.6}, "gain_db": -10, "pan": -0.2, "sdh": "[Thump]"},
+  {"id": "galleon_creak", "anchor": "galleon_reveal", "offset_s": 0.3, "generator": "rustle", "args": {"seconds": 0.9, "intensity": 0.45}, "gain_db": -15, "pan": -0.2},
+  {"id": "steps_milo", "anchor": "pond_arrive", "offset_s": 0.5, "generator": "impact", "args": {"surface": "leaf", "intensity": 0.25, "size": 1.0}, "gain_db": -14, "pan": -0.3,
+   "repeat": {"count": 6, "every_s": 0.42}},
+  {"id": "steps_juniper", "anchor": "pond_arrive", "offset_s": 0.7, "generator": "impact", "args": {"surface": "leaf", "intensity": 0.2, "size": 0.85}, "gain_db": -16, "pan": 0.3,
+   "repeat": {"count": 8, "every_s": 0.33}},
+  {"id": "launch_1_splash", "anchor": "launch_1", "offset_s": 0.1, "generator": "impact", "args": {"surface": "water", "intensity": 0.7, "size": 1.8}, "gain_db": -9, "sdh": "[Splash]"},
+  {"id": "sink_1_bubbles", "anchor": "sink_1", "generator": "impact", "args": {"surface": "water", "intensity": 0.3, "size": 0.5}, "gain_db": -15,
+   "repeat": {"count": 7, "every_s": 0.35}, "sdh": "[Bubbles]"},
+  {"id": "launch_2_splash", "anchor": "launch_2", "offset_s": 0.1, "generator": "impact", "args": {"surface": "water", "intensity": 0.35, "size": 0.9}, "gain_db": -13, "sdh": "[Small splash]"},
+  {"id": "sink_2_bubble", "anchor": "sink_2", "offset_s": 0.5, "generator": "impact", "args": {"surface": "water", "intensity": 0.15, "size": 0.4}, "gain_db": -19,
+   "repeat": {"count": 2, "every_s": 0.6}, "sdh": "[One bubble]"},
+  {"id": "sink_1_glug", "anchor": "glug", "generator": "impact", "args": {"surface": "water", "intensity": 0.45, "size": 1.4}, "gain_db": -12, "sdh": "[Glug]"},
+  {"id": "mast_snag", "anchor": "mast_snag", "generator": "rustle", "args": {"seconds": 0.8, "intensity": 0.5}, "gain_db": -13, "pan": -0.3, "sdh": "[Paper crumples]"},
+  {"id": "slip_scuff", "anchor": "slip", "generator": "rustle", "args": {"seconds": 0.5, "intensity": 0.6}, "gain_db": -12, "pan": -0.2, "sdh": "[Scrabbling]"},
+  {"id": "catch_grab", "anchor": "catch", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.4, "size": 1.2}, "gain_db": -12},
+  {"id": "galleon_fish_out", "anchor": "fish_out", "generator": "impact", "args": {"surface": "water", "intensity": 0.4, "size": 1.3}, "gain_db": -13, "sdh": "[Dripping]"},
+  {"id": "galleon_drips", "anchor": "fish_out", "offset_s": 0.5, "generator": "impact", "args": {"surface": "water", "intensity": 0.12, "size": 0.3}, "gain_db": -20, "repeat": {"count": 4, "every_s": 0.45}},
+  {"id": "galleon_plop", "anchor": "galleon_drop", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.5, "size": 1.4}, "gain_db": -11, "sdh": "[Wet plop]"},
+  {"id": "give_paper", "anchor": "give", "generator": "rustle", "args": {"seconds": 0.5, "intensity": 0.25}, "gain_db": -17, "sdh": "[Paper rustles]"},
+  {"id": "sail_touch_water", "anchor": "sail", "offset_s": 0.2, "generator": "impact", "args": {"surface": "water", "intensity": 0.12, "size": 0.4}, "gain_db": -18},
+  {"id": "return_bump", "anchor": "return_bank", "generator": "impact", "args": {"surface": "water", "intensity": 0.12, "size": 0.35}, "gain_db": -18},
+  {"id": "boat_set_down", "anchor": "boat_down", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.15, "size": 0.5}, "gain_db": -18},
+  {"id": "small_boat_tip", "anchor": "tip_over", "generator": "rustle", "args": {"seconds": 0.4, "intensity": 0.2}, "gain_db": -16, "pan": -0.1, "sdh": "[Paper boat tips over]"},
+  {"id": "gift_paper", "anchor": "gift", "offset_s": -0.3, "generator": "rustle", "args": {"seconds": 0.7, "intensity": 0.35}, "gain_db": -16, "pan": -0.2, "sdh": "[Paper crinkles]"}
+ ],
+ "mix": {
+  "format": {"channels": 2, "sample_rate": 48000, "fps": 24, "samples_per_frame": 2000},
+  "speaker_pan": {"milo": -0.15, "juniper": 0.15},
+  "dialogue_gain_db": {"milo": 0, "juniper": 4},
+  "stem_trims_db": {"dialogue": 0, "music": 0, "effects": 0, "ambience": 0},
+  "stem_trims_note": "Levels live in each sound's gain_db. Delivery applies these trims to whole stems after the score and they stay at 0 until a listening pass on the mix.",
+  "duck": {"music_db": -9, "pad_frames": 6,
+           "how": "Every music note that sounds during a dialogue line, padded by pad_frames on each side, has its velocity scaled by 10^(music_db/20). Done in the note data, so it needs no engine change. Ambience and Foley are not ducked; their beds sit at -29 dB or lower."},
+  "quiet": [
+   {"id": "after_sink_2", "from": "sink_2", "from_offset_s": 2.5, "to": "slip", "music": "none",
+    "why": "A comic pause after the second sinking. Juniper looks at Milo, and the bubbles have stopped."},
+   {"id": "the_choice", "from": "sad_bank", "to": "choice", "music": "none",
+    "why": "Milo crushed on the bank while Juniper decides. Only the pond ambience plays."}
+  ],
+  "quiet_note": "build.py drops any music note that starts inside a quiet window and refuses a music cue anchored inside one."
+ }
+}
