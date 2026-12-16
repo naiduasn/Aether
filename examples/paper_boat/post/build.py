@@ -139,6 +139,9 @@ def tune_sound(sid, at, rows, film_end, gain_db, pan=None, stem=None, duck=(), d
     assert len(notes) <= LIMITS["notes"] and seconds <= LIMITS["seconds"], sid
     for n in notes:
         assert LIMITS["pitch"][0] <= n[1] <= LIMITS["pitch"][1] and 0 < n[2] <= LIMITS["length"] and 0 < n[3] <= 1, (sid, n)
+    clipped = [n for n in notes if n[0] + n[2] + release > seconds + 1e-9]
+    if clipped and stem is None:  # music must ring out inside its window; ambience loops are cut at the set's edge by design
+        raise ValueError(f"{sid}: {len(clipped)} notes would be cut before their release ends at frame {at + frames}")
     if report is not None:
         report.update(notes=len(notes), ducked=ducked, dropped_quiet=dropped, shortened_quiet=shortened, cut_at_film_end=len(cut))
     s = {"id": sid, "generator": "tune", "at": at, "frames": frames, "seed": seed(sid), "gain_db": gain_db,
@@ -292,8 +295,13 @@ def plan_post(story, voices=None, perf=None):
                 tags.append((a, bed["sdh"]))
                 seen.add(bed["id"])
 
-    # Foley
+    # Foley, inside the headroom budget (sound.json mix.foley_headroom)
+    room = mix["foley_headroom"]
     for fx in plan["foley"]:
+        level = 10 ** (fx["gain_db"] / 20) * fx["args"]["intensity"] * math.sqrt(fx["args"].get("size", 1) if fx["generator"] == "impact" else 1)
+        peak = level * room["peak_per_level"][fx["generator"]]
+        if peak > room["budget"]:
+            raise ValueError(f"foley {fx['id']} predicts a normalized peak of {peak:.2f}, over the {room['budget']} budget")
         rep = fx.get("repeat", {"count": 1, "every_s": 0})
         for k in range(rep["count"]):
             at = clock(fx["anchor"], fx.get("offset_s", 0) + k * rep["every_s"], fx.get("offset_frames", 0))

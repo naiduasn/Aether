@@ -105,7 +105,7 @@ def strokes(text, u, left, top, width):
     return out
 
 
-def lettering(text, camera, cap_px, top_px, style, ink, shadow):
+def lettering(text, camera, cap_px, top_px, style, ink, shadow, band=None, pad=1.6):
     """One drawing: `text` centred on screen with its cap line top_px below the frame top, at cap_px screen pixels.
     Screen pixels are canvas pixels at zoom 1. The drawing is in world units for this camera, so it reads the same
     whatever the zoom."""
@@ -120,7 +120,12 @@ def lettering(text, camera, cap_px, top_px, style, ink, shadow):
                 else {"poly": [[r4(p[0] + dx), r4(p[1] + dx)] for p in s], "fill": fill} for s in raw]
 
     raw = strokes(text, u, left, top, style["stroke_units"])
-    return paint(raw, off, shadow) + paint(raw, 0, ink)
+    back = []
+    if band:  # a translucent plate behind the line, pad units clear of the cap line, descenders and both ends
+        x0, x1, y0, y1, c = left - pad * u, left + (advance(text) + pad) * u, top - pad * u, top + (8.5 + pad) * u, pad * u * 0.6
+        back = [{"poly": [[r4(x0 + c), r4(y0)], [r4(x1 - c), r4(y0)], [r4(x1), r4(y0 + c)], [r4(x1), r4(y1 - c)],
+                          [r4(x1 - c), r4(y1)], [r4(x0 + c), r4(y1)], [r4(x0), r4(y1 - c)], [r4(x0), r4(y0 + c)]], "fill": band}]
+    return back + paint(raw, off, shadow) + paint(raw, 0, ink)
 
 
 # ---------- cards ----------
@@ -156,7 +161,8 @@ def credits_card(credits, camera, style):
     parts = {"card": {"parent": None, "at": [0, 0], "z": 400, "drawing": None},
              "black": {"parent": "card", "at": [0, 0], "z": 1000, "drawing": None}}
     for t in credits:
-        drawings[t["id"]] = lettering(t["text"], camera, s["cap_px"], s["top_px"], style, style["paper"], style["ink"])
+        drawings[t["id"]] = lettering(t["text"], camera, s["cap_px"], s["top_px"], style, style["paper"], style["ink"],
+                                      s["band"], s["band_pad_units"])
         parts[f"text_{t['id']}"] = {"parent": "card", "at": [0, 0], "z": 401, "drawing": None}
     return {"kind": "rig", "rights": RIGHTS, "drawings": drawings, "parts": parts, "sockets": {}, "poses": {}}
 
@@ -179,10 +185,6 @@ def bob(actor, start, end, step=6):
              "joints": {"float": {"y": r4(2.5 * math.sin(2 * math.pi * (f - start) / 48)),
                                   "angle": r4(3 * math.sin(2 * math.pi * (f - start) / 48 + math.pi / 2))}}}
             for f in range(start, end, step)]
-
-
-def last_camera(project, end):
-    return [c for c in project["camera"] if c["at"] < end][-1]
 
 
 # ---------- assembly ----------
@@ -245,7 +247,7 @@ def assemble(stage, story_path, d_result, e_projects):
     frames = story["frames"]
     black = post["titles"]["black"]
     tip = e["tip_over"]
-    camera = last_camera(tip, next(s["end"] for s in story["shots"] if s["id"] == "tip_over"))
+    camera = style["credits"]["camera"]
     items = {"cast/pb_title_card/1.json": title_card(story["titles"], style),
              "cast/pb_credits_card/1.json": credits_card(story["credits"], camera, style)}
     for rel, item in items.items():
@@ -265,14 +267,16 @@ def assemble(stage, story_path, d_result, e_projects):
             p["camera"] = [{"at": 0, **{k: style["title"]["camera"][k] for k in ("center", "zoom")}}]
             p["actions"] = bob("card", title_shot["start"], title_shot["end"]) + shows("card", story["titles"], frames)
         elif sid == "credits":
-            keep = {"room", "rest", "stash", "paper_boat", "small_boat", "small_boat_tipped"}  # the table and both boats, no actors
-            p["refs"].update({k: v for k, v in tip["refs"].items() if k in keep}, card="cast/pb_credits_card@1")
-            p["props"] = {k: v for k, v in tip["props"].items() if k in keep}
-            p["attachments"] = [a for a in tip["attachments"] if a["prop"] in keep]
-            if any(x.split(".")[0] not in keep for a in p["attachments"] for x in (a["from"], a["to"])):
-                raise ValueError("credits: a carried attachment needs an actor that the card leaves out")
+            # The evening table from tip_over with both boats set a unit apart on it, no actors. Each boat rides its
+            # own undrawn carrier, so neither depends on tip_over's handoff timing.
+            boats = style["credits"]["boats"]
+            p["refs"].update(room=tip["refs"]["room"], card="cast/pb_credits_card@1",
+                             **{b: tip["refs"][b] for b in boats}, **{f"{b}_carrier": "cast/carrier@1" for b in boats})
+            p["props"] = {b: f"{b}_carrier.hold" for b in boats}
+            p["attachments"] = []
             p["camera"] = [{"at": 0, "center": camera["center"], "zoom": camera["zoom"]}]
-            p["actions"] = [a for a in tip["actions"] if a["actor"] in keep] + shows("card", story["credits"], frames, black)
+            p["actions"] = [{"actor": f"{b}_carrier", "at": 0, "joints": {"root": {"x": x, "y": y, "z": -4.5}}} for b, (x, y) in boats.items()] \
+                + shows("card", story["credits"], frames, black)
         if sid in CARDS:
             p.pop("library")
             p["library"] = prepared(library, p, pinned=False)["lock"]

@@ -120,7 +120,40 @@ class PostTest(unittest.TestCase):
                     self.assertEqual(row["frames"] / 24, row["args"]["seconds"])
                     self.assertEqual(len(row["args"]["notes"]), part["notes"])
                     cartoon.foley_args(row["generator"], row["args"], sid)
-        self.assertEqual(self.sounds["m17_credits_1_pluck"]["frames"], 480)
+        # The credits phrase and every release finish about a second before the film ends; the black stays.
+        for i, part in enumerate(cues["m17_credits"]["parts"]):
+            row = self.sounds[f"m17_credits_{i}_{part['instrument']}"]
+            self.assertLessEqual(row["at"] + row["frames"], 7200)
+            end = max(n[0] + n[2] + build.RELEASE[part["instrument"]] for n in row["args"]["notes"])
+            self.assertLessEqual(row["at"] + end * 24, 7176)
+
+    def test_music_release_is_never_cut(self):
+        for row in self.sounds.values():
+            if row["generator"] == "tune" and row.get("stem") != "ambience":
+                release = build.RELEASE[row["args"]["instrument"]]
+                for n in row["args"]["notes"]:
+                    self.assertLessEqual(n[0] + n[2] + release, row["args"]["seconds"] + 1e-9, row["id"])
+        with self.assertRaisesRegex(ValueError, "cut before their release"):
+            build.tune_sound("late", 0, [[0, 60, 3.9, 1]], 96, 0)
+
+    def test_foley_fits_the_headroom_budget(self):
+        plan = build.read(build.HERE / "sound.json")
+        room = plan["mix"]["foley_headroom"]
+        for fx in plan["foley"]:
+            size = fx["args"].get("size", 1) if fx["generator"] == "impact" else 1
+            self.assertLessEqual(size, 1, fx["id"])
+            level = 10 ** (fx["gain_db"] / 20) * fx["args"]["intensity"] * size ** 0.5
+            self.assertLessEqual(level * room["peak_per_level"][fx["generator"]], room["budget"], fx["id"])
+        # The two events worker-03 measured over 0 dBTP at 20fda3c, as they were, are refused.
+        loud = json.loads(json.dumps(plan))
+        for fx in loud["foley"]:
+            if fx["id"] == "launch_1_splash":
+                fx.update(gain_db=-9, args={"surface": "water", "intensity": 0.7, "size": 1.8})
+        from unittest import mock
+        real = build.read
+        with mock.patch.object(build, "read", lambda path: loud if Path(path).name == "sound.json" else real(path)):
+            with self.assertRaisesRegex(ValueError, "launch_1_splash predicts a normalized peak"):
+                build.plan_post(self.story)
 
     def test_release_times_match_resonance(self):
         from resonance.tune import VOICES
@@ -150,7 +183,7 @@ class PostTest(unittest.TestCase):
         self.assertEqual([n[3] for n in notes],
                          [0.7, 0.6, 0.7, round(0.8 * scale, 4),
                           round(0.4 * scale, 4), round(0.7 * scale, 4)])
-        self.assertEqual(self.sounds["galleon_creak"]["gain_db"], -15)
+        self.assertEqual(self.sounds["galleon_creak"]["gain_db"], -17)
         self.assertEqual(self.sounds["porch_chimes_240"]["gain_db"], -30)
 
     def test_foley_and_ambience_follow_actions_and_sets(self):
@@ -215,8 +248,8 @@ class PostTest(unittest.TestCase):
         row = build.tune_sound(
             "boundary", 0,
             [[0, 60, 1, 1], [1, 62, 1, 1], [2, 64, 1, 1], [3, 65, 1, 1], [4, 67, 1, 1]],
-            96, 0, quiet=[(48, 72)], duck=[(24, 48)], duck_scale=0.5, report=report,
-        )
+            96, 0, stem="ambience", quiet=[(48, 72)], duck=[(24, 48)], duck_scale=0.5, report=report,
+        )  # an ambience loop may be cut at its window's end; music may not (test_music_release_is_never_cut)
         # [1, 62] would ring into the quiet window at frame 48: it is shortened so its 0.12 s release ends there.
         self.assertEqual(row["args"]["notes"], [[0, 60, 1, 1], [1, 62, 0.8799, 0.5], [3, 65, 1, 1]])
         self.assertEqual(report, {"notes": 3, "ducked": 1, "dropped_quiet": 1, "shortened_quiet": 1, "cut_at_film_end": 1})
@@ -326,7 +359,16 @@ class SnapshotTest(unittest.TestCase):
         for t in story["credits"]:
             rows = pic["tracks"][f"card/text_{t['id']}"]["drawing"]
             self.assertEqual(rows[0], [t["start"], f"card/{t['id']}"])
+        # Both boats sit on the table top, apart.
+        boats = []
+        for b in ("paper_boat", "small_boat_tipped"):
+            x = next(a["joints"]["root"]["x"] for a in credits["actions"] if a["actor"] == f"{b}_carrier")
+            xs = [q[0] for d in build.read(lib / f"props/{b}/1.json")["drawings"].values() for sh in d for q in sh["poly"]]
+            boats.append((x + min(xs), x + max(xs)))
+        self.assertLess(boats[0][1], boats[1][0])
         cards = {rel: build.read(lib / rel) for rel in ("cast/pb_title_card/1.json", "cast/pb_credits_card/1.json")}
+        for t in story["credits"]:  # a translucent dark plate behind each credit line
+            self.assertRegex(cards["cast/pb_credits_card/1.json"]["drawings"][t["id"]][0]["fill"], "^#1d3a4a[0-9a-f]{2}$")
         self.assertNotIn("pending", json.dumps(cards))
         self.assertEqual(set(cards["cast/pb_credits_card/1.json"]["drawings"]), {"black"} | {t["id"] for t in story["credits"]})
 

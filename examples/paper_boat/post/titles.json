@@ -24,9 +24,28 @@
    ]
   },
   "credits": {
+   "camera": {
+    "center": [
+     474,
+     352
+    ],
+    "zoom": 2.0
+   },
+   "boats": {
+    "paper_boat": [
+     454,
+     408
+    ],
+    "small_boat_tipped": [
+     490,
+     408
+    ]
+   },
+   "boats_note": "Both boats on the 96-unit table top (428-524), a unit apart: the paper boat spans 426-482, Milo's tipped boat 483-529.",
    "cap_px": 30,
    "top_px": 64,
-   "camera_from": "tip_over"
+   "band": "#1d3a4acc",
+   "band_pad_units": 1.6
   }
  },
  "black_from": "film_end",
