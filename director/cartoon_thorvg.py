@@ -31,6 +31,7 @@ from . import cartoon
 from .revision import digest
 
 FORMAT = 1
+MAX_SAMPLES = 1 << 20  # version 1 native protocol's end count limit
 THORVG = "1.1.4"
 TARBALL_URL = f"https://github.com/thorvg/thorvg/archive/refs/tags/v{THORVG}.tar.gz"
 TARBALL_SHA256 = "efd8162187992d2ab33851a6da1668f05e2b5e725b307b344d2c1bdff44d7b0d"
@@ -159,6 +160,9 @@ def scene(picture, width, height, frames):
         raise ValueError("output size must be positive integers")
     if width * canvas["height"] != height * canvas["width"]:
         raise ValueError("output aspect differs from the canvas")
+    count = sum(cartoon.aperture_count(picture, frame) for frame in frames) if picture.get("focus") else len(frames)
+    if count > MAX_SAMPLES:
+        raise ValueError(f"ThorVG scene exceeds {MAX_SAMPLES} samples; split the render into smaller frame ranges")
     index = {}
     out = [f"aether-thorvg 1 {width} {height}"]
     for i, (key, drawing) in enumerate(sorted(picture["drawings"].items())):
@@ -175,7 +179,6 @@ def scene(picture, width, height, frames):
                            + rgba(s["fill"]))
     yield ("\n".join(out) + "\n").encode()
     back = " ".join(map(str, cartoon.rgb(canvas["background"])[0]))
-    count = 0
     for frame in frames:
         state = cartoon.evaluate(picture, frame)
         zoom, (cx, cy) = state["camera"]["zoom"], state["camera"]["center"]
@@ -188,7 +191,6 @@ def scene(picture, width, height, frames):
                 m = cartoon.mul(view, cartoon.projected_world(layer, projection))
                 lines.append(f"l {index[layer['drawing']]} " + " ".join(map(number, m)) + " -1")
             yield ("\n".join(lines) + "\n").encode()
-            count += 1
     yield f"end {count}\n".encode()
 
 

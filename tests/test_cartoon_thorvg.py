@@ -228,6 +228,13 @@ class Scene(unittest.TestCase):
         self.assertNotEqual(frame_zero, frame_220)
         self.assertEqual([first, middle, last], [frame_220, frame_zero, frame_220])
 
+    def test_stream_preflights_aperture_sample_limit(self):
+        focused = dict(self.picture, focus=[[167, dict(depth=0, radius=12)], [168, dict(depth=0, radius=0)]])
+        with mock.patch.object(tv, "MAX_SAMPLES", 10):
+            self.assertEqual(list(tv.scene(focused, W, H, [166, 167]))[-1], b"end 10\n")
+            with self.assertRaisesRegex(ValueError, "exceeds 10 samples"):
+                next(tv.scene(focused, W, H, [166, 167, 168]))
+
     def test_refuses_unsupported_art_size_and_tampering(self):
         bad = json.loads(json.dumps(self.picture))
         key = sorted(bad["drawings"])[0]
@@ -302,6 +309,23 @@ class Runtime(unittest.TestCase):
         shuffled = dict(zip(order, (sha256(f).hexdigest() for f in self.frames(order, 96, 54))))
         self.assertEqual([shuffled[f] for f in range(360)], full)
         self.assertEqual([sha256(f).hexdigest() for f in self.frames(range(192, 264), 96, 54)], full[192:264])
+
+    def test_resolves_mixed_aperture_groups_to_source_frames(self):
+        path = Path(self.tmp.name) / "focus.json"
+        focused = dict(self.picture, focus=[[167, dict(depth=0, radius=12)], [168, dict(depth=0, radius=0)]])
+        path.write_text(json.dumps(focused))
+        full = self.cli("render", path, W, H, 166, 169)
+        flat = self.cli("render", self.path, W, H, 166, 169)
+        size = W * H * 4
+        self.assertEqual(full.returncode, 0, full.stderr)
+        self.assertEqual(flat.returncode, 0, flat.stderr)
+        self.assertEqual(len(full.stdout), 3 * size)
+        for index, frame in enumerate(range(166, 169)):
+            span = slice(index * size, (index + 1) * size)
+            one = self.cli("render", path, W, H, frame, frame + 1)
+            self.assertEqual(one.returncode, 0, one.stderr)
+            self.assertTrue(one.stdout == full.stdout[span], frame)
+            self.assertEqual(full.stdout[span] == flat.stdout[span], frame != 167, frame)
 
     def test_matches_synthetic_poses_owners_camera_and_order(self):
         # Rasterizers differ only at anti-aliased edges. Wrong poses, owners, camera or order change whole regions.

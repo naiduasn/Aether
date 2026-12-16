@@ -211,6 +211,20 @@ class GodotRuntime(BiscuitFixture):
                 self.assertTrue(seek[index * FRAME_BYTES:(index + 1) * FRAME_BYTES] ==
                                 contiguous[expected_index * FRAME_BYTES:(expected_index + 1) * FRAME_BYTES])
 
+    def test_resolves_mixed_aperture_groups_to_source_frames(self):
+        focused = dict(self.picture, focus=[[167, dict(depth=0, radius=12)], [168, dict(depth=0, radius=0)]])
+        path = self.write_picture("focus.json", focused)
+        full = self.run_render(path, 166, 169)
+        self.assertEqual(full.returncode, 0, full.stderr.decode(errors="replace"))
+        self.assertEqual(len(full.stdout), 3 * FRAME_BYTES)
+        flat = self.render(166, 169)
+        for index, frame in enumerate(range(166, 169)):
+            span = slice(index * FRAME_BYTES, (index + 1) * FRAME_BYTES)
+            one = self.run_render(path, frame, frame + 1)
+            self.assertEqual(one.returncode, 0, one.stderr.decode(errors="replace"))
+            self.assertTrue(one.stdout == full.stdout[span], frame)
+            self.assertEqual(full.stdout[span] == flat[span], frame != 167, frame)
+
     def test_shuffled_single_frame_seeks_match_full_render(self):
         full = self.render(0, 360)
         frames = [167, 220, 168, 0, 359, 192]

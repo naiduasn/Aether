@@ -168,7 +168,7 @@ Defocus averages nine opaque RGBA samples of the whole composition in display sR
 
 ### Matched park verification
 
-Use the designated worker after Phase C releases it. Run the exact PR head from an isolated checkout with the pinned Godot, ThorVG, FFmpeg and SVG helper. The Godot park comparison depends on Phase C's separate hedge polygon fix, which must be in the verified checkout. The fixture reuses the staged crossing from 1.5C, including its Library lock, camera, staging, animation and score. Run tests and generate data on that worker.
+Use the designated worker after Phase C releases it. Run the exact PR head from an isolated checkout with the pinned Godot, ThorVG, FFmpeg and SVG helper. The Godot park comparison uses the polygon normalization merged in PR #74. The fixture reuses the staged crossing from 1.5C, including its Library lock, camera, staging, animation and score. Run tests and generate data on that worker.
 
 ```sh
 export PYTHONPATH="$PWD:$PWD/resonance/src"
@@ -192,7 +192,7 @@ done
 ```
 
 - Require zero unexpected test skips. Record the engine SHA, backend identities, source and decoded frame counts, raw RGBA hashes and timings. Verify the ThorVG probe uses the same native binary hash as the baseline. Exports above omit the frame cache.
-- Compare `crossing_staged` against the archived cold 1.5C control for each backend with the same Library pins, worker and runtime. Require matching RGBA and PCM where the pins match. If the hedge fix changes the Library pins, take a cold optics-disabled baseline at the hedge-fix revision before comparing.
+- Compare `crossing_staged` against a cold optics-disabled baseline for each backend at main `f8e8a982`, which includes the Godot polygon normalization. Use the same Library pins, worker and runtime. Require matching RGBA and PCM. An archived run is usable when it matches those inputs.
 - Compare the four full takes within a backend. Require 96 decoded frames each, matching Library pins and matching `range_pcm_sha256`. Compare `crossing_staged` against `optics_haze` for stronger color and contrast falloff in the distant park and tree than in the hedge. Compare `optics_far` and `optics_near` to `optics_haze` at identical source frames. Sample edge contrast at the sun or hill crest and at the right hedge berries where visible. Confirm sharper distant edges in `optics_far` and sharper foreground edges in `optics_near`. Inspect decoded motion through frames 18, 56, 66 and 78–95 for softened silhouettes, correct table and hedge overlap, and planted mug and flower contacts.
 - Compare the sole raw hash in the `optics_seek` export's `frames.json` with frame 56 of `optics_near`. Repeat with the same backend, width and runtime for each adapter. Keep rendered proof outside Git.
 

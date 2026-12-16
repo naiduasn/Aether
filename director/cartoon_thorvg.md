@@ -41,6 +41,8 @@ A full export at 960 × 540 is 360 × 2,073,600 = 746,496,000 bytes. The `[192, 
 
 The bridge evaluates every pose and builds the whole scene before the adapter starts. A bad picture is refused with exit 2 and empty stdout. Examples are an unknown colour, owner or drawing, a short grip, a non-finite or string value, or a zero canvas. The adapter itself refuses hex or other non-decimal numbers. It also refuses a stream without the trailing `end FRAMES` count and any layer that reaches beyond 10⁶ output pixels, which would otherwise stall ThorVG's scanline rasterizer. Layers wholly outside the frame are skipped. Such a refusal can come after earlier frames have been written. As with `director.cartoon render`, a caller must discard stdout whenever the exit status is nonzero. `hashes` and `rgba_frames` already check the frame count and byte length.
 
+[Focus](cartoon_kit.md#focus-and-atmosphere-15d) uses the same binary and protocol. The stream allows at most 1,048,576 native samples, with nine samples per focused source frame and one otherwise. A fully focused range can contain up to 116,508 source frames. The bridge refuses overlong ranges before creating the stream.
+
 ## Colour, alpha and stacking
 
 - Fills are F0 `#rrggbb[aa]` display sRGB code values with straight alpha. They pass to `tvg::Shape::fill(r, g, b, a)` unchanged. ThorVG blends in 8-bit sRGB without linearization, as the synthetic renderer does.
