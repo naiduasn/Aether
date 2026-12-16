@@ -1,5 +1,5 @@
 {
- "status": "DRAFT role briefs for 'The Paper Boat' (1.5D). Pending user creative approval and the 1.5A story. No one is cast: every role is unassigned, no recording exists and no permission has been granted.",
+ "status": "DRAFT role briefs for 'The Paper Boat' (1.5D). Aligned to the 1.5A working contract (t3/paper-boat-story-contract 7a270da, 18 lines); pending user creative approval. No one is cast: every role is unassigned, no recording exists and no permission has been granted.",
  "states": {
   "unassigned": "No performer. Lines play as silent timing placeholders only (build --silent).",
   "temp": "A named performer with a written permission record for internal review cuts only. Takes play, every manifest row is marked temp, and delivery must refuse them.",
@@ -7,16 +7,16 @@
  },
  "roles": {
   "milo": {
-   "character": "Milo, a young river otter. Owner of the paper boat.",
-   "brief": "A bright, eager child's voice, quick to laugh and quick to plan. He talks a little faster when excited and goes very small and quiet when something matters. Natural and unforced: no cartoon squeak, no put-on accent. Comic beats come from sincerity, not mugging. Breaths, giggles and effort sounds are welcome and kept in the take.",
+   "character": "Milo the otter. Big ideas, bigger boats: he builds an enormous newspaper galleon that will not sail.",
+   "brief": "A bright, eager child's voice, quick to laugh and quick to plan. He talks a little faster when excited and goes very small and quiet when something matters. Natural and unforced: no cartoon squeak, no put-on accent. Comic beats come from sincerity, not mugging: 'Launch... two.' is deflated, not sarcastic, and 'It was going to be the best boat.' is honest disappointment, not a whine. Breaths, giggles and effort sounds are welcome and kept in the take.",
    "range": "Light, mid-high speaking voice; plausible for a child of about seven to nine. An adult performer playing young is fine if it stays natural.",
-   "notes": "Record close and dry (no room reverb), as the mix adds the porch and pond spaces. Leave at least a quarter second of room tone before and after each line.",
+   "notes": "Record close and dry (no room reverb), as the mix adds the porch and pond spaces. Deliver each take trimmed to at most a tenth of a second of room tone either side: some spans are only two seconds and a take longer than its span is refused.",
    "pan": -0.15,
    "casting": {"state": "unassigned", "performer": null, "permission": null}
   },
   "juniper": {
-   "character": "Juniper, a red squirrel in her teal scarf. Milo's friend.",
-   "brief": "Warm, curious and practical; the one who notices things. Slightly lower and steadier than Milo, with dry little asides. When the emotional choice comes she should sound like she means it without speechifying: short, plain, kind.",
+   "character": "Juniper the red squirrel in her teal scarf. Careful, kind, keeps what matters: the small paper boat her grandma folded with her.",
+   "brief": "Warm, curious and practical; the one who notices things. Slightly lower and steadier than Milo, with dry little asides. When she offers her grandma's boat ('You launch it.') she should sound like she means it without speechifying: short, plain, kind, with a breath of hesitation before it rather than after.",
    "range": "Mid speaking voice; plausible for a child of about eight to ten. Natural delivery, no affected cuteness.",
    "notes": "Same recording setup as Milo. If both are recorded together, record each to her or his own mono file so lines can be placed independently.",
    "pan": 0.15,
