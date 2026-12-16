@@ -128,7 +128,7 @@ class Geometry(unittest.TestCase):
                 with self.subTest(frame=frame):
                     state = cartoon.evaluate(picture, frame)
                     order = [layer["id"] for layer in state["layers"]]
-                    self.assertEqual(order.index("room/table") > order.index("milo/foot_f"), 18 <= frame < 80)
+                    self.assertEqual(order.index("room/table") > order.index("milo/foot_f"), frame >= 18)
                     self.assertGreater(order.index("room/hedge_right"), order.index("juniper/foot_f"))
                     self.assertEqual(order.index("cup/mug"), order.index("room/table") + 1)
                     self.assertEqual(order.index("flower/flower"), order.index("juniper/paw_l") + 1)
@@ -155,6 +155,10 @@ class Geometry(unittest.TestCase):
             # Sample inside the overlapping shapes, away from their edges.
             self.assertEqual(pixel(a["picture"], 56, 484, 467), "5a361d")
             self.assertEqual(pixel(picture, 56, 484, 467), "7d878a")
+            # Milo has stopped by this hold, but his tail still overlaps the tabletop.
+            for frame in (79, 80, 95):
+                self.assertEqual(pixel(a["picture"], frame, 480, 412), "6e4426", frame)
+                self.assertEqual(pixel(picture, frame, 480, 412), "f4f1ea", frame)
             unoccluded = copy.deepcopy(picture)
             next(layer for layer in unoccluded["layers"] if layer["id"] == "room/hedge_right")["drawing"] = None
             self.assertEqual(pixel(unoccluded, 66, 655, 468), "783024")

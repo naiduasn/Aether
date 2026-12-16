@@ -242,7 +242,6 @@ def write_staging(folder, directed):
     staged = dict(control, staging=[
         {"at": 0, "set": "room", "z": {"hedge_right": 4.35}},
         {"at": 18, "set": "room", "z": {"table": 4.35}},
-        {"at": 80, "set": "room", "z": {"table": -4}},
     ])
     for name, take in (("control", control), ("staged", staged), ("seek", dict(staged, title="Kit · Park seek"))):
         project_path = f"park_crossing_{name}.json"

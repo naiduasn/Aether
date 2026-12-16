@@ -110,8 +110,7 @@ Give a project an optional `staging` list to change the paint order of specific 
 ```json
 "staging": [
   {"at": 0, "set": "room", "z": {"hedge_right": 4.35}},
-  {"at": 18, "set": "room", "z": {"table": 4.35}},
-  {"at": 80, "set": "room", "z": {"table": -4}}
+  {"at": 18, "set": "room", "z": {"table": 4.35}}
 ]
 ```
 
@@ -133,7 +132,9 @@ uv run --frozen --project resonance python -B -m unittest \
 uv run --frozen --project resonance python -B -m examples.biscuit.kit_art --parallax --staging build/park-staging
 ```
 
-The two 96-frame takes reuse the 1.5B park camera and match in acting, art pins and sound. Milo crosses the table from frames 18–78. The staged table and mug paint over his lower silhouette during `[18, 80)`. Juniper's feet pass behind the right hedge in screen space as the camera moves. The hedge and table are below both actors' face and left-paw layers in the staged order. These are authored priorities for these two rigs.
+Require zero unexpected skips. In particular, the SVG geometry tests need the built helper and the contact module needs the pinned Godot installation and contact Library.
+
+The two 96-frame takes reuse the 1.5B park camera and match in acting, art pins and sound. Milo crosses the table from frames 18–78. From frame 18 through the end, the staged table and mug paint over his lower silhouette wherever they overlap. The table stays in front during the final hold while Milo's tail still overlaps the tabletop. Juniper's feet pass behind the right hedge in screen space as the camera moves. The hedge and table are below both actors' face and left-paw layers in the staged order. These are authored priorities for these two rigs.
 
 Use the [1.5B matched park procedure](cartoon_camera.md#matched-park-demonstration) to pin the worker and renderer identity, then submit the following takes on each eligible backend (`synthetic`, `thorvg`, `godot`). Set `park_worker`, `park_backend` and `park_backend_identity` from the worker inventory.
 
@@ -148,7 +149,7 @@ farmctl submit sequence "$park_dir/crossing_seek_sequence.json" --library "$park
     --frames 56:57
 ```
 
-Record the engine SHA, job IDs, renderer identities, timings and decoded frame counts. Compare the two full runs' PCM hashes, frame 0 and the table crossing at frame 56. Inspect the decoded motion around frames 18, 56, 66 and 80 for the table, moving hedge, faces, mug and flower grip. Check that frame 56 from the seek equals frame 56 of the full staged take in `frames.json`, with `shots.park.reused_frames` equal to `0` in both timing receipts. Use a fresh title if a retry needs a cold cache. For a legacy regression check, rerender the 1.5B `park_flat` and `park_parallax` takes on the same worker and compare their raw frames and PCM with the archived 1.5B receipts for the same backend. Keep all proof media outside Git.
+Record the engine SHA, job IDs, renderer identities, timings and decoded frame counts. Verify that the full runs have matching PCM and frame 0 hashes and different frame 56 hashes. Inspect the decoded motion around frames 18, 56, 66 and 78–95 for the table, moving hedge, faces, mug and flower grip. Check that frame 56 from the seek equals frame 56 of the full staged take in `frames.json`, with `shots.park.reused_frames` equal to `0` in both timing receipts. Use a fresh title if a retry needs a cold cache. For a legacy regression check, rerender the 1.5B `park_flat` and `park_parallax` takes on the same worker and backend as the archived 1.5B runs. Require zero reused frames in both new timing receipts and compare their raw frames and PCM with the archives. Keep all proof media outside Git.
 
 The prepared picture still carries authored depth for 1.5D focus and atmosphere. The park sequence leaves 1.5E reconstruction research and the matched *Quite calmly* opening for their respective phases.
 
