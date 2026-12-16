@@ -15,8 +15,8 @@
  },
  "sets": {
   "card": {"ref": null, "need": "Plain title and credits card, no characters"},
-  "porch": {"ref": "sets/porch_scene@1", "need": "Existing porch layout with table top socket. Morning and evening looks"},
-  "pond": {"ref": "sets/pond_scene@1", "need": "New. Sky, far reeds, water band with a water socket and a drift path, near bank, flat launching stone"}
+  "porch": {"ref": "sets/paper_porch@1", "evening_ref": "sets/paper_porch_evening@1", "need": "B's porch (art/manifest.json). Morning ref; evening_ref from porch_evening onward. Socket room.table_top"},
+  "pond": {"ref": "sets/paper_pond@1", "need": "B's pond (art/manifest.json). room.water is a fixed point at [450, 440]; E animates the drift on a carrier; B owns the waterline. Socket room.bank"}
  },
  "props": {
   "paper_boat": {"ref": "props/paper_boat@1", "need": "Juniper's small white paper boat with a teal star on the sail. Treasured"},

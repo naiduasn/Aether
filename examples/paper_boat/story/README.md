@@ -35,20 +35,20 @@ D fits recorded takes inside it. When a take runs long, A moves the span. D does
 | --- | --- |
 | `title`, `status`, `width`, `height`, `channels`, `samples_per_frame` | Context. `samples_per_frame` is `sample_rate / fps` |
 | `cast` | `{id: {ref, who}}`. Existing listener rigs, the rigs with face tables |
-| `sets` | `{id: {ref, need}}`. `ref` is `null` for the card |
+| `sets` | `{id: {ref, evening_ref?, need}}`. `ref` is `null` for the card. `porch.evening_ref` applies from `porch_evening` (5760) onward |
 | `props` | `{id: {ref, need}}`. All new, for B |
 | `contacts` | `[{id, frame, kind, prop?, from, to}]`. `kind: "prop"` is an ownership change, a Director `attachments` entry with `at: frame`. `kind: "touch"` is a physical contact with no prop, for E's acting |
 | `titles`, `credits` | `[{id, start, end, text}]`. On-screen text ranges inside the `title` and `credits` shots |
 
 Socket names follow the Director convention `instance.socket`. `milo.paw_l` and `juniper.paw_l` exist on the
-rigs. `room.table_top`, `room.water` and `room.bank` are **proposals** for B's set layouts, with `room` as the set
-instance. `milo.tail` names a part, not a socket.
+rigs. `room.table_top`, `room.water` and `room.bank` are sockets on B's set layouts, with `room` as the set
+instance. See `examples/paper_boat/art/manifest.json` (1.5B). `room.water` is a fixed point at `[450, 440]`. E
+animates the boat's drift on its own carrier, and B owns the waterline. `milo.tail` names a part, not a socket.
 
 ## Asset needs
 
-- **Sets:** `porch` reuses `sets/porch_scene@1`. Evening needs a warmer look, a variant or a grade, B's choice.
-  `pond` is new: sky, far reeds, a water band with a `water` socket on a part that can drift, the near bank and
-  a flat launching stone.
+- **Sets** (from B, 1.5B): `porch` uses `sets/paper_porch@1` for the morning and `sets/paper_porch_evening@1` from
+  `porch_evening` onward. `pond` uses `sets/paper_pond@1`.
 - **Props:** `paper_boat`, `galleon`, `galleon_soggy`, `small_boat`, `small_boat_tipped`. See `props` in
   `story.json`. The soggy and tipped props replace their originals by swapping visibility on the cut or the cue.
 - **Cast:** `cast/milo_listener@1`, `cast/juniper_listener@1`. No new rigs.
@@ -56,7 +56,5 @@ instance. `milo.tail` names a part, not a socket.
 ## Known gaps
 
 - Nothing here has been checked by a script yet. The planned checks are listed in the PR.
-- The boat drifting across the pond needs a moving owner (a drifting `water` part, or keys on a carrier). E and B
-  should settle that.
-- The proposed set socket names must match B's layouts.
+- `galleon_soggy` has no contact before `galleon_retrieve`. Its initial owner is `room.water`, hidden until the swap.
 - Credits use no personal names until voices and crew are confirmed.
