@@ -52,8 +52,8 @@ its camera enables [multiplane parallax](cartoon_camera.md#multiplane-parallax-1
   park fixture has matched flat and multiplane takes for the Farm.
 * **1.5C** [Key the park hedge and table's paint order](#foreground-staging-15c) while preserving socket contacts.
 * **1.5D** [Focus and atmosphere](#focus-and-atmosphere-15d) use the same layer values.
-* **1.5E** Evaluate reconstruction separately. Any proposed estimates should become
-  editable manifest values. This kit has no model dependency.
+* **1.5E** [Reference photos to editable spatial sets](cartoon_reconstruction.md) recommends
+  an artist-led workflow and defines a future reconstruction trial.
 * **1.5F** Match the Quite calmly opening on the Farm with identical timing and motion,
   compare decoded frames and report costs. The park is a data fixture only.
 
