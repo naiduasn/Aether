@@ -15,12 +15,21 @@ def check_inputs(inputs):
     require(file_sha(original_path) == ORIGINAL_SHA, "original project differs from the archived bake")
     original = read(original_path)
     library = inputs / "library"
-    source = read(library / "sets/park_tea/1.json")
-    spatial = read(library / "sets/park_tea/2.json")
+    source_set = "sets/park_tea/1.json"
+    spatial_set = "sets/park_tea/2.json"
+    original_pins = original["library"]["files"]
+    for rel, pin in original_pins.items():
+        require(file_sha(library / rel) == pin, f"original Library pin changed: {rel}")
+    source = read(library / source_set)
+    spatial = read(library / spatial_set)
     require({name: part.pop("depth") for name, part in spatial["parts"].items()} == DEPTHS
             and source == spatial, "room drawings, sockets or geometry changed alongside depth")
     project = dict(original, refs=dict(original["refs"], room="sets/park_tea@2"))
     lock = short_check.lock(library, project)["library"]
+    expected_pins = dict(original_pins)
+    del expected_pins[source_set]
+    expected_pins[spatial_set] = file_sha(library / spatial_set)
+    require(lock["files"] == expected_pins, "matched takes must keep every original pin except the room version")
     expected = variants(original, lock, read(inputs / "fixture.json")["nonce"])
     for name, take in expected.items():
         require(read(inputs / name / "short.json") == take, f"{name}: authored inputs differ")
@@ -70,7 +79,7 @@ def inspect(inputs, results, take, project, engine, worker, identity):
                     frames=plan["frames"], frames_sha256=receipt["frames_sha256"], mp4_sha256=receipt["mp4_sha256"],
                     sequence_seconds=timing["total"], worker_seconds=attempt["seconds"],
                     started=published_attempt["started"], ended=published_attempt["ended"],
-                    reused_frames=timing["shots"][SHOT]["reused_frames"], movie=str((folder / "movie.mp4").resolve()))
+                    reused_frames=timing["shots"][SHOT]["reused_frames"], movie=f"{take}/movie.mp4")
     return evidence, frames
 
 
