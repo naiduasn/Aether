@@ -1,0 +1,16 @@
+{
+ "cartoon_camera": 1,
+ "description": "A matched sideways move and gentle push on the depth-tagged park kit.",
+ "bounds": [0, 0, 960, 540],
+ "shots": [
+  {
+   "name": "park",
+   "at": 0,
+   "parallax": 0.65,
+   "keys": [
+    {"center": [476, 298], "zoom": 1.35},
+    {"at": 18, "ease": 48, "center": [514, 307], "zoom": 1.46}
+   ]
+  }
+ ]
+}

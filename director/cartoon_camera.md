@@ -1,6 +1,6 @@
 # Cinematic camera for cartoon films (opt-in)
 
-A cartoon project's `camera` is a list of stepped keys `{at, center, zoom}`. It holds each value until the next key, so it can cut but not move. `director/cartoon_camera.py` lets you author camera direction as a plan: shots, framed subjects, and eased pushes, pulls and pans. It then writes the plan back into a copy of the project as ordinary stepped keys, one wherever the rounded value changes and one at every shot start. Renderers, the sequence editor and the Farm read the result as plain F0 data, and nothing else in the project changes. Acting, poses, dialogue, contact, ownership, cues and sound stay byte-identical.
+A cartoon project's `camera` is a list of stepped keys `{at, center, zoom}`. It holds each value until the next key. `director/cartoon_camera.py` adds shot planning, subject framing, and eased pushes, pulls and pans. It writes stepped keys into a copy of the project whenever the rounded camera value changes and at every shot start. The renderers, sequence editor and Farm read the same project data. Acting, poses, dialogue, contact, ownership, cues and sound stay byte-identical.
 
 ```sh
 export PYTHONPATH="$PWD:$PWD/resonance/src"
@@ -61,6 +61,49 @@ Framing is computed once per hold, not per frame. It takes the union of the subj
 The report lists, for each shot and key, the start, landing frame, hold, center, zoom, framed box and worst clearance. It counts the camera keys and moving frames (frames whose value differs from the previous frame inside a shot, landing frames included). Keys also carry their `curve` and framed `subjects`, and the report carries digests of the plan, source and result. For each cut it gives the zoom ratio and the center shift (as a fraction of the tighter view's width), with `jump: true` when both are small (under 1.25× and under 0.15). A cut between near-identical framings reads as a jump cut. This is reported, not refused, since a cut to a new location may keep the framing.
 
 Every value is a pure function of the plan and the absolute frame. Centers round to 0.01 and zoom to 0.0001, so a seek in any order evaluates the same stepped key, and two runs write identical JSON.
+
+## Multiplane parallax (1.5B)
+
+Add `"parallax": 0.65` to a shot in the camera plan to use the [set's authored layer depths](cartoon_kit.md#spatial-sets-15a-optional). Strength runs from 0 to 1. A directed shot without the field uses flat projection. A `keep` shot inherits its existing keys, including any baked parallax. Give `keep` an explicit strength to re-anchor the kept camera at the shot start, or `0` to flatten it.
+
+Each stepped camera key in an enabled shot carries `parallax: {center, zoom, strength}`. The nested center and zoom record the opening composition, so the first frame of each enabled shot matches its flat framing. Both zooms for parallax keys must be in `[0.01, 100]`. A trim or independent seek reads the same anchor as a continuous render.
+
+For depth `d` and strength `s`, the response is `r = 1 + s × (2d − 1)`. A plane's center follows `r` times the center displacement from the opening. Its zoom is `opening_zoom × (zoom / opening_zoom)^r`. At full strength the farthest plane holds its opening view and the nearest moves twice as far and responds twice as much in log zoom. Depth 0.5 and untagged layers use the ordinary view.
+
+Actors, props and set parts with a prop support socket used anywhere in the shot project share the action plane. This keeps a prop aligned through pickups and put-downs, even when a support part has authored depth. For a support drawn as several parts, give its other contact surfaces depth 0.5 as well. The shared evaluator produces a sparse correction for the scenery drawings, and all three backends compose it with their existing camera view. World poses, attachments, draw order and sound use their original data.
+
+Camera `bounds` and subject framing refer to the action plane. Check the painted coverage of each plane over the full move, especially at the frame edges. Large moves can expose illustration edges or shift a foreground piece across a face. Use adequate artwork coverage and review the composition on the worker. This projection uses flat illustration planes and authored paint order.
+
+### Matched park demonstration
+
+With the [SVG kit helper](cartoon_kit.md#try-it) available, author this data-only fixture in a fresh directory. The 96-frame takes share the same art pins, keys for the center and zoom, performance and score. The move starts from its opening pose at frame 18, lands at 66 and holds to the end. This fixture prepares the workflow for the later *Quite calmly* comparison at source frames `[0, 120)` using the short's original performance and sound.
+
+```sh
+python3 -B -m examples.biscuit.kit_art --parallax build/park-parallax
+```
+
+Use the [Farm cartoon path](../farm/README.md#cartoon-jobs-aether-13--f4) once `main` contains the change and an eligible worker advertises the backend you want. For raw frame and seek evidence, author `flat_sequence.json` and `spatial_sequence.json` in the fixture folder. Each is a one-clip edit of this form, with `park_parallax.json` as the spatial take's project. Also copy `park_parallax.json` to `park_seek.json` with a unique title. Its prepared picture hash includes the title, so the seek has a separate frame-cache key. Point `seek_sequence.json` at this copy using the same clip ID and span.
+
+```json
+{"sequence": 1, "clips": [{"id": "park", "project": "park_flat.json", "first": 0, "end": 96}]}
+```
+
+```sh
+farmctl workers --json
+park_dir=build/park-parallax
+park_worker=WORKER_NAME
+park_backend_identity=THORVG_ID_FROM_WORKERS
+farmctl submit sequence "$park_dir/flat_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960
+farmctl submit sequence "$park_dir/spatial_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960
+farmctl submit sequence "$park_dir/seek_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960 --frames 48:49
+```
+
+After fetching, record each job ID, engine SHA, worker, renderer identity, timing and decoded checks. Compare the Library pins, schedule, sound plan and the full takes' `range_pcm_sha256`. Verify that the opening frame hashes match and the camera move changes the frame hashes. For the independent seek comparison, verify that `timing.json` reports `shots.park.reused_frames` as `0` in both the full spatial render and the seek. If either job reused frames, resubmit that take with a fresh title. Compare the seek hash with frame 48 of the full take in `frames.json`.
+
+Use the same procedure for synthetic and Godot with their own identities. Review pose contacts, edge coverage and relative movement on the worker. The unit coverage is in `tests.test_cartoon_parallax` and the park case in `tests.test_cartoon_kit`. Farm submission currently has no unit-test operation.
 
 ## Tea-cake: control, directed take and a revision
 

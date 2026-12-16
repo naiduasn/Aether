@@ -44,13 +44,12 @@ is inherited through the pivot tree. The Library stores each authored number on 
 part, pins the entire file as usual and passes it to the corresponding prepared picture
 layer. Bump the version and refresh the project lock when publishing an edit.
 
-Depth never sorts drawings. Existing z, instance and part order, and socket ownership
-still decide paint order. The anchors report includes only explicit depths. This phase
-changes no pixels, camera keys, actor motion or worker inputs derived from evaluated frames.
+Existing z, instance and part order, and socket ownership still decide paint order. The
+anchors report includes only explicit depths. A project uses depth for camera motion when
+its camera enables [multiplane parallax](cartoon_camera.md#multiplane-parallax-15b).
 
-* **1.5B** Use the existing absolute-frame camera keys from `cartoon_camera.direct`
-  and world transforms. Keep 0.5 at ordinary camera motion, preserve flat defaults and
-  keep held props aligned with their owner across transfers. Check coverage at frame edges.
+* **1.5B** Add a shot-level setting to the existing absolute-frame camera keys. The
+  park fixture has matched flat and multiplane takes for the Farm.
 * **1.5C** Test occlusion against the hedge and table using existing paint and ownership rules.
 * **1.5D** Use the same layer values for optional focus and atmosphere.
 * **1.5E** Evaluate reconstruction separately. Any proposed estimates should become

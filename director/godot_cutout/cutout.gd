@@ -115,14 +115,6 @@ func _ready() -> void:
 
 func show_frame(f: Dictionary) -> void:
 	player.seek(f.time_s, true)
-	for lid in arts:
-		for drawing in arts[lid]:
-			arts[lid][drawing].visible = f.drawings.get(lid) == drawing
-	var rank := 0
-	for lid in f.order:
-		for drawing in arts[lid]:
-			arts[lid][drawing].z_index = rank
-		rank += 1
 	for prop in f.owners:
 		var hold: Array = f.owners[prop]
 		var grip: Node2D = grips[prop]
@@ -132,6 +124,25 @@ func show_frame(f: Dictionary) -> void:
 			sockets[hold[0]].add_child(grip)
 		var g: Array = hold[1]
 		grip.transform = Transform2D(Vector2(g[0], g[1]), Vector2(g[2], g[3]), Vector2(g[4], g[5]))
+	# Conjugate the stage correction into the drawing's local coordinates. The skeleton and sockets
+	# keep their physical transforms, and a flat frame resets any correction from the previous draw.
+	var projection: Dictionary = f.get("projection", {})
+	var rank := 0
+	for lid in f.order:
+		for drawing in arts[lid]:
+			var art: Node2D = arts[lid][drawing]
+			art.z_index = rank
+			art.visible = f.drawings.get(lid) == drawing
+			if not art.visible:
+				continue
+			if projection.has(lid):
+				var p: Array = projection[lid]
+				var correction := Transform2D(Vector2(p[0], p[1]), Vector2(p[2], p[3]), Vector2(p[4], p[5]))
+				var world: Transform2D = bones[lid].global_transform
+				art.transform = world.affine_inverse() * correction * world
+			elif art.transform != Transform2D.IDENTITY:
+				art.transform = Transform2D.IDENTITY
+		rank += 1
 	var v: Array = f.view
 	get_viewport().canvas_transform = Transform2D(Vector2(v[0], v[1]), Vector2(v[2], v[3]), Vector2(v[4], v[5]))
 

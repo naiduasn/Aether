@@ -110,6 +110,30 @@ class Preflight(unittest.TestCase):
 
 @GEOMETRY
 class Geometry(unittest.TestCase):
+    def test_park_parallax_demo_has_matched_cameras_and_backdrop_coverage(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "park"
+            kit_art.write(folder, parallax=True)
+            flat = read_json(folder / "park_flat.json")
+            spatial = read_json(folder / "park_parallax.json")
+            self.assertEqual({k: v for k, v in flat.items() if k != "camera"},
+                             {k: v for k, v in spatial.items() if k != "camera"})
+            self.assertEqual(flat["camera"], [{k: v for k, v in key.items() if k != "parallax"}
+                                              for key in spatial["camera"]])
+            root = folder / "library"
+            for project in (flat, spatial):
+                picture = cartoon.prepare(root, project, 960, 540)["picture"]
+                for frame in range(96):
+                    state = cartoon.evaluate(picture, frame)
+                    backdrop = next(layer for layer in state["layers"] if layer["id"] == "room/park")
+                    sx, _, _, sy, tx, ty = cartoon.projected_world(backdrop, state.get("projection", {}))
+                    cx, cy = state["camera"]["center"]
+                    zoom = state["camera"]["zoom"]
+                    x0, y0 = 480 + zoom * (tx - cx), 270 + zoom * (ty - cy)
+                    self.assertLessEqual(max(x0, y0), 0, frame)
+                    self.assertGreaterEqual(x0 + zoom * sx * 960, 960, frame)
+                    self.assertGreaterEqual(y0 + zoom * sy * 540, 540, frame)
+
     def test_geometry_refusals(self):
         with self.assertRaisesRegex(ValueError, r"z: .*unexpected fields \['missing'\]"):
             kit.piece(svg(BACK), REF, RIGHTS, z={"missing": 1})

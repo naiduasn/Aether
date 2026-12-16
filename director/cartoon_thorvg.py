@@ -177,13 +177,14 @@ def scene(picture, width, height, frames):
     back = " ".join(map(str, cartoon.rgb(canvas["background"])[0]))
     for frame in frames:
         state = cartoon.evaluate(picture, frame)
+        projection = state.get("projection", {})
         zoom, (cx, cy) = state["camera"]["zoom"], state["camera"]["center"]
         s = width / canvas["width"] * zoom
         view = [s, 0, 0, s, width / 2 - s * cx, height / 2 - s * cy]  # same camera as director.cartoon.raster
         layers = [layer for layer in state["layers"] if layer["drawing"] is not None]
         lines = [f"f {back} {len(layers)}"]
         for layer in layers:
-            m = cartoon.mul(view, layer["world"])
+            m = cartoon.mul(view, cartoon.projected_world(layer, projection))
             lines.append(f"l {index[layer['drawing']]} " + " ".join(map(number, m)) + " -1")
         yield ("\n".join(lines) + "\n").encode()
     yield f"end {len(frames)}\n".encode()

@@ -185,9 +185,11 @@ def direct(root, project, plan):
     shots = []
     for i, s in enumerate(plan["shots"]):
         label = f"shots[{i}]"
-        if not isinstance(s, dict) or set(s) - {"at", "offset", "name", "keep", "keys"}:
-            fail(label, "expected at, optional offset and name, then keep: true or a keys list")
+        if not isinstance(s, dict) or set(s) - {"at", "offset", "name", "keep", "keys", "parallax"}:
+            fail(label, "expected at, optional offset, name and parallax, then keep: true or a keys list")
         start = when(s, label)
+        if "parallax" in s:
+            cartoon.parallax_strength(s["parallax"], f"{label} parallax")
         if type(s.get("keep", False)) is not bool or \
                 ("keys" in s) == s.get("keep", False) or ("keys" in s and (not isinstance(s["keys"], list) or not s["keys"])):
             fail(label, "give keys, or keep: true to keep the project's own camera for this shot")
@@ -197,9 +199,9 @@ def direct(root, project, plan):
     for a, b in zip(shots, shots[1:] + [None]):
         a["end"] = b["start"] if b else frames
 
-    original = sorted(([when(c, f"project camera[{i}]"), c] for i, c in enumerate(project["camera"])),
-                      key=lambda r: r[0])
+    original = [[c["at"], c] for c in picture["camera"]]
     values = [None] * frames  # (center, zoom) at each absolute frame, a pure function of the plan
+    parallax = [None] * frames
     moving = [False] * frames
     report = []
     for shot in shots:
@@ -208,6 +210,7 @@ def direct(root, project, plan):
             for f in range(start, end):
                 c = cartoon.stepped(original, f, None)
                 values[f] = (list(c["center"]), c["zoom"])  # exactly as authored
+                parallax[f] = c.get("parallax")
                 if plan_bounds:
                     check_bounds(f, plan_bounds, label)
             report.append(dict(name=shot["name"], start=start, end=end, keep=True))
@@ -307,6 +310,15 @@ def direct(root, project, plan):
             entry["min_clearance"] = round(worst, 4) if worst is not None else None
         report.append(shot_report)
 
+    for shot, entry in zip(shots, report):
+        if "parallax" not in shot:
+            continue
+        start, end, strength = shot["start"], shot["end"], shot["parallax"]
+        center, zoom = values[start]
+        anchor = dict(center=center, zoom=zoom, strength=strength) if strength else None
+        parallax[start:end] = [anchor] * (end - start)
+        entry["parallax"] = anchor
+
     # A cut between near-identical framings reads as a jump cut. Reported, not refused: it can be a choice.
     cuts = []
     for s in shots[1:]:
@@ -319,8 +331,10 @@ def direct(root, project, plan):
     camera = []
     for f, v in enumerate(values):
         cut = any(s["start"] == f for s in shots)
-        if f == 0 or cut or v != values[f - 1]:
+        if f == 0 or cut or v != values[f - 1] or parallax[f] != parallax[f - 1]:
             camera.append(dict(at=f, center=v[0], zoom=v[1]))
+            if parallax[f] is not None:
+                camera[-1]["parallax"] = parallax[f]
     out = copy.deepcopy(project)
     out["camera"] = camera
     cartoon.prepare(root, out, canvas["width"], canvas["height"])  # still a plain F0 project
