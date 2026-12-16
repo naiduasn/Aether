@@ -334,9 +334,9 @@
     {
      "center": [
       518,
-      378
+      338
      ],
-     "zoom": 3.0,
+     "zoom": 2.65,
      "frame": {
       "subjects": {
        "juniper": "head",
@@ -502,10 +502,10 @@
    "camera": [
     {
      "center": [
-      470,
+      455,
       340
      ],
-     "zoom": 1.8,
+     "zoom": 1.75,
      "frame": {
       "subjects": {
        "milo": "root",
@@ -572,7 +572,7 @@
     {
      "center": [
       470,
-      350
+      345
      ],
      "zoom": 1.9,
      "frame": {
@@ -585,7 +585,7 @@
     {
      "center": [
       510,
-      365
+      338
      ],
      "zoom": 2.4,
      "t": 0.45,
@@ -635,9 +635,9 @@
     {
      "center": [
       540,
-      372
+      338
      ],
-     "zoom": 3.0,
+     "zoom": 2.65,
      "frame": {
       "subjects": {
        "juniper": "head",
@@ -699,7 +699,7 @@
     {
      "center": [
       490,
-      345
+      338
      ],
      "zoom": 2.2,
      "frame": {
@@ -1002,10 +1002,10 @@
    "camera": [
     {
      "center": [
-      500,
-      320
+      480,
+      270
      ],
-     "zoom": 1.6,
+     "zoom": 1,
      "frame": {
       "subjects": {
        "milo": "root",
@@ -1016,10 +1016,10 @@
     },
     {
      "center": [
-      430,
-      300
+      450,
+      245
      ],
-     "zoom": 1.9,
+     "zoom": 1.12,
      "t": 0.4,
      "ease": 40,
      "frame": {
@@ -1080,10 +1080,10 @@
    "camera": [
     {
      "center": [
-      450,
-      370
+      440,
+      245
      ],
-     "zoom": 2.0,
+     "zoom": 1.14,
      "frame": {
       "subjects": {
        "milo": "body",
@@ -1159,7 +1159,7 @@
     {
      "center": [
       505,
-      330
+      260
      ],
      "zoom": 1.45,
      "frame": {
@@ -1225,7 +1225,7 @@
     {
      "center": [
       440,
-      380
+      345
      ],
      "zoom": 2.0,
      "frame": {
@@ -1239,7 +1239,7 @@
     {
      "center": [
       460,
-      360
+      345
      ],
      "zoom": 1.7,
      "cue": "launch_two",
@@ -1279,21 +1279,21 @@
     "juniper": [
      {
       "t": 0,
-      "x": 556,
+      "x": 612,
       "y": 470,
       "face": "left"
      },
      {
       "cue": "wobble",
       "offset": 10,
-      "x": 556,
+      "x": 612,
       "y": 470,
       "face": "left"
      },
      {
       "cue": "tail_grab",
       "offset": 0,
-      "x": 525,
+      "x": 562,
       "y": 470,
       "face": "left",
       "note": "right paw catches Milo’s left paw"
@@ -1302,9 +1302,23 @@
    },
    "props": {
     "paper_boat": [
-     {"t": 0, "x": 536, "y": 380},
-     {"cue": "wobble", "offset": 10, "x": 536, "y": 380},
-     {"cue": "tail_grab", "offset": 0, "x": 505, "y": 380}
+     {
+      "t": 0,
+      "x": 592,
+      "y": 380
+     },
+     {
+      "cue": "wobble",
+      "offset": 10,
+      "x": 592,
+      "y": 380
+     },
+     {
+      "cue": "tail_grab",
+      "offset": 0,
+      "x": 542,
+      "y": 380
+     }
     ],
     "galleon_soggy": [
      {
@@ -1374,9 +1388,9 @@
     {
      "center": [
       410,
-      380
+      345
      ],
-     "zoom": 2.4,
+     "zoom": 2.1,
      "frame": {
       "subjects": {
        "milo": "body",
@@ -1411,13 +1425,13 @@
     "juniper": [
      {
       "t": 0,
-      "x": 360,
+      "x": 520,
       "y": 470,
       "face": "right"
      },
      {
       "t": 0.1,
-      "x": 600,
+      "x": 612,
       "y": 470,
       "face": "left",
       "note": "steps round to face him"
@@ -1445,7 +1459,7 @@
     {
      "center": [
       480,
-      380
+      345
      ],
      "zoom": 1.8,
      "frame": {
@@ -1458,7 +1472,7 @@
     {
      "center": [
       510,
-      380
+      338
      ],
      "zoom": 2.3,
      "t": 0.4,
@@ -1529,9 +1543,9 @@
     {
      "center": [
       592,
-      365
+      330
      ],
-     "zoom": 3.2,
+     "zoom": 2.4,
      "frame": {
       "subjects": {
        "juniper": "head",
@@ -1542,9 +1556,9 @@
     {
      "center": [
       594,
-      360
+      338
      ],
-     "zoom": 3.6,
+     "zoom": 2.65,
      "t": 0.3,
      "ease": 150
     }
@@ -1568,14 +1582,14 @@
     "juniper": [
      {
       "t": 0,
-      "x": 600,
+      "x": 660,
       "y": 470,
       "face": "left"
      },
      {
       "cue": "offer",
       "offset": 0,
-      "x": 560,
+      "x": 612,
       "y": 470,
       "face": "left",
       "note": "sits beside him; boat on open paw"
@@ -1602,7 +1616,7 @@
     {
      "center": [
       530,
-      390
+      345
      ],
      "zoom": 2.0,
      "frame": {
@@ -1644,9 +1658,9 @@
     {
      "center": [
       515,
-      380
+      338
      ],
-     "zoom": 3.0,
+     "zoom": 2.65,
      "frame": {
       "subjects": {
        "milo": "head",
@@ -1674,7 +1688,7 @@
     "juniper": [
      {
       "t": 0,
-      "x": 560,
+      "x": 612,
       "y": 470,
       "face": "left"
      }
@@ -1700,7 +1714,7 @@
     {
      "center": [
       550,
-      370
+      338
      ],
      "zoom": 2.6,
      "frame": {
@@ -1713,9 +1727,9 @@
     {
      "center": [
       525,
-      420
+      338
      ],
-     "zoom": 3.4,
+     "zoom": 2.65,
      "cue": "handoff",
      "offset": -30,
      "ease": 24,
@@ -1747,7 +1761,7 @@
     "juniper": [
      {
       "t": 0,
-      "x": 500,
+      "x": 552,
       "y": 470,
       "face": "left",
       "note": "kneels, leans in"
@@ -1775,9 +1789,9 @@
     {
      "center": [
       470,
-      400
+      345
      ],
-     "zoom": 2.2,
+     "zoom": 2.1,
      "frame": {
       "subjects": {
        "milo": "body",
@@ -1789,9 +1803,9 @@
     {
      "center": [
       468,
-      405
+      345
      ],
-     "zoom": 2.6,
+     "zoom": 2.1,
      "t": 0.2,
      "ease": 100
     }
@@ -1833,9 +1847,9 @@
     {
      "center": [
       450,
-      440
+      345
      ],
-     "zoom": 3.4,
+     "zoom": 2.1,
      "frame": {
       "subjects": {
        "paper_boat": "root"
@@ -1845,9 +1859,9 @@
     {
      "center": [
       445,
-      360
+      345
      ],
-     "zoom": 2.8,
+     "zoom": 2.1,
      "cue": "floats",
      "offset": 0,
      "ease": 20,
@@ -1892,14 +1906,14 @@
     "juniper": [
      {
       "t": 0,
-      "x": 500,
+      "x": 552,
       "y": 470,
       "face": "right"
      },
      {
       "cue": "cheer",
       "offset": 4,
-      "x": 500,
+      "x": 552,
       "y": 446,
       "face": "right",
       "note": "jumps"
@@ -1907,7 +1921,7 @@
      {
       "cue": "cheer",
       "offset": 12,
-      "x": 500,
+      "x": 552,
       "y": 470,
       "face": "right"
      }
@@ -1972,14 +1986,14 @@
     "juniper": [
      {
       "t": 0,
-      "x": 500,
+      "x": 552,
       "y": 470,
       "face": "right"
      },
      {
       "cue": "drift_worry",
       "offset": 20,
-      "x": 500,
+      "x": 552,
       "y": 470,
       "face": "left",
       "note": "glances at him"
@@ -2048,7 +2062,7 @@
    "camera": [
     {
      "center": [
-      775.38,
+      775.37,
       420
      ],
      "zoom": 2.6,
@@ -2088,7 +2102,7 @@
     "juniper": [
      {
       "t": 0,
-      "x": 530,
+      "x": 552,
       "y": 470,
       "face": "left"
      }
@@ -2128,7 +2142,7 @@
     {
      "center": [
       480,
-      385
+      345
      ],
      "zoom": 2.1,
      "frame": {
@@ -2278,7 +2292,7 @@
     {
      "center": [
       470,
-      360
+      345
      ],
      "zoom": 1.9,
      "frame": {
@@ -2292,7 +2306,7 @@
     {
      "center": [
       480,
-      360
+      338
      ],
      "zoom": 2.3,
      "t": 0.55,
@@ -2358,9 +2372,9 @@
     {
      "center": [
       476,
-      398
+      338
      ],
-     "zoom": 3.4,
+     "zoom": 2.65,
      "frame": {
       "subjects": {
        "paper_boat": "root",
@@ -2371,7 +2385,7 @@
     {
      "center": [
       485,
-      350
+      345
      ],
      "zoom": 1.8,
      "t": 0.55,
@@ -2454,7 +2468,7 @@
     {
      "center": [
       485,
-      350
+      345
      ],
      "zoom": 1.8,
      "frame": {
@@ -2481,24 +2495,7 @@
    "angle": "eye",
    "staging": "Animatic stand-in for F's card: the two boats on the table, locked, until black.",
    "silent_read": "Rest on the two boats.",
-   "cast": {
-    "milo": [
-     {
-      "t": 0,
-      "x": 440,
-      "y": 470,
-      "face": "right"
-     }
-    ],
-    "juniper": [
-     {
-      "t": 0,
-      "x": 560,
-      "y": 470,
-      "face": "left"
-     }
-    ]
-   },
+   "cast": {},
    "props": {
     "paper_boat": [
      {
