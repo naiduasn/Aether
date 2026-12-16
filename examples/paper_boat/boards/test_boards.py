@@ -218,6 +218,30 @@ class BoardsTest(unittest.TestCase):
                                 self.assertEqual((relative["center"], relative["zoom"]), (source["center"], source["zoom"]))
                             previous_land = source["land"]
 
+    def test_drawn_keys_keep_headroom_for_standing_rigs(self):
+        for shot in self.board.shots:
+            if not shot["cast"]:
+                continue
+            for key in shot["camera"]:
+                with self.subTest(shot=shot["id"], frame=key["start"]):
+                    top = key["center"][1] - 270 / key["zoom"]
+                    self.assertLessEqual(top, 252)  # Tallest ear is at y=261.
+
+    def test_prop_pass_moves_boat_and_swaps_gift_on_cue(self):
+        pond = build.animatic(self.board, "pond", False, props=True)
+        self.assertEqual(pond["props"]["paper_boat"], "block_paper_boat.hold")
+        turn = self.shots["breeze_turns"]
+        keys = [a for a in pond["actions"] if a["actor"] == "block_paper_boat"
+                and turn["start"] <= a["at"] < turn["end"]]
+        self.assertEqual([a["joints"]["root"]["x"] for a in keys], [790, 790, 600])
+        self.assertTrue(all(a["joints"]["root"]["z"] < -2 for a in keys))
+        evening = build.animatic(self.board, "porch_evening", False, props=True)
+        switch = {a["actor"]: a["joints"]["root"]["x"] for a in evening["actions"]
+                  if a["at"] == self.story["cues"]["tip_over"]}
+        self.assertEqual(switch["block_small_boat"], build.OFFSTAGE)
+        self.assertEqual(switch["block_small_boat_tipped"], 494)
+        self.assertFalse(self.shots["credits"]["cast"])
+
     def test_dialogue_rows_and_caption_clocks(self):
         lines = [line for shot in self.board.shots for line in shot["lines"]]
         self.assertEqual(len(lines), 18)

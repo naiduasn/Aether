@@ -1,7 +1,7 @@
 """The Paper Boat (1.5C): timed storyboard, shot plan and animatic sources, built from story.json and board.json.
 
     python -B examples/paper_boat/boards/build.py check [--story STORY.json]
-    python -B examples/paper_boat/boards/build.py build OUT [--story STORY.json] [--dialogue]
+    python -B examples/paper_boat/boards/build.py build OUT [--story STORY.json] [--dialogue] [--props]
 
 `story.json` (1.5A, examples/paper_boat/story/story.json by default) owns every cut, line and cue. `board.json` (here)
 owns staging: per shot, the size and angle, the blocking marks of the cast and props, and the planned camera. In-shot
@@ -18,7 +18,9 @@ are stage units on the 960x540 canvas (output at scale 2, 1920x1080).
                         shots are `keep: true`. `_drawn` variants need no framing, so they also work on the animatic.
   animatic_<stage>.json Cartoon projects on the full absolute clock: the room, both listener rigs, A's cues, a stepped
                         camera that cuts on every shot (the first drawn key) and root blocking that slides between marks.
-                        Prop marks stay in the shot plan until the performance bake. --dialogue adds A's lines as
+                        --props slides the art along the board marks using cast/carrier@1. Copy
+                        examples/biscuit/library/cast/carrier into the staged art library's cast folder first.
+                        These are blocking marks, without grip solves or physics. --dialogue adds A's lines as
                         `dialogue/<line_id>@1` clips for when D's voice Library exists.
   animatic_film.json    The sequence: one clip per story shot, from the right stage project, cut to cut.
   dialogue_temp.srt     A's lines as temporary captions. slugs.srt: shot id, size and action, for burn-in.
@@ -30,12 +32,12 @@ and credits on the pond and evening porch, and the evening shots use `porch_even
 same layout as the porch). Positions follow 1.5B's manifest marks (examples/paper_boat/art/manifest.json): feet on
 y 470, a floating boat's grip on y 440 (it drifts along the water line), room.table_top [476, 408].
 
-Planned next steps, not run here (see cartoon_camera.md and cartoon_perform.md for the tools):
+Preparing the blocking pass (see cartoon_camera.md and cartoon_perform.md for the tools):
 
   export PYTHONPATH="$PWD:$PWD/resonance/src"
   py() { uv run --frozen --project resonance python -B "$@"; }
-  py examples/paper_boat/boards/build.py build OUT
-  py -m director.cartoon preview LIBRARY OUT/animatic_porch.json ... --lock --aspect 16:9    # lock each stage
+  py examples/paper_boat/boards/build.py build OUT --props
+  py -m director.preview LIBRARY OUT/animatic_porch.json OUT/check_porch --lock --aspect 16:9    # lock each stage
   py -m director.cartoon_camera direct LIBRARY OUT/animatic_pond.json OUT/camera_pond_drawn.json OUT/animatic_pond.cam.json
 """
 
@@ -246,7 +248,40 @@ def camera_plan(b, stage, framed):
             "bounds": [0, 0, b.canvas["width"], b.canvas["height"]], "shots": shots}
 
 
-def animatic(b, stage, dialogue):
+def block_props(project, shots, story):
+    """One undrawn rig per boat. Reset at cuts so a previous shot cannot leak into the next."""
+    for prop in sorted({name for shot in shots for name in shot["props"]}):
+        carrier = "block_" + prop
+        project["refs"][carrier] = "cast/carrier@1"
+        project["refs"][prop] = story["props"][prop]["ref"]
+        project["props"][prop] = carrier + ".hold"
+        keys = {0: {"x": OFFSTAGE, "y": 0}}
+        for shot in shots:
+            marks = shot["props"].get(prop, [])
+            keys[shot["start"]] = {"x": OFFSTAGE, "y": 0}
+            previous = None
+            for mark in marks:
+                at, x, y = mark["frame"], mark["x"], mark["y"]
+                if prop == "galleon" and shot["id"] == "sink_one" and y == 500:
+                    y = 680  # Lower the entire mast below the waterline.
+                if prop == "galleon_soggy" and y == 500:
+                    y = 530
+                if previous is not None and at > previous:
+                    keys[previous + 1] = {"x": x, "y": y, "frames": at - previous}
+                else:
+                    keys[at] = {"x": x, "y": y}
+                previous = at
+            if prop == "small_boat" and shot["id"] == "tip_over":
+                keys[story["cues"]["tip_over"]] = {"x": OFFSTAGE, "y": 0}
+        pond = project["refs"]["room"].startswith("sets/paper_pond")
+        for at, position in sorted(keys.items()):
+            frames = position.pop("frames", 1)
+            # Keep large sails behind faces. A held paper boat crosses in front of the paws.
+            position["z"] = -3 if prop == "galleon" or (pond and position["y"] >= 436) else 8.5
+            project["actions"].append(dict(actor=carrier, at=at, frames=frames, joints={"root": position}))
+
+
+def animatic(b, stage, dialogue, props=False):
     st, sset = b.story, b.board["sets"][stage]
     floor = sset["floor_y"]
     sets = st.get("sets", {})  # story.json owns room refs (evening_ref for the evening porch); board.json `rooms` backs them up
@@ -288,6 +323,8 @@ def animatic(b, stage, dialogue):
          "canvas": {"width": b.canvas["width"], "height": b.canvas["height"], "background": sset["background"]},
          "refs": refs, "props": {}, "cues": dict(st.get("cues", {})), "camera": camera, "attachments": [],
          "actions": actions, "sounds": [], "dialogue": []}
+    if props:
+        block_props(p, own, st)
     if dialogue:
         for ln in lines:
             p["refs"][ln["id"]] = f"dialogue/{ln['id']}@1"
@@ -365,7 +402,7 @@ def sheet(b):
             "Dialogue is temporary.</p><main>" + "".join(panel(b, s) for s in b.shots) + "</main></html>\n")
 
 
-def build(story_path, out, dialogue):
+def build(story_path, out, dialogue, props=False):
     raw = Path(story_path).read_bytes()
     b = Board(json.loads(raw), read(HERE / "board.json"))
     if b.problems:
@@ -380,7 +417,7 @@ def build(story_path, out, dialogue):
     for stage in sorted({s["stage"] for s in b.shots}):
         write(f"camera_{stage}.json", camera_plan(b, stage, True))
         write(f"camera_{stage}_drawn.json", camera_plan(b, stage, False))
-        write(f"animatic_{stage}.json", animatic(b, stage, dialogue))
+        write(f"animatic_{stage}.json", animatic(b, stage, dialogue, props))
     write("animatic_film.json", film(b))
     fps = b.story["fps"]
     write("dialogue_temp.srt", srt([(ln["start"], ln["end"], f"{ln['speaker'].upper()}: {ln['text']}")
@@ -399,12 +436,13 @@ def main(argv=None):
     bp.add_argument("out")
     bp.add_argument("--story", default=STORY)
     bp.add_argument("--dialogue", action="store_true", help="place A's lines as dialogue/<line_id>@1 clips")
+    bp.add_argument("--props", action="store_true", help="slide boat art along the blocking marks")
     a = ap.parse_args(argv)
     if a.cmd == "check":
         b = Board(read(a.story), read(HERE / "board.json"))
         print("\n".join(b.problems) or f"ok: {len(b.shots)} shots boarded")
         return 1 if b.problems else 0
-    build(a.story, a.out, a.dialogue)
+    build(a.story, a.out, a.dialogue, a.props)
     return 0
 
 
