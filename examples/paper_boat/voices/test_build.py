@@ -14,11 +14,11 @@ import pytest
 sys.path[:0] = [str(Path(__file__).resolve().parents[3])]
 from examples.paper_boat.voices import build  # noqa: E402
 
-STORY = dict(film_id="paper_boat", fps=24, frames=200, sample_rate=48000,
-             shots=[dict(id="porch_wide", start=0, end=120, set="porch", action="Milo holds up the boat."),
-                    dict(id="pond_wide", start=120, end=200, set="pond", action="The boat tips over.")],
-             lines=[dict(id="milo_look", speaker="milo", start=10, end=58, text="Look what I made!"),
-                    dict(id="juniper_oh", speaker="juniper", start=130, end=150, text="Oh.")],
+STORY = dict(film_id="paper_boat", fps=24, frames=7200, sample_rate=48000,
+             shots=[dict(id="milo_bursts_in", start=624, end=840, set="porch", action="Milo shoulders through the door."),
+                    dict(id="galleon_reveal", start=840, end=1032, set="porch", action="The galleon's mast droops.")],
+             lines=[dict(id="milo_look_what", speaker="milo", start=672, end=744, text="Juniper! Look what I made!"),
+                    dict(id="juniper_very_big", speaker="juniper", start=876, end=936, text="It's... very big.")],
              cues={})
 
 
@@ -62,41 +62,41 @@ def test_committed_state_is_uncast_and_empty():
 def test_everything_missing_until_cast(env):
     rows = build.status(build.story(env / "story.json"))
     assert [r["status"] for r in rows] == ["MISSING", "MISSING"]
-    assert rows[0]["start_sample"] == 10 * 2000 and rows[0]["span_samples"] == 48 * 2000 and rows[0]["shot"] == "porch_wide"
+    assert rows[0]["start_sample"] == 672 * 2000 and rows[0]["span_samples"] == 72 * 2000 and rows[0]["shot"] == "milo_bursts_in"
 
 
 def test_take_replacement_and_casting_gates(env):
     s = build.story(env / "story.json")
-    take(env, "milo_look", 40000, "a.wav")
-    take(env, "milo_look", 50000, "b.wav")
-    build.set_state("milo_look", 1, "selected")
+    take(env, "milo_look_what", 40000, "a.wav")
+    take(env, "milo_look_what", 50000, "b.wav")
+    build.set_state("milo_look_what", 1, "selected")
     assert build.status(s)[0]["reason"] == "role is unassigned"
     cast(env, "milo", "temp")
     assert build.status(s, env / "voices")[0]["status"] == "temp"
-    build.set_state("milo_look", 2, "selected")  # replacement
+    build.set_state("milo_look_what", 2, "selected")  # replacement
     states = {t["take"]: t["state"] for t in build.takes()}
     assert states == {1: "superseded", 2: "selected"}
     cast(env, "milo", "approved", performer="Performer B")
     assert "not the approved performer" in build.status(s)[0]["reason"]
     with pytest.raises(ValueError):
-        take(env, "milo_look", 40000, "a_copy.wav")  # same bytes as take 1
+        take(env, "milo_look_what", 40000, "a_copy.wav")  # same bytes as take 1
 
 
 def test_overrun_and_tampered_wav_are_missing(env):
     s = build.story(env / "story.json")
     cast(env, "juniper", "temp")
-    take(env, "juniper_oh", 20 * 2000 + 1, "long.wav")
-    build.set_state("juniper_oh", 1, "selected")
+    take(env, "juniper_very_big", 60 * 2000 + 1, "long.wav")
+    build.set_state("juniper_very_big", 1, "selected")
     assert "overruns its span by 1 samples" in build.status(s)[1]["reason"]
-    take(env, "juniper_oh", 30000, "ok.wav")
-    build.set_state("juniper_oh", 2, "selected")
+    take(env, "juniper_very_big", 30000, "ok.wav")
+    build.set_state("juniper_very_big", 2, "selected")
     silence(env / "voices" / "ok.wav", 30001)
     assert "no longer match" in build.status(s, env / "voices")[1]["reason"]
 
 
 def test_wrong_format_refused(env):
     with pytest.raises(ValueError):
-        build.add_take("milo_look", silence(env / "voices" / "x.wav", 100, rate=44100), env / "voices",
+        build.add_take("milo_look_what", silence(env / "voices" / "x.wav", 100, rate=44100), env / "voices",
                        "P", "R", "S", "D", "L")
 
 
@@ -104,14 +104,15 @@ def test_silent_placeholders_place_exactly(env):
     lib, out = env / "lib", env / "out"
     assert build.build(env / "story.json", env / "voices", lib, out, silent=True) == 0
     frag = json.loads((out / "dialogue.json").read_text())
-    assert frag["refs"] == {"milo_look": "dialogue/milo_look_silent@1", "juniper_oh": "dialogue/juniper_oh_silent@1"}
-    assert [(d["clip"], d["at"], d["end"]) for d in frag["dialogue"]] == [("milo_look", 10, 58), ("juniper_oh", 130, 150)]
-    with wave.open(str(lib / "dialogue/milo_look_silent/1.wav")) as w:
-        assert w.getnframes() == 48 * 2000
-    item = json.loads((lib / "dialogue/milo_look_silent/1.json").read_text())
+    assert frag["refs"] == {"milo_look_what": "dialogue/milo_look_what_silent@1",
+                            "juniper_very_big": "dialogue/juniper_very_big_silent@1"}
+    assert [(d["clip"], d["at"], d["end"]) for d in frag["dialogue"]] == [("milo_look_what", 672, 744), ("juniper_very_big", 876, 936)]
+    with wave.open(str(lib / "dialogue/milo_look_what_silent/1.wav")) as w:
+        assert w.getnframes() == 72 * 2000
+    item = json.loads((lib / "dialogue/milo_look_what_silent/1.json").read_text())
     assert item["mouth"] == [] and item["rights"]["note"].startswith("PLACEHOLDER")
     assert build.build(env / "story.json", env / "voices", lib, out, silent=True) == 0  # reuses version 1
-    assert not (lib / "dialogue/milo_look_silent/2.json").exists()
+    assert not (lib / "dialogue/milo_look_what_silent/2.json").exists()
     assert build.build(env / "story.json", env / "voices", lib, out, require="approved") == 1
     merged = build.merge(dict(refs={"milo": "cast/milo@1"}, dialogue=[]), frag)
     assert merged["refs"]["milo"] == "cast/milo@1" and len(merged["dialogue"]) == 2

@@ -226,7 +226,7 @@ def script(story_path, out):
     out.mkdir(parents=True, exist_ok=True)
     rows = status(s)
     lines = ["THE PAPER BOAT · recording script (generated from story/story.json; do not edit by hand)",
-             "Record 48 kHz 16-bit mono, close and dry, a quarter second of room tone each side.",
+             "Record 48 kHz 16-bit mono, close and dry; trim each take to at most 0.1 s of room tone either side.",
              "Each line must fit its budget; longer takes are refused, never trimmed by the build.", ""]
     for speaker in sorted({x["speaker"] for x in rows}):
         role = r[speaker]
