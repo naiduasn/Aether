@@ -32,7 +32,9 @@ class DeliveryContract(unittest.TestCase):
         self.story = story()
         self.stage, self.scratch = self.root / "stage", self.root / "scratch"
         self.remote = self.scratch / "remote"
+        self.voices = self.root / "voices_result"
         self.build_stage()
+        self.write_manifest()
         self.plan = d.plan(self.story, self.stage, ENGINE, THORVG, budget_gb=100)  # one HD master job
         self.jobs = {j["key"]: j for j in self.plan["jobs"]}
 
@@ -61,6 +63,14 @@ class DeliveryContract(unittest.TestCase):
                 mouth_overrides={}, library=dict(cartoon_lock=1, files=pins, digest=d.digest(pins))))
         d.write(self.stage / "projects" / "film.json", d.film(self.story))
 
+    def write_manifest(self, **change):
+        """A cast manifest in D's shape (voices/manifest.json); the real 1.5D one is all silent placeholders."""
+        line = dict(id="milo_hello", speaker="milo", text="Look at my boat!", shot="porch_wide", start=300, end=360,
+                    start_sample=600000, span_samples=120000, casting="cast", take=1, status="selected",
+                    reason=None, ref="dialogue/milo_hello@1")
+        line.update(change)
+        d.write(self.voices / "voices" / "manifest.json", dict(film_id="paper_boat", sample_rate=48000, fps=24, lines=[line]))
+
     def cleared_release(self):
         release = d.read(d.HERE / "release.json")
         release["status"] = "ready"
@@ -77,57 +87,69 @@ class DeliveryContract(unittest.TestCase):
                                   engine_head=ENGINE, renderer_identity=THORVG)
         return release
 
+    def bind_master(self, release, movie):
+        release["package"]["master_sha256"] = movie
+        next(a for a in release["approvals"] if a["id"] == "final_master")["master_sha256"] = movie
+        return release
+
     def evidence(self, job, onsets=None):
-        """Fetched Farm files for JOB, shaped like the 1.4E and 1.5E evidence. The movie bytes are inert."""
+        """Fetched Farm files for JOB in the real receipt shapes: a sequence receipt (1.4E, 1.5E, r2 film) with
+        frames.json and per-clip sources; a preview receipt (r2 stems) with settings, mp4, project, engine.build_sha256
+        and top-level onsets, stems and score, and no frames.json. Movie bytes are inert; stems are sparse files."""
         out = self.remote / job["key"]
         if out.exists():
             shutil.rmtree(out)
         out.mkdir(parents=True)
         a, b = job["frames"]
-        frames = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(a, b)]
-        d.write(out / "frames.json", frames)
+        n, w, h = b - a, job["width"], job["width"] * 9 // 16
         (out / "movie.mp4").write_bytes(f"inert movie {job['key']}\n".encode())
         d.write(out / "farm.json", dict(version=2, worker="worker-03", engine=job["engine"], operation=job["operation"],
-                                        project=job["project"], frames=job["frames"], width=job["width"], samples=2,
+                                        project=job["project"], frames=job["frames"], width=w, samples=2,
                                         files=job["files"], outputs=job["outputs"],
                                         cartoon=dict(backend="thorvg", identity=THORVG, aspect=[16, 9])))
         d.write(out / "attempt.json", dict(worker="worker-03", cartoon=dict(backend="thorvg", identity=THORVG)))
-        obs = onsets or [observation()]
+        obs = [dict(o) for o in (onsets or [observation()])] + [observation(instance="sound_0_splash", onset=5000000,
+                                                                            scheduled=5000000)]
+        decoded = dict(video=["h264", w, h, n, "yuv420p"], audio=["aac", 2, 48000, n * 2000 + 384], failures=[])
         if job["operation"] == "sequence":
+            frames = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(a, b)]
+            d.write(out / "frames.json", frames)
             clips = [dict(id=k, first=x, end=y, start=x, stop=y) for k, x, y in d.shots_of(self.story)]
-            names = [c["id"] for c in clips]
+            sources = {c["id"]: dict(onsets=[dict(o) for o in obs], score_pcm_sha256=SCORE, stems=dict(STEMS))
+                       for c in clips}
+            for c in clips:
+                lo, hi = max(a, c["start"]), min(b, c["stop"])
+                if lo < hi:
+                    sources[c["id"]].update(frames=[lo, hi], rgba_sha256="9" * 64)
+            rec = dict(cartoon=THORVG, cartoon_backend="thorvg", engine=dict(head=job["engine"], build_sha256=None),
+                       decoded=decoded, plan=dict(frames=job["frames"], samples_range=[a * 2000, b * 2000],
+                                                  settings=dict(width=w, height=h),
+                                                  edit=dict(samples=14400000, clips=clips)),
+                       samples=n * 2000, frames_sha256=d.sha(out / "frames.json"), mp4_sha256=d.sha(out / "movie.mp4"),
+                       range_pcm_sha256=SCORE if (a, b) == (0, 7200) else "r" * 64, sources=sources)
         else:
-            clips, names = [], [job["project"][:-5]]
-        sources = {n: dict(onsets=[dict(o) for o in obs], score_pcm_sha256=SCORE, stems=dict(STEMS)) for n in names}
-        for c in clips:
-            lo, hi = max(a, c["start"]), min(b, c["stop"])
-            if lo < hi:
-                sources[c["id"]]["frames"] = [lo, hi]
-        n = b - a
-        self.receipts = getattr(self, "receipts", {})
-        self.receipts[job["key"]] = rec = dict(
-            cartoon=THORVG, cartoon_backend="thorvg", engine=dict(head=job["engine"]),
-            decoded=dict(video=["h264", job["width"], job["width"] * 9 // 16, n, "yuv420p"],
-                         audio=["aac", 2, 48000, n * 2000 + 512], failures=[]),
-            plan=dict(frames=job["frames"], samples_range=[a * 2000, b * 2000],
-                      settings=dict(width=job["width"], height=job["width"] * 9 // 16),
-                      edit=dict(samples=14400000, clips=clips)),
-            samples=n * 2000, frames_sha256=d.sha(out / "frames.json"), mp4_sha256=d.sha(out / "movie.mp4"),
-            range_pcm_sha256=SCORE if (a, b) == (0, 7200) else "r" * 64, sources=sources)
+            rec = dict(cartoon_backend="thorvg", engine=dict(head=job["engine"], build_sha256=THORVG), decoded=decoded,
+                       mp4=dict(name=f"{job['project'][:-5]}-{w}px-2spp-{a}-{b}.mp4", sha256=d.sha(out / "movie.mp4")),
+                       project=dict(name=job["project"], sha256=job["files"][f"project/{job['project']}"]),
+                       onsets=obs, stems=dict(STEMS), score_pcm_sha256=SCORE, range_pcm_sha256="r" * 64, preview=1,
+                       settings=dict(aspect="16:9", fps=24, frames=job["frames"], width=w, height=h, sample_rate=48000,
+                                     samples=2, samples_range=[a * 2000, b * 2000], shutter=None))
+            if "stems" in job["outputs"]:
+                (out / "stems").mkdir()
+                for name, size in d.STEM_FILES.items():
+                    with open(out / "stems" / name, "wb") as f:
+                        f.truncate(size)  # sparse: the size of a real full-length set, no data
         d.write(out / "receipt.json", rec)
-        if "stems" in job["outputs"]:
-            (out / "stems").mkdir()
 
     def write_evidence(self, onsets=None):
         for k in ("master", "seek", "stems"):
             self.evidence(self.jobs[k], onsets)
-        self.release = self.cleared_release()
-        self.release["package"]["master_sha256"] = d.sha(self.remote / "master" / "movie.mp4")
+        self.release = self.bind_master(self.cleared_release(), d.sha(self.remote / "master" / "movie.mp4"))
         for key, _, _ in d.shots_of(self.story):
             quiet(d.lock, self.story, self.stage, self.scratch / "locks.json", key)
 
     def report(self, release=None, plan=None):
-        code = quiet(d.check, self.story, self.stage, self.scratch, plan or self.plan, release or self.release)
+        code = quiet(d.check, self.story, self.stage, self.scratch, plan or self.plan, release or self.release, self.voices)
         report = d.read(self.scratch / "report.json")
         self.assertEqual(report["deliverable"], code == 0)
         self.assertEqual(report["failures"], sum(not row["ok"] for row in report["checks"]))
@@ -135,6 +157,10 @@ class DeliveryContract(unittest.TestCase):
 
     def failed(self, report):
         return [row["check"] for row in report["checks"] if not row["ok"]]
+
+    def status(self, release=None, report=True):
+        return d.status(self.story, self.stage, release or self.release, self.plan,
+                        self.scratch / "report.json" if report else None, self.voices)
 
     def edit_receipt(self, key, fn):
         path = self.remote / key / "receipt.json"
@@ -175,7 +201,7 @@ class DeliveryContract(unittest.TestCase):
         self.assertEqual([(j["key"], j["frames"], j["width"], j["operation"]) for j in self.plan["jobs"]],
                          [("preview_titles", [0, 240], 960, "preview"), ("preview_porch_wide", [240, 6720], 960, "preview"),
                           ("preview_credits", [6720, 7200], 960, "preview"), ("master", [0, 7200], 1920, "sequence"),
-                          ("seek", [6696, 6744], 1920, "sequence"), ("stems", [0, 7200], 960, "preview")])
+                          ("seek", [6696, 6744], 1920, "sequence"), ("stems", [6720, 6768], 960, "preview")])
         master, seek, stems = self.jobs["master"], self.jobs["seek"], self.jobs["stems"]
         self.assertEqual(master["project"], "film.json")
         self.assertEqual(seek["files"], master["files"])
@@ -194,6 +220,11 @@ class DeliveryContract(unittest.TestCase):
                 self.assertEqual(args[args.index(flag) + 1], value)
         with self.assertRaisesRegex(ValueError, "engine"):
             d.plan(self.story, self.stage, "main")
+        with self.assertRaisesRegex(ValueError, "thorvg"):
+            d.plan(self.story, self.stage, ENGINE, "latest")
+        self.assertEqual(self.plan["final_settings"], [])
+        unpinned = d.plan(self.story, self.stage, ENGINE, budget_gb=100)
+        self.assertIn("ThorVG identity not pinned (--thorvg)", unpinned["final_settings"])
 
     def test_hd_master_splits_into_cut_aligned_parts(self):
         plan = d.plan(self.story, self.stage, ENGINE, THORVG, budget_gb=1920 * 1080 * 4 * 6500 / 1e9)
@@ -201,20 +232,25 @@ class DeliveryContract(unittest.TestCase):
         self.assertEqual(parts, [("master_00", [0, 240]), ("master_01", [240, 6720]), ("master_02", [6720, 7200])])
         self.assertEqual(plan["disk"]["master_parts"], [[0, 240], [240, 6720], [6720, 7200]])
 
-    def test_parts_pass_together_and_fail_on_a_gap(self):
+    def test_parts_are_evidence_but_never_a_final_movie(self):
         plan = d.plan(self.story, self.stage, ENGINE, THORVG, budget_gb=1920 * 1080 * 4 * 6500 / 1e9)
         self.plan, self.jobs = plan, {j["key"]: j for j in plan["jobs"]}
+        self.assertIn("master planned in 3 range parts: evidence only, never one deliverable movie", plan["final_settings"])
         for k, j in self.jobs.items():
             if k.startswith("master") or k in ("seek", "stems"):
                 self.evidence(j)
-        self.release = self.cleared_release()
-        self.release["package"]["master_sha256"] = [d.sha(self.remote / k / "movie.mp4")
-                                                    for k in ("master_00", "master_01", "master_02")]
+        movies = [d.sha(self.remote / k / "movie.mp4") for k in ("master_00", "master_01", "master_02")]
+        self.release = self.bind_master(self.cleared_release(), movies)
         for key, _, _ in d.shots_of(self.story):
             quiet(d.lock, self.story, self.stage, self.scratch / "locks.json", key)
-        self.assertTrue(self.report()["deliverable"], self.failed(self.report()))
+        report = self.report()
+        self.assertFalse(report["deliverable"])
+        self.assertEqual(sorted(self.failed(report)), sorted([
+            "plan: final settings (1920 wide, pinned ThorVG, one master movie)",
+            "package: the release metadata and final approval name this one master's movie, engine and renderer",
+            "release: non-voice rights, credits, privacy, approvals and checklist complete"]))  # a list is no movie hash
         shutil.rmtree(self.remote / "master_01")
-        self.assertFalse(self.report()["deliverable"])
+        self.assertTrue(any(n.startswith("evidence: master") for n in self.failed(self.report())))
 
     def test_revision_plan_and_interrupted_resume_keep_plan_order(self):
         plan = d.plan(self.story, self.stage, ENGINE, THORVG, budget_gb=100, revise=["credits", "titles"])
@@ -224,6 +260,7 @@ class DeliveryContract(unittest.TestCase):
         self.evidence(self.jobs["preview_credits"])
         self.evidence(self.jobs["stems"])
         self.evidence(self.jobs["master"])
+        self.assertEqual(d.binding_problems(self.jobs["preview_credits"], self.remote / "preview_credits"), [])
         farm = d.read(self.remote / "master" / "farm.json")
         d.write(self.remote / "master" / "farm.json", {**farm, "engine": "c" * 40})  # fetched from another main
         pending = d.resume(self.plan, self.stage, self.remote)
@@ -266,7 +303,7 @@ class DeliveryContract(unittest.TestCase):
         report = self.report(d.read(d.HERE / "release.json"))
         self.assertFalse(report["deliverable"])
         failed = self.failed(report)
-        for prefix in ("evidence: master", "locks", "rights"):
+        for prefix in ("evidence: master", "locks", "release: non-voice", "release: voice"):
             self.assertTrue(any(name.startswith(prefix) for name in failed), failed)
 
     def test_matched_evidence_passes_then_mutations_fail(self):
@@ -291,11 +328,14 @@ class DeliveryContract(unittest.TestCase):
         plan = d.plan(self.story, self.stage, ENGINE, THORVG, width=960)
         self.plan, self.jobs = plan, {j["key"]: j for j in plan["jobs"]}
         self.write_evidence()
-        self.assertIn("plan: final (960 wide, no stage blockers)", self.failed(self.report()))
+        self.assertIn("plan: final settings (1920 wide, pinned ThorVG, one master movie)", self.failed(self.report()))
 
-    def test_silent_placeholder_onset_blocks_delivery(self):
+    def test_silent_placeholder_onset_blocks_delivery_as_a_voice_problem(self):
         self.write_evidence(onsets=[observation(onset=None)])
-        self.assertTrue(any(n.startswith("A/V timing") for n in self.failed(self.report())))
+        report = self.report()
+        self.assertEqual(self.failed(report), ["A/V audibility: each line sounds inside its range (silence fails)"])
+        self.assertFalse(report["deliverable"])
+        self.assertTrue(report["nonvoice_ready"])
 
     def test_onset_copied_to_an_unrelated_clip_does_not_cover_a_silent_owner(self):
         self.write_evidence()
@@ -305,22 +345,22 @@ class DeliveryContract(unittest.TestCase):
             for k in ("titles", "credits"):
                 rec["sources"][k]["onsets"] = [observation()]
         self.edit_receipt("master", mutate)
-        self.assertTrue(any(n.startswith("A/V timing") for n in self.failed(self.report())))
+        self.assertTrue(any(n.startswith("A/V scheduling") for n in self.failed(self.report())))
 
     def test_owner_without_an_observation_fails(self):
         self.write_evidence()
         self.edit_receipt("master", lambda rec: rec["sources"]["porch_wide"].update(onsets=[]))
-        self.assertTrue(any(n.startswith("A/V timing") for n in self.failed(self.report())))
+        self.assertTrue(any(n.startswith("A/V scheduling") for n in self.failed(self.report())))
 
     def test_moved_schedule_inside_the_line_fails(self):
         self.write_evidence(onsets=[observation(onset=620000, scheduled=620000)])
-        self.assertTrue(any(n.startswith("A/V timing") for n in self.failed(self.report())))
+        self.assertTrue(any(n.startswith("A/V scheduling") for n in self.failed(self.report())))
 
     def test_natural_lead_passes_and_is_reported(self):
         self.write_evidence(onsets=[observation(onset=600048)])
         report = self.report()
         self.assertTrue(report["deliverable"], self.failed(report))
-        row = next(r for r in report["checks"] if r["check"].startswith("A/V timing"))
+        row = next(r for r in report["checks"] if r["check"].startswith("A/V audibility"))
         self.assertEqual(row["detail"]["lead_samples"], {"milo_hello": 48})
 
     def test_missing_seek_evidence_blocks_delivery(self):
@@ -364,11 +404,20 @@ class DeliveryContract(unittest.TestCase):
         self.edit_receipt("master", lambda rec: rec["sources"]["credits"].update(score_pcm_sha256="6" * 64))
         self.assertTrue(any(n.startswith("shared bus") for n in self.failed(self.report())))
         self.write_evidence()
-        self.edit_receipt("stems", lambda rec: rec["sources"]["credits"]["stems"].update(music="7" * 64))
+        self.edit_receipt("stems", lambda rec: rec["stems"].update(music="7" * 64))
         self.assertTrue(any(n.startswith("stems:") for n in self.failed(self.report())))
         self.write_evidence()
         (self.remote / "master" / "stems").mkdir()  # 32 duplicate sets fetched with the master
         self.assertFalse(self.report()["deliverable"])
+        self.write_evidence()
+        (self.remote / "stems" / "stems" / "stem-music.wav").unlink()  # a short or partial stems set
+        self.assertFalse(self.report()["deliverable"])
+        self.write_evidence()
+
+        def drift(rec):  # one clip's copy of the bus observes a sound differently
+            rec["sources"]["titles"]["onsets"][1]["onset_sample"] += 1
+        self.edit_receipt("master", drift)
+        self.assertTrue(any(n.startswith("shared bus") for n in self.failed(self.report())))
 
     def test_release_package_identity_must_match_receipt(self):
         self.write_evidence()
@@ -376,6 +425,10 @@ class DeliveryContract(unittest.TestCase):
             with self.subTest(key=key):
                 release = {**self.release, "package": {**self.release["package"], key: wrong}}
                 self.assertFalse(self.report(release)["deliverable"])
+        unbound = self.bind_master(self.cleared_release(), d.sha(self.remote / "master" / "movie.mp4"))
+        next(a for a in unbound["approvals"] if a["id"] == "final_master")["master_sha256"] = "f" * 64
+        self.assertIn("the final_master approval does not name this master's movie",
+                      next(r for r in self.report(unbound)["checks"] if r["check"].startswith("package"))["detail"])
 
     def test_placeholders_and_rights_in_the_library_block(self):
         meta = self.stage / "library" / "dialogue" / "milo_hello" / "1.json"
@@ -388,45 +441,80 @@ class DeliveryContract(unittest.TestCase):
         self.write_projects()
         self.assertTrue(any("no licence" in p for p in d.rights_problems(self.stage, d.inputs(self.stage, "film.json"))))
 
-    def test_voice_manifest_must_be_cast(self):
-        voices = self.root / "voices_result"
-        line = dict(id="milo_hello", casting="unassigned", take=None, status="MISSING (silent placeholder)")
-        d.write(voices / "voices" / "manifest.json", dict(lines=[line]))
-        self.assertTrue(d.placeholder_problems(self.stage, self.story, voices))
-        d.write(voices / "voices" / "manifest.json", dict(lines=[{**line, "casting": "cast", "take": 1, "status": "selected"}]))
-        self.assertEqual(d.placeholder_problems(self.stage, self.story, voices), [])
+    def test_voice_manifest_must_be_cast_and_match_story_and_stage(self):
+        self.assertEqual(d.manifest_problems(self.story, self.stage, self.voices), [])
+        self.assertEqual(d.placeholder_problems(self.stage, self.story, self.voices), [])
+        self.write_manifest(casting="unassigned", take=None, status="MISSING (silent placeholder)")
+        self.assertTrue(d.placeholder_problems(self.stage, self.story, self.voices))
+        for change in (dict(speaker="juniper"), dict(shot="titles"), dict(start=301), dict(end=359),
+                       dict(start_sample=600048), dict(ref="dialogue/milo_hello_silent@1"), dict(text="Look!")):
+            with self.subTest(change=change):
+                self.write_manifest(**change)
+                self.assertTrue(d.manifest_problems(self.story, self.stage, self.voices))
+        self.write_manifest(id="someone_else")
+        problems = d.manifest_problems(self.story, self.stage, self.voices)
+        self.assertIn("voice milo_hello: missing from the manifest", problems)
+        self.assertIn("voice someone_else: not a story line", problems)
+        self.assertEqual(d.manifest_problems(self.story, self.stage, None), ["no voice manifest given (--voices)"])
+        (self.voices / "voices" / "manifest.json").write_text("{broken")
+        self.assertTrue(d.manifest_problems(self.story, self.stage, self.voices))
 
     # ---------- status ----------
 
     def test_status_passes_only_a_bound_report(self):
         self.write_evidence()
-        path = self.scratch / "report.json"
         self.assertTrue(self.report()["deliverable"])
-        self.assertEqual(d.status(self.story, self.stage, self.release, path), [])
+        self.assertEqual(self.status(), [])
+        self.assertTrue(any(b.startswith("nonvoice: evidence") for b in self.status(report=False)))
 
     def test_status_blocks_unbound_passing_report(self):
-        release = self.cleared_release()
-        release["package"]["master_sha256"] = "f" * 64
-        path = self.scratch / "report.json"
-        d.write(path, dict(film_id="another_film", failures=0, checks=[], deliverable=True))
-        self.assertTrue(any(b.startswith("evidence:") for b in d.status(self.story, self.stage, release, path)))
+        self.write_evidence()
+        d.write(self.scratch / "report.json", dict(film_id="another_film", failures=0, checks=[], deliverable=True))
+        self.assertEqual(self.status(), ["nonvoice: evidence: the stored report is not this evaluation (forged, stale or rebound)"])
+
+    def test_status_rejects_a_forged_pass_at_preview_width(self):
+        plan = d.plan(self.story, self.stage, ENGINE, THORVG, width=960)
+        self.plan, self.jobs = plan, {j["key"]: j for j in plan["jobs"]}
+        self.write_evidence()
+        report = self.report()
+        for r in report["checks"]:
+            r["ok"] = True
+        d.write(self.scratch / "report.json", dict(report, failures=0, nonvoice_ready=True, deliverable=True))
+        blockers = self.status()
+        self.assertIn("nonvoice: plan: final settings (1920 wide, pinned ThorVG, one master movie)", blockers)
+        self.assertIn("nonvoice: evidence: the stored report is not this evaluation (forged, stale or rebound)", blockers)
 
     def test_status_blocks_report_after_master_evidence_changes(self):
         self.write_evidence()
         self.assertTrue(self.report()["deliverable"])
-        path = self.scratch / "report.json"
-        self.assertEqual(d.status(self.story, self.stage, self.release, path), [])
+        self.assertEqual(self.status(), [])
         (self.remote / "master" / "movie.mp4").write_bytes(b"changed after check")
-        self.assertTrue(any(b.startswith("evidence:") for b in d.status(self.story, self.stage, self.release, path)))
+        self.assertTrue(any(b.startswith("nonvoice: evidence") for b in self.status()))
 
-    def test_status_blocks_report_after_stage_or_release_identity_changes(self):
+    def test_status_blocks_report_after_stage_locks_plan_or_release_change(self):
         self.write_evidence()
         self.assertTrue(self.report()["deliverable"])
-        path = self.scratch / "report.json"
         wrong = {**self.release, "package": {**self.release["package"], "engine_head": "d" * 40}}
-        self.assertTrue(any(b.startswith("evidence:") for b in d.status(self.story, self.stage, wrong, path)))
+        self.assertTrue(any(b.startswith("nonvoice: package") for b in self.status(wrong)))
+        self.plan = {**self.plan, "engine": "c" * 40}  # another plan
+        self.assertTrue(any("stored report" in b for b in self.status()))
+        self.plan = d.plan(self.story, self.stage, ENGINE, THORVG, budget_gb=100)
+        locks = d.read(self.scratch / "locks.json")
+        locks["shots"]["titles"][-1]["sha256"] = "0" * 64
+        d.write(self.scratch / "locks.json", locks)
+        self.assertTrue(any(b.startswith("nonvoice: locks") for b in self.status()))
         self.write_projects(sounds=[dict(id="late_change")])
-        self.assertTrue(any(b.startswith("evidence:") for b in d.status(self.story, self.stage, self.release, path)))
+        self.assertTrue(any(b.startswith("nonvoice: plan: still bound") for b in self.status()))
+
+    def test_status_separates_voice_from_nonvoice_readiness(self):
+        self.write_evidence(onsets=[observation(onset=None)])
+        self.write_manifest(casting="unassigned", take=None, status="MISSING (silent placeholder)")
+        report = self.report()
+        self.assertTrue(report["nonvoice_ready"])
+        self.assertFalse(report["deliverable"])
+        blockers = self.status()
+        self.assertTrue(blockers)
+        self.assertTrue(all(b.startswith("voice:") for b in blockers), blockers)
 
     # ---------- release gates ----------
 
@@ -472,6 +560,51 @@ class DeliveryContract(unittest.TestCase):
                 changed = {**release, section: {k: v for k, v in release[section].items() if k != key}}
                 self.assertIn(f"{section} {key}: missing", d.release_problems(changed, self.story))
 
+
+    def test_malformed_release_fields_are_problems_not_tracebacks(self):
+        release = self.cleared_release()
+        for section, junk in (("checklist", "done"), ("approvals", [1, "x"]), ("privacy", ["yes"]), ("package", "ok"),
+                              ("credits", None), ("cast_rights", {"milo": "cleared"})):
+            with self.subTest(section=section):
+                self.assertTrue(d.release_problems({**release, section: junk}, self.story))
+        self.assertTrue(d.release_problems({**release, "credits": {**release["credits"], "entries": ["name"]}}, self.story))
+        self.assertTrue(d.release_problems({**release, "credits": {**release["credits"], "min_frames": "lots"}}, self.story))
+        self.assertEqual(d.release_problems([], self.story), ["release.json is not an object"])
+        self.write_evidence()
+        bad = {**self.release, "approvals": "approved", "package": ["x"]}
+        report = self.report(bad)
+        self.assertFalse(report["deliverable"])
+
+
+@unittest.skipUnless((Path.home() / ".aether/verification/pb15f.L3qXEgRJ/r2/remote/stems/receipt.json").exists()
+                     and (Path.home() / ".aether/verification/paper-boat-1.5f-post-r2.pupLjSmd/stage").exists(),
+                     "private r2 worker evidence not on this Mac")
+class RealWorkerEvidence(unittest.TestCase):
+    """Read-only checks against the fetched 1.5F r2 worker outputs (960 wide, silent voices: never final proof)."""
+    R = Path.home() / ".aether/verification/pb15f.L3qXEgRJ/r2/remote"
+    STAGE = Path.home() / ".aether/verification/paper-boat-1.5f-post-r2.pupLjSmd/stage"
+    ENGINE, THORVG = "7673773d9f3364643c49e7c7b4647d2b207c218e", "a6c135d9600e9a5fd27fd678dafc64955059a45f40e76b7eb572f01d20c32f15"
+
+    def test_stems_preview_matches_its_planned_job(self):
+        j = d.job("stems", "preview", self.STAGE, "wobble.json", (2988, 3060), 960, d.inputs(self.STAGE, "wobble.json"),
+                  self.ENGINE, self.THORVG, outputs=("stems",))
+        self.assertEqual(d.binding_problems(j, self.R / "stems"), [])
+        wrong = dict(j, frames=[2988, 3061])
+        self.assertTrue(d.binding_problems(wrong, self.R / "stems"))
+        v = d.view(d.read(self.R / "stems" / "receipt.json"), "preview")
+        self.assertEqual((v["identity"], v["samples"]), (self.THORVG, 72 * 2000))
+
+    def test_film_sequence_matches_and_shares_one_bus_with_the_stems_preview(self):
+        j = d.job("master", "sequence", self.STAGE, "film.json", (0, 7200), 960, d.inputs(self.STAGE, "film.json"),
+                  self.ENGINE, self.THORVG)
+        self.assertEqual(d.binding_problems(j, self.R / "film"), [])
+        film = d.view(d.read(self.R / "film" / "receipt.json"), "sequence")
+        stems = d.view(d.read(self.R / "stems" / "receipt.json"), "preview")
+        self.assertEqual(d.bus_problems({**film["sources"], **stems["sources"]}), [])
+        self.assertEqual(film["range_pcm"], next(iter(film["sources"].values()))["score_pcm_sha256"])
+        story = d.read(d.HERE.parent / "story" / "story.json")
+        sched, aud, _ = d.onset_problems(story, film["sources"])
+        self.assertEqual((sched, len(aud)), ([], 18))  # scheduled right; every line silent
 
 if __name__ == "__main__":
     unittest.main()

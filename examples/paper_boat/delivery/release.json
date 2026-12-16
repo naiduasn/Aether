@@ -1,7 +1,7 @@
 {
  "film_id": "paper_boat",
  "status": "blocked",
- "status_note": "Template only. Nothing here is approved, cleared, rendered or released. Every open item blocks delivery; delivery.py status lists them.",
+ "status_note": "Template only. Nothing here is approved, cleared, rendered or released. Every open item blocks delivery; `delivery.py status` lists non-voice and voice blockers separately.",
  "package": {
   "title": "The Paper Boat",
   "runtime_frames": 7200,
@@ -45,9 +45,10 @@
   },
   {
    "id": "final_master",
-   "what": "Viewing of the fetched master",
+   "what": "Viewing of the fetched 1920 master; names the exact movie SHA-256 it approves",
    "state": "open",
-   "by": null
+   "by": null,
+   "master_sha256": null
   }
  ],
  "cast_rights": [
@@ -55,13 +56,13 @@
    "role": "milo",
    "state": "open",
    "evidence": null,
-   "note": "Voice performer release; synthetic stand-ins cannot be released as performances"
+   "note": "Open. Internal review may use synthetic TTS (Gemini); that does not clear these rights for public release"
   },
   {
    "role": "juniper",
    "state": "open",
    "evidence": null,
-   "note": "Voice performer release"
+   "note": "Open. Internal review may use synthetic TTS (Gemini); that does not clear these rights for public release"
   }
  ],
  "rights": [
@@ -212,5 +213,9 @@
    "state": "open",
    "evidence": null
   }
- ]
+ ],
+ "voice_plan": {
+  "state": "deferred",
+  "note": "Voice verification is deferred to an internal review. Synthetic TTS voices (Gemini) are planned. They are not cast performances: provider terms, disclosure and cast rights still need review before any public release. Nothing here is approved or cleared, and the voice gates stay open."
+ }
 }

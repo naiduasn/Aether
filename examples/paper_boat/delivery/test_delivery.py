@@ -57,24 +57,29 @@ class Delivery(unittest.TestCase):
     def test_estimates(self):
         e = d.estimate(1920, 7200, shots=32)
         self.assertEqual(e["raw_frames"], 1920 * 1080 * 4 * 7200)
-        self.assertEqual(e["avoided_stems"], 31 * 5 * 14400000 * 2 * 8)
+        self.assertEqual(e["avoided_stems"], 31 * d.STEM_SET_BYTES)
+        self.assertEqual(d.STEM_SET_BYTES, 691200440)  # r2: one float64 bus and four float32 stems, full length
 
     def test_onsets(self):
         s = story()
-        both = lambda o: {k: dict(onsets=[o]) for k in ("titles", "porch_wide", "credits")}  # noqa: E731
-        p, leads = d.onset_problems(s, both(observation()))
-        self.assertEqual((p, leads), ([], {"milo_hello": 48}))
-        self.assertTrue(d.onset_problems(s, both(observation(onset=None)))[0])
-        self.assertTrue(d.onset_problems(s, both(observation(onset=620000, scheduled=620000)))[0])
-        self.assertTrue(d.onset_problems(s, both(observation(onset=720000)))[0])
-        # One source disagrees about the shared bus.
-        src = both(observation())
+        every = lambda o: {k: dict(onsets=[o]) for k in ("titles", "porch_wide", "credits")}  # noqa: E731
+        self.assertEqual(d.onset_problems(s, every(observation())), ([], [], {"milo_hello": 48}))
+        sched, aud, _ = d.onset_problems(s, every(observation(onset=None)))
+        self.assertEqual((sched, len(aud)), ([], 1))  # silence is a voice problem, scheduling is fine
+        self.assertTrue(d.onset_problems(s, every(observation(onset=620000, scheduled=620000)))[0])
+        self.assertTrue(d.onset_problems(s, every(observation(onset=720000)))[1])
+        src = every(observation())
         src["porch_wide"] = dict(onsets=[observation(onset=None)])
-        self.assertTrue(d.onset_problems(s, src)[0])
-        # The owning shot does not observe the line; an unrelated clip does.
+        self.assertTrue(d.onset_problems(s, src)[0])  # one source disagrees about the shared bus
         self.assertTrue(d.onset_problems(s, dict(porch_wide=dict(onsets=[]), credits=dict(onsets=[observation()])))[0])
-        # A longer id sharing the suffix is not this line.
-        self.assertTrue(d.onset_problems(s, both(observation(instance="line_0_big_milo_hello")))[0])
+        self.assertTrue(d.onset_problems(s, every(observation(instance="line_0_big_milo_hello")))[0])
+
+    def test_bus(self):
+        good = dict(onsets=[observation(), observation(instance="sound_3_splash")], score_pcm_sha256="5", stems={"m": "1"})
+        self.assertEqual(d.bus_problems(dict(a=good, b=dict(good, onsets=list(reversed(good["onsets"]))))), [])
+        odd = dict(good, onsets=[observation(), observation(instance="sound_3_splash", onset=9)])
+        self.assertTrue(d.bus_problems(dict(a=good, b=odd)))
+        self.assertTrue(d.bus_problems(dict(a=good, b=dict(good, score_pcm_sha256="6"))))
 
     def test_captions(self):
         srt = "1\n00:00:12,500 --> 00:00:14,000\nMILO: Look at my boat!\n"

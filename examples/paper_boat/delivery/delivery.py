@@ -1,12 +1,13 @@
 """Deliver "The Paper Boat" (1.5G): preflight, plan worker jobs, lock shots, recover, check evidence, report status.
 
     python -B examples/paper_boat/delivery/delivery.py preflight STORY STAGE [--voices D_RESULT] [--film film.json]
-    python -B examples/paper_boat/delivery/delivery.py plan STORY STAGE OUT.json --engine SHA [--thorvg ID]
+    python -B examples/paper_boat/delivery/delivery.py plan STORY STAGE OUT.json --engine SHA --thorvg ID
                                     [--width 1920] [--budget-gb 20] [--revise SHOT ...] [--film film.json]
     python -B examples/paper_boat/delivery/delivery.py lock STORY STAGE LOCKS.json SHOT [--reason TEXT]
     python -B examples/paper_boat/delivery/delivery.py resume PLAN.json STAGE REMOTE
-    python -B examples/paper_boat/delivery/delivery.py check STORY STAGE SCRATCH --plan PLAN.json [--voices D_RESULT]
-    python -B examples/paper_boat/delivery/delivery.py status STORY STAGE [--voices D_RESULT] [--report SCRATCH/report.json]
+    python -B examples/paper_boat/delivery/delivery.py check STORY STAGE SCRATCH --plan PLAN.json --voices D_RESULT
+    python -B examples/paper_boat/delivery/delivery.py status STORY STAGE --plan PLAN.json --voices D_RESULT
+                                    [--report SCRATCH/report.json]
 
 STORY is examples/paper_boat/story/story.json (1.5A, story/README.md). One absolute zero-based frame clock at 24 fps;
 7200 frames; 48 kHz stereo at 2000 samples per frame; every range is half-open [start, end). The credits shot runs
@@ -15,17 +16,23 @@ STORY is examples/paper_boat/story/story.json (1.5A, story/README.md). One absol
 STAGE is a post stage (1.5F assemble.py): STAGE/library (the pinned Library), STAGE/projects/<shot>.json (one locked,
 baked F0 project per story shot, each carrying the identical full-length score), STAGE/projects/film.json (the
 Director sequence) and STAGE/delivery/paper_boat.{srt,vtt}. E's stage uses sequence.json: pass --film sequence.json.
+D_RESULT holds D's voices/manifest.json.
 
 The Farm ships a job as a map of input paths to SHA-256 (farm.json `files`): project/<name> for the sequence and every
 clip project, and library/<path> for every file their locks pin. `inputs` rebuilds exactly that map from STAGE, so a
 plan, a lock and a fetched result all bind to the same bytes, plus the engine head, the ThorVG identity, the operation,
-the range and the width. Fetched evidence that differs in any of them is stale and fails.
+the range, the width and the outputs. Fetched evidence that differs in any of them is stale and fails.
+
+Fetched evidence lives in SCRATCH/remote/<job key>/: farm.json, attempt.json, receipt.json and movie.mp4, plus
+frames.json for a sequence and stems/ for the stems job. Sequence and preview receipts differ; `view` reads both.
 
 `preflight` checks the stage as data. `plan` writes the worker-only job plan: shot previews, the master (one job, or
-cut-aligned range parts when the raw frames would not fit the worker budget), a seek across a cut, and one stems job.
-It prints commands; it never submits, fetches or renders. `lock` pins a shot's project and inputs; a lock never
-changes in place. `resume` lists the planned jobs whose fetched evidence is missing or stale. `check` validates fetched
-evidence in SCRATCH/remote/<job key>/ and writes SCRATCH/report.json. `status` lists every blocker.
+cut-aligned range parts when the raw frames would not fit the worker budget; parts are never a final movie), a seek
+across a cut, and one short single-project preview that returns the only full-length stems set. It prints commands; it
+never submits, fetches or renders. `lock` pins a shot's project and inputs; a lock never changes in place. `resume`
+lists the planned jobs whose fetched evidence is missing or stale. `check` evaluates fetched evidence and writes
+SCRATCH/report.json. `status` evaluates again from the files and never trusts a stored report; it lists non-voice
+blockers and voice blockers separately (voices are deferred to an internal review).
 """
 
 import argparse
@@ -43,11 +50,15 @@ WIDTH, HEIGHT = 1920, 1080
 PREVIEW_WIDTH = 960
 WORKER, PRIORITY, BACKEND = "worker-03", -10, "thorvg"
 ID = re.compile(r"^[a-z][a-z0-9_]*$")
+HEX40, HEX64 = re.compile(r"[0-9a-f]{40}"), re.compile(r"[0-9a-f]{64}")
 CAST = {"milo", "juniper"}
 CREDITS_CUE = "credits_in"
-AAC_PAD = 2048  # the decoded AAC runs past the PCM by its priming frames: +768 (1.4E), +512 (1.5E), +416 (1.4E seek)
-STEMS = ("bus", "music", "dialogue", "effects", "ambience")
-STEM_BYTES = SAMPLES * 2 * 8  # one five-minute stereo float64 stem: 230.4 MB (upper bound per stem)
+AAC_PAD = 2048  # decoded AAC runs past the PCM by its priming frames: +768 (1.4E), +512 (1.5E), +416 (1.4E seek), +384 (r2)
+# A preview with --outputs stems returns the whole film's stems whatever its range (r2: wobble [2988, 3060)).
+STEM_FILES = {"stem-bus-float64.wav": SAMPLES * 2 * 8 + 88, **{f"stem-{n}.wav": SAMPLES * 2 * 4 + 88
+                                                               for n in ("ambience", "dialogue", "effects", "music")}}
+STEM_SET_BYTES = sum(STEM_FILES.values())  # 691.2 MB, measured on r2
+STEMS_FRAMES = 48  # the stems preview renders only this much picture
 MOVIE_BYTES_PER_PIXEL_FRAME = 16884326 / (960 * 540 * 7200)  # measured: 1.5E silent 960 master, 16.9 MB
 CLIP_KEYS = {"id", "project", "first", "end", "transition", "continuity"}
 SCORE_KEYS = ("fps", "sample_rate", "duration_s", "time_unit", "dialogue", "sounds", "mouth_overrides")
@@ -130,6 +141,10 @@ def cuts_of(story):
     return [s["start"] for s in story["shots"][1:]]
 
 
+def owner_of(story, frame):
+    return next(k for k, a, b in shots_of(story) if a <= frame < b)
+
+
 # ---------- stage ----------
 
 def film(story, project=None):
@@ -207,6 +222,46 @@ def score_problems(stage, story):
     return p
 
 
+def stage_refs(stage, story):
+    """{line id: dialogue ref} as the line's own shot project schedules it."""
+    out = {}
+    for ln in story.get("lines") or []:
+        item = read(Path(stage) / "projects" / f"{owner_of(story, ln['start'])}.json")
+        out[ln["id"]] = item.get("refs", {}).get(ln["id"])
+    return out
+
+
+def manifest_problems(story, stage, voices):
+    """D's manifest must describe exactly the story's lines (speaker, text, shot, range, samples) and name the refs
+    the stage schedules."""
+    if not voices:
+        return ["no voice manifest given (--voices)"]
+    try:
+        lines = read(Path(voices) / "voices" / "manifest.json")["lines"]
+        have = {ln["id"]: ln for ln in lines}
+    except (OSError, KeyError, TypeError, ValueError) as e:
+        return [f"voice manifest unreadable: {type(e).__name__}: {e}"]
+    p = []
+    if len(have) != len(lines):
+        p.append("voice manifest repeats a line id")
+    story_lines = {ln["id"]: ln for ln in story.get("lines") or []}
+    for extra in sorted(set(have) - set(story_lines)):
+        p.append(f"voice {extra}: not a story line")
+    refs = stage_refs(stage, story)
+    for i, ln in story_lines.items():
+        m = have.get(i)
+        if not m:
+            p.append(f"voice {i}: missing from the manifest")
+            continue
+        want = dict(speaker=ln["speaker"], text=ln["text"], shot=owner_of(story, ln["start"]), start=ln["start"],
+                    end=ln["end"], start_sample=ln["start"] * STEP, span_samples=(ln["end"] - ln["start"]) * STEP,
+                    ref=refs[i])
+        for k, v in want.items():
+            if m.get(k) != v:
+                p.append(f"voice {i}: {k} is {m.get(k)!r}, story and stage say {v!r}")
+    return p
+
+
 def placeholder_problems(stage, story, voices=None):
     """Silent placeholders fail closed: any dialogue ref, Library note or D manifest line that is not a real take."""
     p, seen = [], set()
@@ -226,12 +281,13 @@ def placeholder_problems(stage, story, voices=None):
             if name.endswith("_silent") or note.startswith("PLACEHOLDER"):
                 p.append(f"line {d['clip']} uses the silent placeholder {ref}")
     if voices:
-        lines = {ln["id"]: ln for ln in read(Path(voices) / "voices" / "manifest.json")["lines"]}
-        if set(lines) != {ln["id"] for ln in story.get("lines") or []}:
-            p.append("the voice manifest's lines differ from the story's")
-        for i, ln in lines.items():
+        try:
+            lines = read(Path(voices) / "voices" / "manifest.json")["lines"]
+        except (OSError, KeyError, TypeError, ValueError):
+            lines = []
+        for ln in lines:
             if ln.get("casting") in (None, "unassigned") or not ln.get("take") or "MISSING" in str(ln.get("status")):
-                p.append(f"voice {i}: {ln.get('status')} ({ln.get('casting')})")
+                p.append(f"voice {ln.get('id')}: {ln.get('status')} ({ln.get('casting')})")
     return p
 
 
@@ -251,11 +307,11 @@ def rights_problems(stage, files):
 # ---------- plan ----------
 
 def estimate(width, frames, shots=1, stems_sets=1):
-    """Disk in bytes. Raw RGBA frames the worker holds for one job, a rough H.264 movie scaled from the measured 960
-    master, and stems (five float64 stereo files per set, an upper bound)."""
+    """Disk in bytes: raw RGBA frames the worker holds for one job, a rough H.264 movie scaled from the measured 960
+    master, and stems (one measured full-length set per stems job)."""
     height = width * 9 // 16
     return dict(raw_frames=width * height * 4 * frames, movie=round(MOVIE_BYTES_PER_PIXEL_FRAME * width * height * frames),
-                stems=stems_sets * len(STEMS) * STEM_BYTES * frames // FRAMES, avoided_stems=(shots - 1) * len(STEMS) * STEM_BYTES)
+                stems=stems_sets * STEM_SET_BYTES, avoided_stems=(shots - 1) * STEM_SET_BYTES)
 
 
 def parts(story, width, budget):
@@ -287,13 +343,28 @@ def job(key, op, stage, project, frames, width, files, engine, thorvg, outputs=(
                 disk=estimate(width, frames[1] - frames[0], stems_sets=1 if outputs else 0))
 
 
+def final_settings(plan_item):
+    """Why the plan cannot make the final master even with perfect evidence."""
+    p = []
+    if plan_item.get("width") != WIDTH:
+        p.append(f"master width {plan_item.get('width')}, final needs {WIDTH}")
+    if not HEX64.fullmatch(str(plan_item.get("thorvg") or "")):
+        p.append("ThorVG identity not pinned (--thorvg)")
+    n = len([j for j in plan_item.get("jobs", []) if j["key"] == "master" or j["key"].startswith("master_")])
+    if n != 1:
+        p.append(f"master planned in {n} range parts: evidence only, never one deliverable movie")
+    return p
+
+
 def plan(story, stage, engine, thorvg=None, width=WIDTH, budget_gb=20.0, revise=(), film_name="film.json", voices=None):
     """Worker-only plan bound to the stage's bytes. Nothing runs here: the operator submits each command, serially."""
     bad = story_problems(story) + film_problems(story, stage, film_name) + score_problems(stage, story)
     if bad:
         raise ValueError("; ".join(bad))
-    if not re.fullmatch(r"[0-9a-f]{40}", engine or ""):
+    if not HEX40.fullmatch(engine or ""):
         raise ValueError("--engine must be the full 40-hex main head the worker will run")
+    if thorvg is not None and not HEX64.fullmatch(thorvg):
+        raise ValueError("--thorvg must be the 64-hex identity the worker advertises")
     shots = shots_of(story)
     unknown = set(revise) - {k for k, _, _ in shots}
     if unknown:
@@ -312,18 +383,19 @@ def plan(story, stage, engine, thorvg=None, width=WIDTH, budget_gb=20.0, revise=
     cut = min(cuts_of(story), key=lambda c: abs(c - FRAMES // 2))
     jobs.append(job("seek", "sequence", stage, film_name, (cut - 24, cut + 24), width, files, engine, thorvg,
                     note=f"seek across the cut at {cut}; must equal the master's frames"))
-    # Every shot project carries the identical full score, so one single-project job returns the only stems set.
-    # The credits card is the cheapest picture. A sequence with --outputs stems would return one set per shot.
-    jobs.append(job("stems", "preview", stage, "credits.json", (0, FRAMES), PREVIEW_WIDTH, inputs(stage, "credits.json"),
-                    engine, thorvg, outputs=("stems",), note="the one stems set; its score must equal the master's"))
+    # Every shot project carries the identical full score and a preview's stems are full length whatever its range,
+    # so one short preview of the credits card returns the only stems set. A sequence fetched with stems would
+    # return one full set per shot.
+    cin = story["cues"][CREDITS_CUE]
+    jobs.append(job("stems", "preview", stage, "credits.json", (cin, cin + STEMS_FRAMES), PREVIEW_WIDTH,
+                    inputs(stage, "credits.json"), engine, thorvg, outputs=("stems",),
+                    note="the one full-length stems set; its score must equal the master's"))
     master_disk = estimate(width, FRAMES, shots=len(shots))
-    blockers = placeholder_problems(stage, story, voices) + rights_problems(stage, files)
-    return dict(film_id=story["film_id"], worker=WORKER, backend=BACKEND, priority=PRIORITY, serial=True,
-                engine=engine, thorvg=thorvg, width=width, film=film_name, revise=sorted(revise),
-                final=width == WIDTH and not blockers, blockers=blockers, jobs=jobs,
+    item = dict(film_id=story["film_id"], worker=WORKER, backend=BACKEND, priority=PRIORITY, serial=True,
+                engine=engine, thorvg=thorvg, width=width, film=film_name, revise=sorted(revise), jobs=jobs,
                 disk=dict(master_raw_frames_gb=round(master_disk["raw_frames"] / 1e9, 1),
                           master_movie_gb_rough=round(master_disk["movie"] / 1e9, 2),
-                          one_stems_set_gb=round(len(STEMS) * STEM_BYTES / 1e9, 2),
+                          one_stems_set_gb=round(STEM_SET_BYTES / 1e9, 2),
                           stems_avoided_gb=round(master_disk["avoided_stems"] / 1e9, 1),
                           budget_gb=budget_gb, master_parts=[list(r) for r in ranges]),
                 preconditions=["farm idle", f"{WORKER} online advertising cartoon_{BACKEND}" + (f" {thorvg}" if thorvg else ""),
@@ -333,6 +405,9 @@ def plan(story, stage, engine, thorvg=None, width=WIDTH, budget_gb=20.0, revise=
                           "A lost lease or worker: the Farm retries once (--retries 1); never resubmit a queued job.",
                           "After any stop: `resume PLAN STAGE REMOTE` lists only jobs whose evidence is missing or stale.",
                           "A changed main or stage fails `resume`: re-plan, and never mix engine heads or stages in one master."])
+    item["final_settings"] = final_settings(item)
+    item["voice_blockers"] = placeholder_problems(stage, story, voices)
+    return item
 
 
 # ---------- lock ----------
@@ -382,22 +457,45 @@ def lock_problems(story, locks, stage=None):
     return p
 
 
-# ---------- evidence binding and recovery ----------
+# ---------- evidence ----------
+
+def view(rec, op):
+    """One shape for both receipts. A sequence receipt has plan/settings, cartoon, mp4_sha256, samples and per-clip
+    sources (frames.json beside it). A preview receipt has settings, engine.build_sha256 (the renderer identity),
+    mp4.sha256, project.sha256 and top-level onsets, stems and score_pcm_sha256 (no frames.json, no sources).
+    Raises KeyError or TypeError on a receipt of the wrong shape."""
+    if op == "sequence":
+        pl = rec["plan"]
+        return dict(frames=pl["frames"], width=pl["settings"]["width"], height=pl["settings"]["height"],
+                    identity=rec["cartoon"], engine=rec["engine"]["head"], mp4=rec["mp4_sha256"], samples=rec["samples"],
+                    samples_range=pl["samples_range"], sources=rec["sources"], clips=pl["edit"]["clips"],
+                    frames_sha256=rec["frames_sha256"], range_pcm=rec["range_pcm_sha256"], decoded=rec["decoded"])
+    st = rec["settings"]
+    a, b = st["samples_range"]
+    name = rec["project"]["name"]
+    return dict(frames=st["frames"], width=st["width"], height=st["height"], identity=rec["engine"]["build_sha256"],
+                engine=rec["engine"]["head"], mp4=rec["mp4"]["sha256"], samples=b - a, samples_range=[a, b],
+                sources={name[:-5]: dict(onsets=rec["onsets"], stems=rec["stems"], score_pcm_sha256=rec["score_pcm_sha256"])},
+                clips=None, project=dict(name=name, sha256=rec["project"]["sha256"]), range_pcm=rec["range_pcm_sha256"],
+                decoded=rec["decoded"])
+
 
 def binding_problems(j, d):
     """Why fetched evidence in D is not the result of planned job J. Empty means it is. Never raises on bad files."""
     try:
         return _binding(j, Path(d))
-    except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+    except (ValueError, KeyError, TypeError, AttributeError, IndexError, OSError) as e:
         return [f"{j['key']}: unreadable evidence ({type(e).__name__}: {e})"]
 
 
 def _binding(j, d):
-    need = ["farm.json", "attempt.json", "receipt.json", "frames.json", "movie.mp4"]
+    seq = j["operation"] == "sequence"
+    need = ["farm.json", "attempt.json", "receipt.json", "movie.mp4"] + (["frames.json"] if seq else [])
     missing = [n for n in need if not (d / n).exists()]
     if missing:
         return [f"{j['key']}: not fetched ({', '.join(missing)})"]
     farm, att, rec = read(d / "farm.json"), read(d / "attempt.json"), read(d / "receipt.json")
+    v = view(rec, j["operation"])
     p, key = [], j["key"]
     if farm.get("files") != j["files"]:
         diff = sorted(k for k in set(farm.get("files", {})) | set(j["files"]) if farm.get("files", {}).get(k) != j["files"].get(k))
@@ -406,20 +504,34 @@ def _binding(j, d):
                     ("frames", j["frames"]), ("width", j["width"]), ("worker", WORKER), ("outputs", j["outputs"])):
         if farm.get(k) != want:
             p.append(f"{key}: farm {k} is {farm.get(k)!r}, planned {want!r}")
-    ident = rec.get("cartoon")
     cart = farm.get("cartoon", {})
-    if not (cart.get("backend") == rec.get("cartoon_backend") == BACKEND and cart.get("identity") == ident
-            and att.get("cartoon") == dict(backend=BACKEND, identity=ident) and (j["thorvg"] in (None, ident))):
-        p.append(f"{key}: renderer identity differs (farm {cart.get('identity')}, receipt {ident}, planned {j['thorvg']})")
-    if att.get("worker") != WORKER or rec.get("engine", {}).get("head") != j["engine"]:
-        p.append(f"{key}: attempt worker {att.get('worker')} or receipt engine {rec.get('engine', {}).get('head')} differs")
-    pl = rec.get("plan", {})
-    if pl.get("frames") != j["frames"] or pl.get("settings", {}).get("width") != j["width"]:
-        p.append(f"{key}: receipt range {pl.get('frames')} or width {pl.get('settings', {}).get('width')} differs")
-    if sha(d / "frames.json") != rec.get("frames_sha256") or sha(d / "movie.mp4") != rec.get("mp4_sha256"):
-        p.append(f"{key}: frames.json or movie.mp4 does not match its receipt")
-    if ("stems" in j["outputs"]) != (d / "stems").is_dir():
-        p.append(f"{key}: stems {'missing' if 'stems' in j['outputs'] else 'fetched but not planned'}")
+    if not (cart.get("backend") == rec.get("cartoon_backend") == BACKEND and cart.get("identity") == v["identity"]
+            and att.get("cartoon") == dict(backend=BACKEND, identity=v["identity"]) and j["thorvg"] in (None, v["identity"])):
+        p.append(f"{key}: renderer identity differs (farm {cart.get('identity')}, receipt {v['identity']}, planned {j['thorvg']})")
+    if att.get("worker") != WORKER or v["engine"] != j["engine"]:
+        p.append(f"{key}: attempt worker {att.get('worker')} or receipt engine {v['engine']} differs")
+    n = j["frames"][1] - j["frames"][0]
+    h = j["width"] * 9 // 16
+    if v["frames"] != j["frames"] or v["width"] != j["width"] or v["height"] != h:
+        p.append(f"{key}: receipt range {v['frames']} or size {v['width']}x{v['height']} differs")
+    if v["samples"] != n * STEP or v["samples_range"] != [j["frames"][0] * STEP, j["frames"][1] * STEP]:
+        p.append(f"{key}: receipt samples {v['samples']} {v['samples_range']} do not match the range")
+    dec = v["decoded"]
+    if dec["video"][1:4] != [j["width"], h, n] or dec["failures"] or dec["audio"][1:3] != [2, RATE] \
+            or not 0 <= dec["audio"][3] - n * STEP < AAC_PAD:
+        p.append(f"{key}: decoded movie {dec['video']} {dec['audio']} failures {dec['failures']}")
+    if sha(d / "movie.mp4") != v["mp4"]:
+        p.append(f"{key}: movie.mp4 does not match its receipt")
+    if seq and sha(d / "frames.json") != v["frames_sha256"]:
+        p.append(f"{key}: frames.json does not match its receipt")
+    if not seq and v["project"]["sha256"] != j["files"].get(f"project/{j['project']}"):
+        p.append(f"{key}: preview project bytes differ from the plan")
+    if "stems" in j["outputs"]:
+        sizes = {f.name: f.stat().st_size for f in (d / "stems").glob("*.wav")} if (d / "stems").is_dir() else {}
+        if sizes != STEM_FILES:
+            p.append(f"{key}: stems are not one full-length set ({sorted(sizes)})")
+    elif (d / "stems").exists():
+        p.append(f"{key}: stems fetched but not planned")
     return p
 
 
@@ -505,73 +617,105 @@ REQUIRED = dict(
     package=("title", "runtime_frames", "fps", "resolution", "synopsis", "copyright_line", "master_sha256", "engine_head",
              "renderer_identity"))
 REQUIRED_KEY = dict(checklist="id", approvals="id", cast_rights="role", rights="asset")
+DONE = dict(checklist=("state", "done", "evidence"), approvals=("state", "approved", "by"),
+            cast_rights=("state", "cleared", "evidence"), rights=("state", "cleared", "evidence"))
+
+
+def text(v):
+    return isinstance(v, str) and v.strip() != "" and not v.startswith("TBD")
 
 
 def release_problems(release, story):
-    """Rights, privacy, credits and checklist items that are not yet done. Never fills anything in. The required
-    sections and entries are named here, so leaving one out of release.json, or emptying it, never clears its gate."""
+    """Rights, privacy, credits, approvals and checklist items that are not yet done. Never fills anything in and
+    never raises: a malformed field is a problem. The required sections and entries are named here, so leaving one
+    out of release.json, emptying it, or giving it the wrong type never clears its gate."""
+    if not isinstance(release, dict):
+        return ["release.json is not an object"]
     p = []
     for section, names in REQUIRED.items():
         have = release.get(section)
-        if not have:
+        kind = dict if section in ("privacy", "package") else list
+        if not have or not isinstance(have, kind):
             p.append(f"{section}: missing or empty")
             continue
-        keys = set(have) if isinstance(have, dict) else {i.get(REQUIRED_KEY[section]) for i in have}
+        if kind is dict:
+            for n in names:
+                if n not in have:
+                    p.append(f"{section} {n}: missing")
+                elif section == "privacy" and have[n] is not True:
+                    p.append(f"privacy {n}: not confirmed")
+                elif section == "package" and not (text(have[n]) or isinstance(have[n], int)):
+                    p.append(f"package {n} is not filled in")
+            continue
+        field, (state, ok_state, proof) = REQUIRED_KEY[section], DONE[section]
+        items = [i for i in have if isinstance(i, dict)]
+        if len(items) != len(have):
+            p.append(f"{section}: malformed entries")
+        byname = {i.get(field): i for i in items}
+        label = {"cast_rights": "cast rights"}.get(section, section)
         for n in names:
-            if n not in keys:
+            i = byname.get(n)
+            if i is None:
                 p.append(f"{section} {n}: missing")
-    for item in release.get("checklist", []):
-        if item.get("state") != "done" or not item.get("evidence"):
-            p.append(f"checklist {item['id']}: {item.get('state', 'open')}")
-    for r in release.get("rights", []):
-        if r.get("state") != "cleared" or not r.get("evidence"):
-            p.append(f"rights {r['asset']}: {r.get('state', 'open')}")
-    for c in release.get("cast_rights", []):
-        if c.get("state") != "cleared" or not c.get("evidence"):
-            p.append(f"cast rights {c['role']}: {c.get('state', 'open')}")
-    for a in release.get("approvals", []):
-        if a.get("state") != "approved" or not a.get("by"):
-            p.append(f"approval {a['id']}: {a.get('state', 'open')}")
-    for k, v in release.get("privacy", {}).items():
-        if v is not True:
-            p.append(f"privacy {k}: not confirmed")
-    credits = release.get("credits", {})
+            elif i.get(state) != ok_state or not text(i.get(proof)):
+                p.append(f"{label} {n}: {i.get(state, 'open')}")
+    credits = release.get("credits")
+    if not isinstance(credits, dict):
+        return p + ["credits: missing or empty"]
     start = (story.get("cues") or {}).get(credits.get("cue", CREDITS_CUE))
-    if start is None:
+    if not isinstance(start, int):
         p.append(f"story has no '{credits.get('cue', CREDITS_CUE)}' cue for the credits")
-    elif not 0 < start < FRAMES or FRAMES - start < credits.get("min_frames", 0):
+    elif not 0 < start < FRAMES or FRAMES - start < (credits.get("min_frames") if isinstance(credits.get("min_frames"), int) else 0):
         p.append(f"credits start at {start}, leaving under {credits.get('min_frames')} frames")
     on_screen = {c.get("id") for c in story.get("credits") or []}
-    for cid in credits.get("story_ids", []):
-        if cid not in on_screen:
-            p.append(f"credit card {cid} is not in story credits")
-    if not credits.get("entries"):
+    ids = credits.get("story_ids")
+    if not isinstance(ids, list) or not ids:
+        p.append("credits story_ids: missing or empty")
+    else:
+        p += [f"credit card {c} is not in story credits" for c in ids if c not in on_screen]
+    entries = credits.get("entries")
+    if not isinstance(entries, list) or not entries:
         p.append("credits: missing or empty")
-    for e in credits.get("entries", []):
-        if not e.get("name") or e["name"].startswith("TBD") or not e.get("consent"):
-            p.append(f"credit {e.get('role')} has no confirmed, consented name")
-    for k, v in release.get("package", {}).items():
-        if v in (None, "", "TBD") or (isinstance(v, str) and v.startswith("TBD")):
-            p.append(f"package {k} is not filled in")
+    else:
+        for e in entries:
+            if not isinstance(e, dict):
+                p.append("credits: malformed entry")
+            elif not text(e.get("name")) or e.get("consent") is not True:
+                p.append(f"credit {e.get('role')} has no confirmed, consented name")
+    return p
+
+
+def package_problems(release, engine, thorvg, movies):
+    """The release package and the final_master approval must name exactly the checked master: one movie, its
+    engine and its renderer."""
+    if len(movies) != 1:
+        return [f"the master is {len(movies)} range parts, not one deliverable movie"]
+    pkg = release.get("package") if isinstance(release, dict) else None
+    pkg = pkg if isinstance(pkg, dict) else {}
+    p = [f"package {k} is {pkg.get(k)!r}, the checked master has {v!r}"
+         for k, v in dict(engine_head=engine, renderer_identity=thorvg, master_sha256=movies[0]).items() if pkg.get(k) != v]
+    approvals = release.get("approvals") if isinstance(release, dict) else None
+    final = next((a for a in approvals if isinstance(a, dict) and a.get("id") == "final_master"), None) \
+        if isinstance(approvals, list) else None
+    if not final or final.get("master_sha256") != movies[0]:
+        p.append("the final_master approval does not name this master's movie")
     return p
 
 
 # ---------- check (fetched evidence only) ----------
 
 def onset_problems(story, sources):
-    """Per story line, from every source's observations of its dialogue instance `line_<n>_<line id>`:
-    - one instance, observed identically by every source that carries the shared bus;
-    - scheduling: the owning shot's own observation is scheduled at exactly start * 2000;
-    - audibility: an onset is present (null, i.e. silence, always fails) and inside [start, end) * 2000.
-    Returns (problems, leads), leads being onset - scheduled per line (the first sample >= 1e-4 of the take,
-    preview.score), reported apart from scheduling."""
-    p, leads = [], {}
-    owner = {}
+    """Per story line, from every source's observations of its dialogue instance `line_<n>_<line id>`.
+    Returns (scheduling, audibility, leads):
+    - scheduling: one instance, observed identically by every source that carries the shared bus, and the owning
+      shot's own observation scheduled at exactly start * 2000;
+    - audibility: an onset is present (null, i.e. silence, always fails) and inside [start, end) * 2000;
+    - leads: onset - scheduled per audible line (the first sample >= 1e-4 of the take, director/preview.py score)."""
+    sched, aud, leads = [], [], {}
     for ln in story.get("lines") or []:
-        owner[ln["id"]] = next(k for k, a, b in shots_of(story) if a <= ln["start"] < b)
-    for ln in story.get("lines") or []:
+        own_shot = owner_of(story, ln["start"])
         pat = re.compile(rf"line_\d+_{re.escape(ln['id'])}")
-        seen = {}  # source -> [observations]
+        seen = {}
         for src, s in sources.items():
             for o in s.get("onsets", []):
                 if pat.fullmatch(o.get("instance", "")):
@@ -579,44 +723,54 @@ def onset_problems(story, sources):
         obs = [o for os_ in seen.values() for o in os_]
         names = {o["instance"] for o in obs}
         if len(names) != 1 or any(len(v) != 1 for v in seen.values()):
-            p.append(f"{ln['id']}: {len(names)} instances, {len(obs)} observations")
+            sched.append(f"{ln['id']}: {len(names)} instances, {len(obs)} observations")
             continue
         if len({json.dumps(o, sort_keys=True) for o in obs}) != 1:
-            p.append(f"{ln['id']}: sources disagree about the shared bus")
+            sched.append(f"{ln['id']}: sources disagree about the shared bus")
             continue
-        own = seen.get(owner[ln["id"]])
+        own = seen.get(own_shot)
         if not own:
-            p.append(f"{ln['id']}: the owning shot {owner[ln['id']]} does not observe it")
+            sched.append(f"{ln['id']}: the owning shot {own_shot} does not observe it")
             continue
         o = own[0]
         if o.get("scheduled_sample") != ln["start"] * STEP:
-            p.append(f"{ln['id']}: scheduled at {o.get('scheduled_sample')}, story says {ln['start'] * STEP}")
+            sched.append(f"{ln['id']}: scheduled at {o.get('scheduled_sample')}, story says {ln['start'] * STEP}")
         on = o.get("onset_sample")
         if on is None:
-            p.append(f"{ln['id']}: silent (no onset)")
+            aud.append(f"{ln['id']}: silent (no onset)")
         elif not ln["start"] * STEP <= on < ln["end"] * STEP:
-            p.append(f"{ln['id']}: onset {on} outside [{ln['start'] * STEP}, {ln['end'] * STEP})")
+            aud.append(f"{ln['id']}: onset {on} outside [{ln['start'] * STEP}, {ln['end'] * STEP})")
         else:
             leads[ln["id"]] = on - o["scheduled_sample"]
-    return p, leads
+    return sched, aud, leads
 
 
-def package_problems(release, engine, thorvg, movies):
-    """The release package must name exactly the checked master: engine, renderer and movie hash(es)."""
-    pkg = release.get("package", {})
-    want = dict(engine_head=engine, renderer_identity=thorvg, master_sha256=movies[0] if len(movies) == 1 else movies)
-    return [f"package {k} is {pkg.get(k)!r}, the checked master has {v!r}" for k, v in want.items() if pkg.get(k) != v]
+def bus_problems(sources):
+    """Every source of the shared bus must report one score, one stems map and the same observations of every sound."""
+    p = []
+    for name, key in (("score", lambda s: s["score_pcm_sha256"]), ("stems", lambda s: json.dumps(s["stems"], sort_keys=True)),
+                      ("observations", lambda s: digest(sorted(s["onsets"], key=lambda o: o["instance"])))):
+        vals = {}
+        for k, s in sources.items():
+            vals.setdefault(key(s), []).append(k)
+        if len(vals) != 1:
+            p.append(f"{len(vals)} different {name}: " + "; ".join(",".join(v[:3]) for v in vals.values()))
+    return p
 
 
-def check(story, stage, scratch, plan_item, release, voices=None):
-    """Validate fetched evidence against the plan and the stage. Writes SCRATCH/report.json; 1 on any failure."""
+def voice_release(problem):
+    return problem.startswith(("cast rights", "credit Voice", "rights dialogue")) or problem.startswith("dialogue/")
+
+
+def evaluate(story, stage, scratch, plan_item, release, voices=None):
+    """Every check, from the files as they are now. Pure: writes nothing. Each row says whether it concerns voices
+    (deferred to an internal review) or everything else."""
     scratch, stage = Path(scratch), Path(stage)
     remote = scratch / "remote"
-    checks = []
+    rows = []
 
-    def ok(name, cond, detail=None):
-        checks.append(dict(check=name, ok=bool(cond), detail=detail))
-        print("PASS" if cond else "FAIL", name, "" if detail is None else json.dumps(detail)[:300])
+    def ok(name, cond, detail=None, voice=False):
+        rows.append(dict(check=name, ok=bool(cond), voice=voice, detail=detail))
 
     sp = story_problems(story)
     ok("story contract: 24 fps, 7200 frames, 48 kHz, contiguous shots, credits from credits_in", not sp, sp[:8])
@@ -626,12 +780,15 @@ def check(story, stage, scratch, plan_item, release, voices=None):
     ok("score: every shot project carries the identical full-length score", not sc, sc[:4])
     pp = plan_problems(plan_item, stage)
     ok("plan: still bound to the stage's bytes", not pp, pp[:4])
-    ok(f"plan: final ({plan_item['width']} wide, no stage blockers)", plan_item["final"], plan_item["blockers"][:6])
+    fs = final_settings(plan_item)
+    ok(f"plan: final settings ({WIDTH} wide, pinned ThorVG, one master movie)", not fs, fs)
     locks = scratch / "locks.json"
     lp = lock_problems(story, read(locks) if locks.exists() else None, stage)
     ok("locks: every shot locked on its story range and unchanged since", not lp, lp[:8])
+    mp = manifest_problems(story, stage, voices) if not sp else ["story unusable"]
+    ok("voice manifest: every story line, speaker, text, shot, range and stage ref", not mp, mp[:6], voice=True)
     ph = placeholder_problems(stage, story, voices)
-    ok("voices: no silent placeholders; every line cast with a selected take", not ph, ph[:6])
+    ok("voices: no silent placeholders; every line cast with a selected take", not ph, ph[:6], voice=True)
     jobs = {j["key"]: j for j in plan_item["jobs"]}
     masters = [j for k, j in jobs.items() if k == "master" or k.startswith("master_")]
     used = masters + [jobs[k] for k in ("seek", "stems") if k in jobs]
@@ -643,123 +800,115 @@ def check(story, stage, scratch, plan_item, release, voices=None):
     if not bind:
         try:
             for j in used:
-                for n in ("farm.json", "attempt.json", "receipt.json", "frames.json", "movie.mp4"):
-                    evidence[f"remote/{j['key']}/{n}"] = sha(remote / j["key"] / n)
-            recs = [read(remote / j["key"] / "receipt.json") for j in masters]
+                for f in sorted((remote / j["key"]).rglob("*")):
+                    if f.is_file() and f.suffix != ".wav":
+                        evidence[str(f.relative_to(scratch))] = sha(f)
+            views = [view(read(remote / j["key"] / "receipt.json"), "sequence") for j in masters]
             frames = [h for j in masters for h in read(remote / j["key"] / "frames.json")]
             ranges = [tuple(j["frames"]) for j in masters]
-            ok(f"picture: {FRAMES} frames over contiguous ranges {ranges}, {plan_item['width']} wide, decoded cleanly",
-               len(frames) == FRAMES and ranges[0][0] == 0 and ranges[-1][1] == FRAMES
-               and all(x[1] == y[0] for x, y in zip(ranges, ranges[1:]))
-               and all(r["decoded"]["video"][1:4] == [j["width"], j["width"] * 9 // 16, j["frames"][1] - j["frames"][0]]
-                       and not r["decoded"]["failures"] for r, j in zip(recs, masters)))
-            ok(f"sound: {SAMPLES} samples per channel in all, stereo 48 kHz, AAC padding under {AAC_PAD}",
-               sum(r["samples"] for r in recs) == SAMPLES
-               and all(r["samples"] == (j["frames"][1] - j["frames"][0]) * STEP and r["decoded"]["audio"][1:3] == [2, RATE]
-                       and 0 <= r["decoded"]["audio"][3] - r["samples"] < AAC_PAD for r, j in zip(recs, masters)),
-               [r["decoded"]["audio"] for r in recs])
-            clips = recs[0]["plan"]["edit"]["clips"]
+            ok(f"picture and sound: {FRAMES} frames and {SAMPLES} samples per channel over contiguous ranges {ranges}",
+               len(frames) == FRAMES and sum(v["samples"] for v in views) == SAMPLES and ranges[0][0] == 0
+               and ranges[-1][1] == FRAMES and all(x[1] == y[0] for x, y in zip(ranges, ranges[1:])))
+            clips = views[0]["clips"]
             ok("shot coverage: the edit's clips are the story's shots, in order, on their absolute source frames",
                [[c["id"], c["start"], c["stop"], c["first"], c["end"]] for c in clips] == [[k, a, b, a, b] for k, a, b in shots_of(story)]
-               and all(r["plan"]["edit"]["clips"] == clips for r in recs))
-            for r in recs:  # a range part lists every clip; they must agree with the other parts
-                for k, src in r["sources"].items():
-                    if k in identity.setdefault("sources", {}) and {x: y for x, y in identity["sources"][k].items() if x not in ("frames", "rgba_sha256")} \
-                            != {x: y for x, y in src.items() if x not in ("frames", "rgba_sha256")}:
+               and all(v["clips"] == clips for v in views))
+            srcs = {}
+            for v in views:  # every part lists every clip; drop the per-part picture fields and require agreement
+                for k, s in v["sources"].items():
+                    s = {x: y for x, y in s.items() if x not in ("frames", "rgba_sha256")}
+                    if srcs.setdefault(k, s) != s:
                         raise ValueError(f"master parts disagree about source {k}")
-                    identity["sources"].setdefault(k, src)
-            srcs = identity.pop("sources")
-            bad, leads = onset_problems(story, srcs)
-            ok("A/V timing: each line scheduled at its story start by its own shot, audible inside its range, the same on "
-               "every source (silence fails)", not bad, dict(problems=bad[:6], lead_samples=leads))
-            scores = {s["score_pcm_sha256"] for s in srcs.values()}
-            stems = {json.dumps(s["stems"], sort_keys=True) for s in srcs.values()}
-            st = read(remote / "stems" / "receipt.json")
-            st_src = list(st["sources"].values())
-            ok("shared bus: every shot carries one score and one stems set; the full master's PCM is that score",
-               len(scores) == 1 and len(stems) == 1 and (len(masters) > 1 or recs[0]["range_pcm_sha256"] in scores),
-               dict(scores=len(scores), stems=len(stems)))
-            ok("stems: the single-project stems job carries the master's score and stems, fetched once",
-               bool(st_src) and {s["score_pcm_sha256"] for s in st_src} == scores
-               and {json.dumps(s["stems"], sort_keys=True) for s in st_src} == stems and st["samples"] == SAMPLES)
+            sched, aud, leads = onset_problems(story, srcs)
+            ok("A/V scheduling: each line one instance, the same on every source, scheduled at its story start by its own shot",
+               not sched, sched[:6])
+            ok("A/V audibility: each line sounds inside its range (silence fails)", not aud,
+               dict(problems=aud[:6], silent=len(aud), lead_samples=leads), voice=True)
+            bp = bus_problems(srcs)
+            score = next(iter(srcs.values()))["score_pcm_sha256"]
+            ok("shared bus: every source reports one score, one stems map and identical observations; a whole master's "
+               "PCM is that score", not bp and (len(views) > 1 or views[0]["range_pcm"] == score), bp)
+            st = view(read(remote / "stems" / "receipt.json"), "preview")
+            sv = next(iter(st["sources"].values()))
+            ok("stems: the single-project stems preview carries the master's score, stems and observations",
+               sv["score_pcm_sha256"] == score and sv["stems"] == next(iter(srcs.values()))["stems"]
+               and not bus_problems({"master": next(iter(srcs.values())), "stems": sv}))
             sk = jobs["seek"]
             x, y = sk["frames"]
             ok(f"seek [{x}, {y}) across a cut equals the master's frames",
-               any(x < c < y for c in cuts_of(story)) and read(remote / "seek" / "frames.json") == frames[x:y]
-               and read(remote / "seek" / "receipt.json")["samples"] == (y - x) * STEP)
-            identity = dict(engine=recs[0]["engine"]["head"], thorvg=recs[0]["cartoon"],
-                            movies=[r["mp4_sha256"] for r in recs])
+               any(x < c < y for c in cuts_of(story)) and read(remote / "seek" / "frames.json") == frames[x:y])
+            identity = dict(engine=views[0]["engine"], thorvg=views[0]["identity"], movies=[v["mp4"] for v in views])
             pk = package_problems(release, **identity)
-            ok("package: the release metadata names this master's movie, engine and renderer", not pk, pk)
-        except (KeyError, TypeError, ValueError, IndexError, OSError) as e:
+            ok("package: the release metadata and final approval name this one master's movie, engine and renderer",
+               not pk, pk)
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError, StopIteration, OSError) as e:
             ok("evidence: readable and complete", False, f"{type(e).__name__}: {e}")
     caps = [stage / "delivery" / f"paper_boat.{x}" for x in ("srt", "vtt")]
     if all(c.exists() for c in caps):
-        rows = [parse_captions(c.read_text(encoding="utf-8")) for c in caps]
-        cp = caption_problems(story, rows[0])
-        ok("captions: SRT and WebVTT agree, ordered, on the clock and timed to every line", rows[0] == rows[1] and not cp, cp[:8])
+        crows = [parse_captions(c.read_text(encoding="utf-8")) for c in caps]
+        cp = caption_problems(story, crows[0])
+        ok("captions: SRT and WebVTT agree, ordered, on the clock and timed to every line", crows[0] == crows[1] and not cp, cp[:8])
     else:
         ok("captions: SRT and WebVTT present", False, [str(c) for c in caps if not c.exists()])
-    files = inputs(stage, plan_item["film"]) if not fp else {}
+    try:
+        files = inputs(stage, plan_item["film"]) if not fp else {}
+    except (ValueError, OSError, KeyError) as e:
+        files = {}
+        ok("inputs: the stage's Library matches its pins", False, str(e))
     rp = rights_problems(stage, files) + release_problems(release, story)
-    ok("rights, credits, privacy, approvals and release checklist complete", not rp, rp[:12])
+    nv = [x for x in rp if not voice_release(x)]
+    ok("release: non-voice rights, credits, privacy, approvals and checklist complete", not nv, nv[:12])
+    vr = [x for x in rp if voice_release(x)]
+    ok("release: voice rights, cast clearance and voice credits complete", not vr, vr[:8], voice=True)
     for c in caps + [locks]:
         if c.exists():
             evidence[str(c.resolve())] = sha(c)
-    failures = sum(not c["ok"] for c in checks)
-    write(scratch / "report.json", dict(
-        film_id=story.get("film_id"), story_sha256=digest(story), plan_sha256=digest(plan_item),
-        inputs_sha256=files and digest(files), release_sha256=digest(release), identity=identity, evidence=evidence,
-        width=plan_item["width"], checks=checks, failures=failures, deliverable=failures == 0))
-    print(f"{len(checks) - failures} passed, {failures} failed")
-    return 1 if failures else 0
+    failures = sum(not r["ok"] for r in rows)
+    return dict(film_id=story.get("film_id"), story_sha256=digest(story), plan_sha256=digest(plan_item),
+                inputs_sha256=files and digest(files), release_sha256=digest(release), identity=identity,
+                evidence=evidence, width=plan_item["width"], checks=rows, failures=failures,
+                nonvoice_ready=all(r["ok"] for r in rows if not r["voice"]), deliverable=failures == 0)
+
+
+def check(story, stage, scratch, plan_item, release, voices=None):
+    """Evaluate fetched evidence and write SCRATCH/report.json. 0 only when deliverable."""
+    report = evaluate(story, stage, scratch, plan_item, release, voices)
+    for r in report["checks"]:
+        print("PASS" if r["ok"] else "FAIL", "[voice]" if r["voice"] else "", r["check"],
+              "" if r["detail"] in (None, []) else json.dumps(r["detail"])[:300])
+    write(Path(scratch) / "report.json", report)
+    print(f"{len(report['checks']) - report['failures']} passed, {report['failures']} failed; "
+          f"non-voice ready: {report['nonvoice_ready']}; deliverable: {report['deliverable']}")
+    return 0 if report["deliverable"] else 1
 
 
 # ---------- status ----------
 
-def status(story, stage, release, report=None, voices=None, film_name="film.json"):
-    """Blockers, in order. The film is deliverable only when this list is empty."""
-    blockers = [f"story: {p}" for p in story_problems(story)]
-    blockers += [f"film: {p}" for p in film_problems(story, stage, film_name)]
-    blockers += [f"score: {p}" for p in score_problems(stage, story)]
-    blockers += [f"voices: {p}" for p in placeholder_problems(stage, story, voices)]
+def status(story, stage, release, plan_item=None, report=None, voices=None, film_name="film.json"):
+    """Blockers as `nonvoice: …` and `voice: …` lines. Without a plan and a report, the stage and release blockers.
+    With them, a fresh evaluation of the report's scratch: a stored report counts only if it equals that evaluation,
+    so a forged, stale or rebound report never passes."""
+    if plan_item is None or report is None or not Path(report).exists():
+        out = [f"nonvoice: {p}" for p in story_problems(story) + film_problems(story, stage, film_name) + score_problems(stage, story)]
+        try:
+            files = inputs(stage, film_name)
+        except (ValueError, OSError, KeyError) as e:
+            files = {}
+            out.append(f"nonvoice: inputs: {e}")
+        rp = rights_problems(stage, files) + release_problems(release, story)
+        out += [f"{'voice' if voice_release(p) else 'nonvoice'}: {p}" for p in rp]
+        out += [f"voice: {p}" for p in placeholder_problems(stage, story, voices)]
+        out.append("nonvoice: evidence: no plan or report (plan, run on the Farm, fetch, then `check`)")
+        return out
+    fresh = evaluate(story, stage, Path(report).parent, plan_item, release, voices)
+    out = [f"{'voice' if r['voice'] else 'nonvoice'}: {r['check']}" for r in fresh["checks"] if not r["ok"]]
     try:
-        blockers += [f"rights: {p}" for p in rights_problems(stage, inputs(stage, film_name))]
-    except (ValueError, OSError, KeyError) as e:
-        blockers.append(f"inputs: {e}")
-    blockers += [f"release: {p}" for p in release_problems(release, story)]
-    blockers += [f"evidence: {p}" for p in report_problems(story, stage, release, report, film_name)]
-    return blockers
-
-
-def report_problems(story, stage, release, report, film_name="film.json"):
-    """A passing report counts only while it is about this story, this stage and this release, and every file it
-    checked still has the bytes it checked."""
-    if report is None or not Path(report).exists():
-        return ["no fetched master report (run the plan on the Farm, fetch, then `check`)"]
-    r, root = read(report), Path(report).parent
-    p = []
-    if not r.get("deliverable") or r.get("failures") != 0 or not r.get("checks") or not all(c.get("ok") for c in r["checks"]):
-        p.append(f"{r.get('failures')} failing checks in {report}")
-    if r.get("film_id") != story.get("film_id") or r.get("story_sha256") != digest(story):
-        p.append("the report is about another film or story version")
-    try:
-        if r.get("inputs_sha256") != digest(inputs(stage, film_name)):
-            p.append("the stage changed since the report")
-    except (ValueError, OSError, KeyError) as e:
-        p.append(f"stage inputs: {e}")
-    if not r.get("evidence"):
-        p.append("the report binds no evidence")
-    for path, h in (r.get("evidence") or {}).items():
-        f = Path(path) if Path(path).is_absolute() else root / path
-        if not f.exists() or sha(f) != h:
-            p.append(f"{path} changed since the report")
-    ident = r.get("identity") or {}
-    if not ident:
-        p.append("the report names no master identity")
-    else:
-        p += package_problems(release, **ident)
-    return p
+        stored = read(report)
+    except (OSError, ValueError) as e:
+        stored = str(e)
+    if stored != fresh:
+        out.append("nonvoice: evidence: the stored report is not this evaluation (forged, stale or rebound)")
+    return out
 
 
 def main(argv=None):
@@ -784,15 +933,18 @@ def main(argv=None):
             s = read(story)
             p = story_problems(s) + film_problems(s, stage, a.film) + score_problems(stage, s)
             files = inputs(stage, a.film) if not p else {}
-            blockers = placeholder_problems(stage, s, a.voices) + rights_problems(stage, files)
-            print(json.dumps(dict(problems=p, blockers=blockers, inputs=len(files),
-                                  inputs_sha256=files and digest(files)), indent=1))
+            voice = placeholder_problems(stage, s, a.voices) + manifest_problems(s, stage, a.voices)
+            rights = rights_problems(stage, files)
+            print(json.dumps(dict(problems=p, voice_blockers=voice + [r for r in rights if voice_release(r)],
+                                  nonvoice_blockers=[r for r in rights if not voice_release(r)],
+                                  inputs=len(files), inputs_sha256=files and digest(files)), indent=1))
             return 1 if p else 0
         if a.command == "plan":
             story, stage, out = a.args
             item = plan(read(story), stage, a.engine, a.thorvg, a.width, a.budget_gb, a.revise, a.film, a.voices)
             write(out, item)
-            print(f"plan written to {out}: {len(item['jobs'])} jobs, final={item['final']}; nothing submitted")
+            print(f"plan written to {out}: {len(item['jobs'])} jobs; final settings problems {item['final_settings']}; "
+                  f"{len(item['voice_blockers'])} voice blockers; nothing submitted")
             print(json.dumps(item["disk"]))
         elif a.command == "lock":
             story, stage, locks, shot = a.args
@@ -803,11 +955,17 @@ def main(argv=None):
                 print(f"{j['key']}: {why}\n  {j['command']}\n  {j['fetch']}")
         elif a.command == "check":
             story, stage, scratch = a.args
+            if not a.plan:
+                raise ValueError("check needs --plan")
             return check(read(story), stage, scratch, read(a.plan), read(a.release), a.voices)
         elif a.command == "status":
             story, stage = a.args
-            blockers = status(read(story), stage, read(a.release), a.report, a.voices, a.film)
-            print("BLOCKED" if blockers else "READY FOR REVIEW", *blockers, sep="\n  ")
+            blockers = status(read(story), stage, read(a.release), read(a.plan) if a.plan else None, a.report, a.voices, a.film)
+            nonvoice = [b for b in blockers if b.startswith("nonvoice:")]
+            print("BLOCKED" if blockers else "READY FOR REVIEW")
+            print(f"non-voice: {'ready' if not nonvoice else f'{len(nonvoice)} blockers'}", *nonvoice, sep="\n  ")
+            print(f"voice (deferred to internal review): {len(blockers) - len(nonvoice)} blockers",
+                  *[b for b in blockers if b.startswith("voice:")], sep="\n  ")
             return 1 if blockers else 0
     except (ValueError, KeyError, OSError) as e:
         print(f"invalid: {e}", file=sys.stderr)
