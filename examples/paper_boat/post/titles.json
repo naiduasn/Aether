@@ -1,0 +1,59 @@
+{
+ "post_titles": 2,
+ "film_id": "paper_boat",
+ "status": "On-screen text is exactly A's story.json titles and credits, in A's frame ranges. No names appear on screen until the user approves them and the people consent.",
+ "style": {
+  "ink": "#1d3a4a",
+  "paper": "#fdf8ec",
+  "shadow_units": 0.35,
+  "stroke_units": 0.8,
+  "title": {
+   "camera": {
+    "center": [
+     480,
+     330
+    ],
+    "zoom": 2.0
+   },
+   "cap_px": 64,
+   "top_px": 92,
+   "water_y": 378,
+   "boat_at": [
+    480,
+    384
+   ]
+  },
+  "credits": {
+   "camera": {
+    "center": [
+     474,
+     352
+    ],
+    "zoom": 2.0
+   },
+   "boats": {
+    "paper_boat": [
+     454,
+     408
+    ],
+    "small_boat_tipped": [
+     490,
+     408
+    ]
+   },
+   "boats_note": "Both boats on the 96-unit table top (428-524), a unit apart: the paper boat spans 426-482, Milo's tipped boat 483-529.",
+   "cap_px": 30,
+   "top_px": 64,
+   "band": "#1d3a4acc",
+   "band_pad_units": 1.6
+  }
+ },
+ "black_from": "film_end",
+ "captions": {
+  "speaker_labels": "uppercase name and a colon, on every line",
+  "min_frames": 24,
+  "sdh_frames": 36,
+  "gap_frames": 2,
+  "provisional_note": "Captions follow story.json and D's voice timing. The voice pass is silent placeholders, so these lines are not yet heard. Provisional until the voice and picture locks."
+ }
+}
