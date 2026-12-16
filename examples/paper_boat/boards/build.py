@@ -14,7 +14,7 @@ are stage units on the 960x540 canvas (output at scale 2, 1920x1080).
   shot_plan.json        For E. {"shots": [{"id", "start", "end", "camera": [cartoon_camera keys, shot-local `at`],
                         "camera_drawn", "blocking", "props", "lines", ...}]}. `camera` frames by subjects where the board
                         names them and falls back to the drawn center/zoom; `camera_drawn` is the drawn value only.
-  camera_<stage>.json   cartoon_camera plans with absolute frames, one per stage project (porch, pond). Other stages'
+  camera_<stage>.json   cartoon_camera plans with absolute frames, one per stage project (porch, porch_evening, pond). Other stages'
                         shots are `keep: true`. `_drawn` variants need no framing, so they also work on the animatic.
   animatic_<stage>.json Cartoon projects on the full absolute clock: the room, both listener rigs, A's cues, a stepped
                         camera that cuts on every shot (the first drawn key) and root blocking that slides between marks.
@@ -25,7 +25,10 @@ are stage units on the 960x540 canvas (output at scale 2, 1920x1080).
   boards.html           The printable board sheet: one panel per shot with the set sketch, the opening and closing
                         frame, the marks and paths, the timing, the lines and the silent read.
 
-Card shots (`set: "card"`) take their stage from the board (`stage`) and stand in for F's title and credits.
+A board's `stage` picks the animatic project when it differs from the story set: the card shots stand in for F's title
+and credits on the pond and evening porch, and the evening shots use `porch_evening` (sets/paper_porch_evening@1, the
+same layout as the porch). Positions follow 1.5B's manifest marks (examples/paper_boat/art/manifest.json): feet on
+y 470, a floating boat's grip on y 440 (it drifts along the water line), room.table_top [476, 408].
 
 Planned next steps, not run here (see cartoon_camera.md and cartoon_perform.md for the tools):
 
@@ -246,7 +249,9 @@ def camera_plan(b, stage, framed):
 def animatic(b, stage, dialogue):
     st, sset = b.story, b.board["sets"][stage]
     floor = sset["floor_y"]
-    room = st.get("sets", {}).get(stage, {}).get("ref")
+    sets = st.get("sets", {})  # story.json owns room refs (evening_ref for the evening porch); board.json `rooms` backs them up
+    room = (sets.get("porch", {}).get("evening_ref") if stage == "porch_evening" else sets.get(stage, {}).get("ref")) \
+        or b.board.get("rooms", {}).get(stage)
     refs = {"room": room} if room else {}
     refs.update({c: st.get("cast", {}).get(c, {}).get("ref", f"cast/{c}_listener@1") for c in CAST})
     own = [s for s in b.shots if s["stage"] == stage]
