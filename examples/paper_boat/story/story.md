@@ -123,7 +123,7 @@ A hard shove (2856). It spins in a circle and goes under faster (2928).
 `wobble` 2976–3264. Milo leans out to blow it back up. He tips (3060), windmills, and Juniper grabs his tail
 (3120). Hold on the lean.
 
-`soggy_lump` 3264–3408. Milo upright, the dripping galleon in his paw. It plops at his feet (3336).
+`soggy_lump` 3264–3408. Milo upright. He fishes the dripping galleon out of the water (3276). It plops at his feet (3336).
 
 `best_boat` 3408–3648. Milo sits down hard on the bank (3420). Ears droop (*sigh*).
 > MILO (3480–3576): It was going to be the best boat.
