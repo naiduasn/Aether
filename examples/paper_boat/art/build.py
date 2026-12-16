@@ -95,15 +95,14 @@ PAPER_BOAT_DAMP = small("paper_boat_damp", f"""{sockets(mast=(34, 5), deck=(32, 
  {star("star", 25, 14, 4.0, P['star'], 0.85)}""")
 
 # Milo's boat, folded from the dried galleon newspaper: lopsided, a wobbly copy of her star, her name scribbled
-# (no text in the subset, so the name is an open wavy stroke that reads as handwriting).
+# (no text in the subset, so the name is a narrow wavy ribbon that reads as handwriting).
 SMALL_BOAT_BODY = f"""
  <path id="sail" d="M18 21 L36 3 L46 22 Z" fill="{P['news']}"/>
  <path id="sail_shade" d="M36 3 L46 22 L35 21.5 Z" fill="{P['news_shade']}"/>
  <path id="sail_print" d="M27 15 L38 15" fill="none" stroke="{P['print']}" stroke-width="1"/>
  <path id="hull" d="M6 19 L58 22 L49 32 L13 32 Z" fill="{P['news']}"/>
  <path id="hull_shade" d="M32 20.5 L58 22 L49 32 L32 32 Z" fill="{P['news_shade']}"/>
- <path id="name" d="M14 27 Q17 23 19 27 Q21 31 23 27 L26 27 Q28 24 30 27 Q33 30 36 26 Q38 23 40 27 L44 27"
-       fill="none" stroke="{P['ink']}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+ <path id="name" d="M14 26.3 Q17 22.3 19 26.3 Q21 30.3 23 26.3 L26 26.3 Q28 23.3 30 26.3 Q33 29.3 36 25.3 Q38 22.3 40 26.3 L44 26.3 L44 27.7 L40 27.7 Q38 23.7 36 26.7 Q33 30.7 30 27.7 Q28 24.7 26 27.7 L23 27.7 Q21 31.7 19 27.7 Q17 23.7 14 27.7 Z" fill="{P['ink']}"/>
  {star("star", 33, 14, 3.6, P['star'])}"""
 SMALL_BOAT = small("small_boat", sockets(mast=(36, 3), deck=(32, 21), bow=(58, 22), stern=(6, 19)) + SMALL_BOAT_BODY)
 
@@ -114,8 +113,7 @@ SMALL_BOAT_TIPPED = small("small_boat_tipped", f"""{sockets(mast=(54, 40), deck=
  <path id="sail_shade" d="M23 40 L56 40 L23 52 Z" fill="{P['news_shade']}"/>
  <path id="hull" d="M10 8 L23 4 L23 60 L10 52 Z" fill="{P['news']}"/>
  <path id="hull_shade" d="M10 32 L23 32 L23 60 L10 52 Z" fill="{P['news_shade']}"/>
- <path id="name" d="M15 14 Q12 17 15 19 Q18 21 15 23 L15 26 Q12 28 15 30 Q18 33 14 36 Q11 38 15 40 L15 44"
-       fill="none" stroke="{P['ink']}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+ <path id="name" d="M14.3 14 Q11.3 17 14.3 19 Q17.3 21 14.3 23 L14.3 26 Q11.3 28 14.3 30 Q17.3 33 13.3 36 Q10.3 38 14.3 40 L14.3 44 L15.7 44 L15.7 40 Q11.7 38 14.7 36 Q18.7 33 15.7 30 Q12.7 28 15.7 26 L15.7 23 Q18.7 21 15.7 19 Q12.7 17 15.7 14 Z" fill="{P['ink']}"/>
  {star("star", 34, 40, 3.6, P['star'])}""", grip=(17, 60), size=(64, 64))
 
 GALLEON_HULL = f"""
@@ -136,16 +134,14 @@ def galleon_sail(dented):
 # Milo's huge newspaper boat, taller than he is (240 units against his ~190), crooked mast and a red pennant.
 GALLEON = small("galleon", sockets(mast_tip=(96, 6), deck=(100, 150), hug=(100, 190), bow=(190, 150), stern=(10, 150))
                 + GALLEON_HULL + galleon_sail(False) + f"""
- <path id="mast" d="M100 62 L104 30 L96 6" fill="none" stroke="{P['wood']}" stroke-width="4"
-       stroke-linecap="round" stroke-linejoin="round"/>
+ <path id="mast" d="M98 62 L102 30 L94 6 L98 5 L106 30 L102 62 Z" fill="{P['wood']}"/>
  <path id="pennant" d="M96 6 L122 13 L97 21 Z" fill="{P['pennant']}"/>""", grip=(100, 240), size=(200, 240))
 
 # After the lamp snag: mast bent over, sail dented. Optional state for the porch exit and the pond arrival.
 GALLEON_BENT = small("galleon_bent", sockets(mast_tip=(150, 44), deck=(100, 150), hug=(100, 190), bow=(190, 150),
                                              stern=(10, 150))
                      + GALLEON_HULL + galleon_sail(True) + f"""
- <path id="mast" d="M100 62 L104 40 L128 32 L150 44" fill="none" stroke="{P['wood']}" stroke-width="4"
-       stroke-linecap="round" stroke-linejoin="round"/>
+ <path id="mast" d="M98 62 L102 38.5 L128 30 L151 42 L149 46 L128 34 L106 41.5 L102 62 Z" fill="{P['wood']}"/>
  <path id="pennant" d="M150 44 L156 66 L141 60 Z" fill="{P['pennant']}"/>""", grip=(100, 240), size=(200, 240))
 
 GALLEON_SOGGY = small("galleon_soggy", sockets(mast_tip=(132, 156), deck=(100, 186), hug=(100, 214), bow=(172, 228),

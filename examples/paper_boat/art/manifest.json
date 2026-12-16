@@ -178,7 +178,7 @@
    "ref": "props/galleon_soggy@1",
    "story_prop": "galleon_soggy",
    "look": "The galleon after sinking: a dripping folded lump, mast stub, smudged print.",
-   "width_units": 160,
+   "width_units": 149,
    "height_units": 86,
    "grip": "lump base centre",
    "sockets": ["mast_tip", "deck", "hug", "bow", "stern"],
