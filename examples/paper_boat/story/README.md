@@ -1,6 +1,6 @@
 # The Paper Boat · story contract (1.5A)
 
-Draft. It awaits creative approval and has not been tested. `story.json` is the single timeline every other
+This draft awaits creative approval. `story.json` is the single timeline every other
 `examples/paper_boat/` folder reads: B art, C boards, D voices, E performance, F post, G delivery.
 [story.md](story.md) has the story, the characters and the screenplay.
 
@@ -53,8 +53,15 @@ animates the boat's drift on its own carrier, and B owns the waterline. `milo.ta
   `story.json`. The soggy and tipped props replace their originals by swapping visibility on the cut or the cue.
 - **Cast:** `cast/milo_listener@1`, `cast/juniper_listener@1`. No new rigs.
 
+## Timeline checks
+
+From the repository root, run `python3 -B -m unittest discover -s examples/paper_boat/story -p test_story.py`.
+The tests compare the screenplay with the timeline, check ownership through both launches and limit
+dialogue to 2.5 words per second for planning. Recorded takes still need individual timing checks.
+
 ## Known gaps
 
-- Nothing here has been checked by a script yet. The planned checks are listed in the PR.
+- The screenplay calls for a tail grab. The performance draft stages a paw grab instead. Resolve
+  that difference during the performance review before approving the shot.
 - `galleon_soggy` has no contact before `galleon_retrieve`. Its initial owner is `room.water`, hidden until the swap.
 - Credits use no personal names until voices and crew are confirmed.
