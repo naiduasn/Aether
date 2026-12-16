@@ -124,6 +124,29 @@ class SceneContract(BiscuitFixture):
         evaluate.assert_called_once_with(self.picture, 220)
         self.assertEqual(single["frames"], [full["frames"][220]])
 
+    def test_scene_collapses_exact_consecutive_and_closing_vertices(self):
+        picture = deepcopy(cartoon_godot.SMOKE)
+        # The park hedge has this exact repeated corner after SVG coordinate quantization.
+        a, b, c, d = [-65.783095, 25.82321], [-70.0, 26.0], [-74.216905, 25.82321], [-70.0, 20.0]
+        original = [a, b, b, c, d, a, a]
+        drawing = picture["drawings"]["box/box"]
+        drawing["shapes"][0]["poly"] = original
+        drawing["sha256"] = cartoon.digest(drawing["shapes"])
+        scene = cartoon_godot.scene(picture, W, H, 0, 1)
+        self.assertEqual(scene["drawings"]["box/box"][0][0], [a, b, c, d])
+        self.assertEqual(drawing["shapes"][0]["poly"], original)
+        self.assertEqual(drawing["sha256"], cartoon.digest(drawing["shapes"]))
+
+    def test_polygon_refusals_survive_duplicate_normalization(self):
+        a, b, c, d = [0, 0], [8, 9], [0, 9], [8, 0]
+        for points in ([a, a, b, c, d, a], [a, b, c, a, d]):
+            with self.subTest(points=points), self.assertRaisesRegex(ValueError, "self-intersecting polygon"):
+                cartoon_godot.simple(points, "test drawing")
+        with self.assertRaisesRegex(ValueError, "at least three distinct corners"):
+            cartoon_godot.simple([a, b, b, a], "test drawing")
+        with self.assertRaisesRegex(ValueError, "polygon has zero area"):
+            cartoon_godot.simple([a, a, [4, 0], d, a], "test drawing")
+
     def test_main_refuses_invalid_picture_or_range(self):
         wrong_version = self.write_picture("wrong-version.json", dict(self.picture, cartoon_picture=2))
         cases = [
