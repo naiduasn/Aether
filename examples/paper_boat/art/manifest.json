@@ -1,0 +1,251 @@
+{
+ "art_manifest": 1,
+ "film_id": "paper_boat",
+ "status": "draft, untested: nothing here has been built or rendered yet. build.py checks this file against the built Library.",
+ "build": "python3 -B examples/paper_boat/art/build.py NEW_FOLDER  (needs the svg_art helper, director/cartoon_art.md)",
+ "story_contract": "examples/paper_boat/story/story.json (1.5A). Cast, prop ids and the set sockets room.table_top, room.water, room.bank follow it.",
+ "stage": {
+  "canvas": [960, 540],
+  "output": [1920, 1080],
+  "px_per_unit": 2,
+  "fps": 24,
+  "sample_rate": 48000,
+  "y_axis": "down",
+  "units": "stage units, rest pose. Set coordinates are absolute. Prop coordinates are relative to the prop's grip.",
+  "max_zoom": 5,
+  "max_zoom_note": "cartoon_kit.max_zoom(1920, 960) = 5 keeps curve flattening under 0.5 px. The small boats are 56-64 units wide, 112-128 px at zoom 1 and up to 640 px at zoom 5.",
+  "feet_line": 470,
+  "depth": {
+   "backdrop": -20,
+   "pond_surface_sockets": -18.5,
+   "furniture_behind_actors": [-9, -1],
+   "pond_lip_and_bank": -2,
+   "launch_stone": -1.5,
+   "actors": [0, 9],
+   "foreground": 20
+  }
+ },
+ "cast": {
+  "milo": {
+   "ref": "cast/milo_pb@1",
+   "contract_ref": "cast/milo_listener@1",
+   "derived_from": "cast/milo@4 via examples/biscuit/listener_art.listener (brow, quarter and front views). Source rigs untouched.",
+   "adaptation": "milo_pb@1 = milo_listener@1 plus sockets chest and paw_r. Same parts, drawings and poses, so either ref works for any action; use _pb only where a hug or off-hand socket is needed.",
+   "facing": "right",
+   "height_units_approx": 190,
+   "views": ["profile", "quarter", "front"],
+   "view_switch": "listener_art.bundle(view) or a cartoon_face view schedule. Profile owns speech and contacts.",
+   "sockets": ["paw_l", "paw_r", "chest", "cheek"],
+   "silhouette": "Round brown body and head, small round ears, snout and dark nose leading right, long two-segment tail trailing left and low. Reads as otter at thumbnail size by the low tail and the snout.",
+   "palette": {"fur": "#8a5a35", "muzzle": "#e0bd94", "nose": "#2b1a12", "ink": "#4a2c18"}
+  },
+  "juniper": {
+   "ref": "cast/juniper_pb@1",
+   "contract_ref": "cast/juniper_listener@1",
+   "derived_from": "cast/juniper@3 via examples/biscuit/listener_art.listener. Source rigs untouched.",
+   "adaptation": "juniper_pb@1 = juniper_listener@1 plus sockets chest and paw_r.",
+   "facing": "left",
+   "height_units_approx": 190,
+   "views": ["profile", "quarter", "front"],
+   "view_switch": "listener_art.bundle(view) or a cartoon_face view schedule. Profile owns speech and contacts.",
+   "sockets": ["paw_l", "paw_r", "chest", "cheek"],
+   "silhouette": "Red-orange body, tufted ears, big upswept tail rising behind to the right, teal scarf with a gold pin at the neck. The scarf is the one cool colour on her and must stay visible in every view.",
+   "palette": {"fur": "#bd5129", "cheek": "#f0943a", "cream": "#ffdda2", "nose": "#381d26", "scarf": "#126362", "scarf_light": "#20968a", "scarf_pin": "#ffca55", "ink": "#6a2414"}
+  }
+ },
+ "sets": {
+  "porch": {
+   "ref": "sets/paper_porch@1",
+   "story_set": "porch",
+   "look": "morning",
+   "pieces": ["sets/paper_porch_back@1", "sets/table@1 (1.4C, byte-identical)", "sets/paper_stool@1", "sets/paper_planter@1", "sets/lamp@1 (1.4C, byte-identical)", "sets/paper_steps@1", "sets/paper_post@1"],
+   "staging": "Door left (x 230-350, Milo bursts in). Table centre with Juniper's stool to its right. Lamp at x 720 beside the garden opening and steps on the right, so they exit right and the galleon mast can snag the lamp. Foreground post at the left edge.",
+   "sockets": {
+    "table_top": [476, 408],
+    "stool_seat": [566, 428],
+    "lamp_hook": [720, 226],
+    "steps_top": [860, 430]
+   },
+   "marks": {
+    "milo_door": [290, 470],
+    "milo_table": [400, 470],
+    "juniper_table": [560, 470],
+    "lamp": [700, 470],
+    "exit_right": [900, 470]
+   },
+   "default_marks": {"milo": "milo_table", "juniper": "juniper_table"},
+   "boat": "paper_boat",
+   "boat_socket": "room.table_top"
+  },
+  "porch_evening": {
+   "ref": "sets/paper_porch_evening@1",
+   "story_set": "porch",
+   "look": "evening: dusk sky in the opening, lit window, lamp glow. Same pieces and positions as porch, so every socket and mark is identical.",
+   "pieces": ["sets/paper_porch_evening_back@1", "the same six pieces as porch"],
+   "sockets": {
+    "table_top": [476, 408],
+    "stool_seat": [566, 428],
+    "lamp_hook": [720, 226],
+    "steps_top": [860, 430]
+   },
+   "marks": {
+    "milo_door": [290, 470],
+    "milo_table": [400, 470],
+    "juniper_table": [560, 470],
+    "lamp": [700, 470],
+    "exit_right": [900, 470]
+   },
+   "default_marks": {"milo": "milo_table", "juniper": "juniper_table"},
+   "boat": "paper_boat",
+   "boat_socket": "room.table_top"
+  },
+  "pond": {
+   "ref": "sets/paper_pond@1",
+   "story_set": "pond",
+   "pieces": ["sets/paper_pond_back@1 (layers pond, surface, water_front)", "sets/paper_lily@1", "sets/paper_stone@1", "sets/paper_reeds@1"],
+   "staging": "They enter from the left. Milo on the flat launching stone (x 400), Juniper on the right bank (x ~556), feet on y 470. Open water upstage of the feet line. Far reeds upper left, a near reed clump at the reeds socket, lily pads right.",
+   "water": {
+    "lip_top_y": 436,
+    "lip_z": -2,
+    "afloat_rule": "A floating boat's grip (hull base) goes 4 units below the water line, so the lip hides its wet edge. At the water socket the grip is y 440.",
+    "sink_rule": "The lip and near bank are one opaque layer at z -2 covering everything below y 436 to the frame bottom. A prop owned by room.water or room.reeds (surface, z -18.5) sinks out of sight when keyed lower. A prop on an actor or on cast/carrier@1 (root z 8.5) paints over the lip, so key the carrier root z below -2 (for example -3) while its prop is in the water, and back up when lifted out.",
+    "drift_rule": "Drift by keying a carrier from room.water. Keep the grip on y 440 for a clean water line. The lip only hides the hull below y 436, so a boat keyed upstage shows its whole hull (about 4 units too much)."
+   },
+   "sockets": {
+    "water": [450, 440],
+    "reeds": [800, 440],
+    "bank": [452, 470],
+    "stone_top": [400, 470]
+   },
+   "marks": {
+    "enter_left": [60, 470],
+    "milo_stone": [400, 470],
+    "juniper_bank": [556, 470],
+    "edge_kneel": [440, 470],
+    "sit_bank": [500, 470]
+   },
+   "default_marks": {"milo": "milo_stone", "juniper": "juniper_bank"},
+   "boat": "paper_boat",
+   "boat_socket": "room.water"
+  }
+ },
+ "props": {
+  "paper_boat": {
+   "ref": "props/paper_boat@1",
+   "story_prop": "paper_boat",
+   "look": "Juniper's small white paper boat, crisp folds, teal star on the sail. Treasured.",
+   "width_units": 56,
+   "height_units": 30,
+   "grip": "hull base centre",
+   "sockets": ["mast", "deck", "bow", "stern"],
+   "swaps_with": ["paper_boat_damp"],
+   "sheet_slot": "slot_4"
+  },
+  "paper_boat_damp": {
+   "ref": "props/paper_boat_damp@1",
+   "story_prop": null,
+   "look": "Optional continuity state after the pond: tide mark on the hull, sail sagging a little, star unchanged.",
+   "width_units": 56,
+   "height_units": 27,
+   "grip": "hull base centre",
+   "sockets": ["mast", "deck", "bow", "stern"],
+   "swaps_with": ["paper_boat"],
+   "sheet_slot": "slot_5"
+  },
+  "galleon": {
+   "ref": "props/galleon@1",
+   "story_prop": "galleon",
+   "look": "Milo's huge newspaper boat, taller than he is, crooked mast, red pennant, headline bar and print lines.",
+   "width_units": 180,
+   "height_units": 236,
+   "grip": "hull base centre",
+   "sockets": ["mast_tip", "deck", "hug", "bow", "stern"],
+   "swaps_with": ["galleon_bent", "galleon_soggy"],
+   "sheet_slot": "slot_1"
+  },
+  "galleon_bent": {
+   "ref": "props/galleon_bent@1",
+   "story_prop": null,
+   "look": "Optional state after the lamp snag (mast_snag 1700): mast bent over, sail dented. Same hull and grip as galleon.",
+   "width_units": 180,
+   "height_units": 210,
+   "grip": "hull base centre",
+   "sockets": ["mast_tip", "deck", "hug", "bow", "stern"],
+   "swaps_with": ["galleon", "galleon_soggy"],
+   "sheet_slot": "slot_2"
+  },
+  "galleon_soggy": {
+   "ref": "props/galleon_soggy@1",
+   "story_prop": "galleon_soggy",
+   "look": "The galleon after sinking: a dripping folded lump, mast stub, smudged print.",
+   "width_units": 160,
+   "height_units": 86,
+   "grip": "lump base centre",
+   "sockets": ["mast_tip", "deck", "hug", "bow", "stern"],
+   "swaps_with": ["galleon", "galleon_bent"],
+   "sheet_slot": "slot_3"
+  },
+  "small_boat": {
+   "ref": "props/small_boat@1",
+   "story_prop": "small_boat",
+   "look": "Milo's lopsided boat folded from the dried galleon newspaper, a wobbly copy of her teal star, her name scribbled on the hull as handwriting strokes (no text).",
+   "width_units": 52,
+   "height_units": 29,
+   "grip": "hull base centre",
+   "sockets": ["mast", "deck", "bow", "stern"],
+   "swaps_with": ["small_boat_tipped"],
+   "sheet_slot": "slot_6"
+  },
+  "small_boat_tipped": {
+   "ref": "props/small_boat_tipped@1",
+   "story_prop": "small_boat_tipped",
+   "look": "small_boat lying on its side, hull on end, sail pointing right.",
+   "width_units": 46,
+   "height_units": 56,
+   "grip": "centre of the resting hull end. Swapped onto the same socket it falls over toward the right.",
+   "sockets": ["mast", "deck", "bow", "stern"],
+   "swaps_with": ["small_boat"],
+   "sheet_slot": "slot_7"
+  }
+ },
+ "swap_rule": "A state change is a visibility swap on one socket: both states are refs; the hidden one waits on an offscreen or occluded owner and the two exchange owners on the cut or cue frame (Director attachments). Shared grips make the swap land without a jump. A prop cannot own a prop, so prop sockets are framing anchors only.",
+ "palette": {
+  "paper": "#f6f1e3",
+  "paper_shade": "#dcd3bd",
+  "paper_crease": "#cfc5ac",
+  "star": "#20968a",
+  "damp": "#e4dcc6",
+  "damp_shade": "#cdc3a8",
+  "stain": "#b9b29c",
+  "drip": "#a9c6d2",
+  "news": "#ece7da",
+  "news_shade": "#d5cfbf",
+  "print": "#9aa0a0",
+  "headline": "#6e7375",
+  "ink": "#2f4f6f",
+  "pennant": "#d9475e",
+  "soggy": "#c9c3b0",
+  "soggy_shade": "#b3ad98",
+  "soggy_stain": "#a39d88",
+  "wood": "#7a4a2c",
+  "wood_dark": "#6b4a33",
+  "wood_light": "#c99a62",
+  "door": "#5b6f8a",
+  "door_panel": "#6b81a0",
+  "water": "#6fa8bf",
+  "water_deep": "#5f99b1",
+  "bank": "#86b866",
+  "bank_edge": "#6e9b52"
+ },
+ "palette_rules": "Teal belongs to Juniper: her scarf and the star on her boat (and Milo's copy of it). Nothing else in either set is teal. The door is slate blue, the water a lighter grey-blue. Newspaper props are warm grey so the white paper boat stays the brightest object in a shot.",
+ "provenance": "All new art is original, drawn as SVG source in build.py and released CC0-1.0 by Aether contributors. cartoon_kit records each SVG SHA-256, the svg_art helper digest and the ref in every item's rights note; layouts list every piece ref with its SHA-256. sets/table@1 and sets/lamp@1 are the 1.4C pieces re-imported unchanged. Cast rigs derive from the repository's CC0 Milo and Juniper.",
+ "outputs": {
+  "library/": "the Library",
+  "anchors.json": "bounds, sockets and z of every built item, cartoon_kit anchors form {kit_anchors, items: {ref: {bounds, sockets, z}}}",
+  "sheet_cast.json": "locked model-sheet project: six actor views",
+  "sheet_props.json": "locked model-sheet project: every boat state with Milo for scale",
+  "stage_porch.json": "locked staging project",
+  "stage_porch_evening.json": "locked staging project",
+  "stage_pond.json": "locked staging project"
+ }
+}
