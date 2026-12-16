@@ -1,31 +1,40 @@
 {
- "post_titles": 1,
+ "post_titles": 2,
  "film_id": "paper_boat",
- "status": "provisional: no credit here is final. Names wait for the user's approval and the people's consent, and every role marked pending is unfilled.",
- "style": {"font": "sans", "color": "#fdf8ec", "shadow": "#1d3a4a", "safe_area": [0.1, 0.1], "fade_frames": 12},
- "title": {"from": "title_in", "from_offset_s": 1, "to": "story_start", "to_offset_s": -1, "lines": [{"text": "The Paper Boat", "size": 96}, {"text": "a short film", "size": 36}]},
- "credits": {
-  "from": "credits_in", "from_offset_s": 1, "to": "film_end",
-  "roll": "Matches A's title (24-216) and credit (6744-7152) ranges at 7a270da. Cards hold an equal share of the span, at least 72 frames each.",
-  "cards": [
-   [{"role": "The Paper Boat", "name": ""}],
-   [{"role": "Milo the otter", "name": "voice: pending (provisional)"},
-    {"role": "Juniper the red squirrel", "name": "voice: pending (provisional)"}],
-   [{"role": "Story", "name": "pending (provisional)"},
-    {"role": "Art and sets", "name": "pending (provisional)"},
-    {"role": "Boards", "name": "pending (provisional)"}],
-   [{"role": "Performance", "name": "pending (provisional)"},
-    {"role": "Music", "name": "original score, written as note data for this film (provisional)"},
-    {"role": "Sound and mix", "name": "pending (provisional)"}],
-   [{"role": "Made with", "name": "Aether, Director and Resonance"},
-    {"role": "", "name": "All characters and events are original."}]
-  ]
+ "status": "On-screen text is exactly A's story.json titles and credits, in A's frame ranges. No names appear on screen until the user approves them and the people consent.",
+ "style": {
+  "ink": "#1d3a4a",
+  "paper": "#fdf8ec",
+  "shadow_units": 0.35,
+  "stroke_units": 0.8,
+  "title": {
+   "camera": {
+    "center": [
+     480,
+     330
+    ],
+    "zoom": 2.0
+   },
+   "cap_px": 64,
+   "top_px": 92,
+   "water_y": 378,
+   "boat_at": [
+    480,
+    384
+   ]
+  },
+  "credits": {
+   "cap_px": 30,
+   "top_px": 64,
+   "camera_from": "tip_over"
+  }
  },
+ "black_from": "film_end",
  "captions": {
   "speaker_labels": "uppercase name and a colon, on every line",
   "min_frames": 24,
   "sdh_frames": 36,
   "gap_frames": 2,
-  "provisional_note": "Captions follow story.json and, where present, voice timing. They are provisional until the voice and picture locks."
+  "provisional_note": "Captions follow story.json and D's voice timing. The voice pass is silent placeholders, so these lines are not yet heard. Provisional until the voice and picture locks."
  }
 }

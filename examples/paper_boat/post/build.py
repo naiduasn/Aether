@@ -5,8 +5,9 @@
 Inputs (all JSON, read only):
   story        A's examples/paper_boat/story/story.json: film_id, fps, frames, sample_rate,
                shots [{id, start, end, set, action}], lines [{id, speaker, start, end, text}], cues {name: frame}.
-  voices       D's timing, optional (default examples/paper_boat/voices/voices.json if it exists):
-               {"lines": [{id, start?, end?}]}. Recorded timing replaces the story's for that line. Clip = line id.
+  voices       D's voices/manifest.json, optional: {"lines": [{id, start?, end?, take?, status?}]}. Recorded timing
+               replaces the story's for that line. Clip = line id. A line whose take is null (D's silent placeholder)
+               does not duck the music: there is no voice to make room for.
   performance  E's shots, optional (default examples/paper_boat/performance/shots.json if it exists):
                {"shots": [{id, project, first}]}. `first` is the project frame playing at the shot's story start.
   post         score.json, sound.json and titles.json beside this file.
@@ -15,10 +16,10 @@ Every time is an absolute zero-based frame on the story clock at 24 fps, in half
 Audio is 48 kHz stereo, 2000 samples per frame. Nothing here synthesises, scores or renders: OUT holds JSON and text only.
 
 OUT/sound.json     {"dialogue", "sounds"}, a Director fragment (see director/cartoon.md) to merge into each set's project
-OUT/film.json      the sequence: one clip per story shot, E's project and frame range where E mapped it
+OUT/film.json      the sequence: one clip per story shot, E's project and frame range (strict director.sequence keys)
 OUT/paper_boat.srt SDH captions: dialogue with speaker labels, sound and music tags in the gaps (G reads these from
 OUT/paper_boat.vtt SCRATCH/delivery, so run with OUT = SCRATCH/delivery)
-OUT/titles.json    title card and credit cards resolved to frames
+OUT/titles.json    A's titles and credits (text and ranges) with the post style; assemble.py draws them
 OUT/cue_sheet.json music cues, ducked and dropped notes, quiet windows, beds and the mix plan
 """
 
@@ -34,6 +35,8 @@ FPS, RATE, STEP = 24, 48000, 2000
 IMPACT_FRAMES = 8  # resonance.foley.impact lasts at most 0.3 s
 NOTE_TAIL_S = 1.0  # room for the longest release after the last note
 LIMITS = dict(notes=512, seconds=600, pitch=(24, 108), length=8)  # director/cartoon.md, Music
+RELEASE = {"mallet": 0.12, "pluck": 0.08, "bass": 0.1}  # resonance.tune VOICES release, seconds; test_post checks they agree
+MIN_NOTE_S = 0.05  # a note shortened below this for a quiet window is dropped instead
 
 
 def read(path):
@@ -64,12 +67,12 @@ class Clock:
         self.anchors = anchors
         self.missing = set()
 
-    def __call__(self, name, offset_s=0):
+    def __call__(self, name, offset_s=0, offset_frames=0):
         key = self.anchors.get(name, name)
         if key not in self.cues:
             self.missing.add(key)
             return None
-        f = self.cues[key] + round(offset_s * FPS)
+        f = self.cues[key] + round(offset_s * FPS) + offset_frames
         if not 0 <= f <= self.frames:
             raise ValueError(f"anchor {name} lands on frame {f}, outside [0, {self.frames}]")
         return f
@@ -86,7 +89,8 @@ def lines_of(story, voices):
         v = by_id.get(l["id"], {})
         # The clip name stays the line id: delivery matches dialogue onsets to story lines by it.
         row = dict(l, start=v.get("start", l["start"]), end=v.get("end", l["end"]), clip=l["id"],
-                   timing="voices" if "start" in v or "end" in v else "story")
+                   timing="voices" if "start" in v or "end" in v else "story",
+                   voiced="take" not in v or v["take"] is not None)  # D's silent placeholder has take null
         if not 0 <= row["start"] < row["end"] <= story["frames"]:
             raise ValueError(f"line {l['id']} is [{row['start']}, {row['end']})")
         out.append(row)
@@ -97,23 +101,38 @@ def inside(f, windows):
     return any(a <= f < b for a, b in windows)
 
 
-def tune_sound(sid, at, rows, film_end, gain_db, pan=None, stem=None, duck=(), duck_scale=1.0, quiet=(), report=None):
+def tune_sound(sid, at, rows, film_end, gain_db, pan=None, stem=None, duck=(), duck_scale=1.0, quiet=(), report=None,
+               instrument="mallet"):
     """One Director `tune` sound from note rows [start_s, pitch, length_s, velocity, pan?] relative to `at`.
-    Notes starting in a quiet window are dropped. Notes sounding in a duck window are scaled. The window ends at the film."""
-    notes, ducked, dropped = [], 0, 0
+    A note sounds over [start, start + length + release). Notes starting in a quiet window are dropped. A note that
+    would ring into one is shortened so its release ends at the window's start, or dropped if under MIN_NOTE_S would
+    remain. Notes sounding in a duck window are scaled. The window ends at the film."""
+    release = RELEASE[instrument]
+    notes, ducked, dropped, shortened = [], 0, 0, 0
     for r in sorted(rows):
         s, pitch, length, vel = r[:4]
-        a, b = at + s * FPS, at + (s + length) * FPS
+        a = at + s * FPS
         if inside(math.floor(a), quiet):
             dropped += 1
             continue
+        nxt = min((q for q, _ in quiet if q > a), default=None)
+        if nxt is not None and a + (length + release) * FPS > nxt:
+            # Round down with a 0.1 ms margin, so the release ends at the window even after the start is rounded.
+            length = math.floor(((nxt - a) / FPS - release) * 1e4 - 1) / 1e4
+            if length < MIN_NOTE_S:
+                dropped += 1
+                continue
+            shortened += 1
+        b = at + (s + length) * FPS
         if any(a < y and x < b for x, y in duck):
             vel *= duck_scale
             ducked += 1
         notes.append([round(s, 4), pitch, round(length, 4), round(vel, 4), *r[4:]])
     if not notes:
         return None
-    frames = min(math.ceil((max(n[0] + n[2] for n in notes) + NOTE_TAIL_S) * FPS), film_end - at)
+    last = at + max(n[0] + n[2] + release for n in notes) * FPS
+    frames = min(math.ceil((max(n[0] + n[2] for n in notes) + NOTE_TAIL_S) * FPS), film_end - at,
+                 *(q - at for q, _ in quiet if q >= last))  # the silent tail after the last note stops at a quiet window
     seconds = frames / FPS
     cut = [n for n in notes if n[0] >= seconds]
     notes = [n for n in notes if n[0] < seconds]
@@ -121,7 +140,7 @@ def tune_sound(sid, at, rows, film_end, gain_db, pan=None, stem=None, duck=(), d
     for n in notes:
         assert LIMITS["pitch"][0] <= n[1] <= LIMITS["pitch"][1] and 0 < n[2] <= LIMITS["length"] and 0 < n[3] <= 1, (sid, n)
     if report is not None:
-        report.update(notes=len(notes), ducked=ducked, dropped_quiet=dropped, cut_at_film_end=len(cut))
+        report.update(notes=len(notes), ducked=ducked, dropped_quiet=dropped, shortened_quiet=shortened, cut_at_film_end=len(cut))
     s = {"id": sid, "generator": "tune", "at": at, "frames": frames, "seed": seed(sid), "gain_db": gain_db,
          "args": {"seconds": seconds, "instrument": None, "notes": notes}}
     if pan is not None:
@@ -175,12 +194,29 @@ def captions(lines, tags, style, frames):
 
 
 def build(out, story_path, voices_path=None, perf_path=None):
-    story = read(story_path)
+    result = plan_post(read(story_path), read(voices_path) if voices_path else None, read(perf_path) if perf_path else None)
+    write(out, result)
+    return result
+
+
+def write(out, r):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)  # delivery reads OUT = SCRATCH/delivery
+    dump = lambda name, obj: (out / name).write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    dump("sound.json", {"dialogue": r["dialogue"], "sounds": r["sounds"]})
+    dump("film.json", r["film"])
+    dump("titles.json", r["titles"])
+    dump("cue_sheet.json", r["cue_sheet"])
+    (out / "paper_boat.srt").write_text(r["srt"], encoding="utf-8")
+    (out / "paper_boat.vtt").write_text(r["vtt"], encoding="utf-8")
+    print(f"{len(r['sounds'])} sounds, {len(r['dialogue'])} lines, {len(r['film']['clips'])} clips, {len(r['captions'])} captions in {out}")
+
+
+def plan_post(story, voices=None, perf=None):
+    """Everything post decides, as data: {dialogue, sounds, film, titles, cue_sheet, captions, srt, vtt}."""
     if story.get("film_id") != "paper_boat":
         raise ValueError(f"story film_id is {story.get('film_id')!r}")
     score, plan, titles = read(HERE / "score.json"), read(HERE / "sound.json"), read(HERE / "titles.json")
-    voices = read(voices_path) if voices_path else None
-    perf = read(perf_path) if perf_path else None
     clock = Clock(story, plan["anchors"])
     mix = plan["mix"]
     frames = clock.frames
@@ -193,9 +229,9 @@ def build(out, story_path, voices_path=None, perf_path=None):
         if l["speaker"] not in cast:
             raise ValueError(f"line {l['id']} has speaker {l['speaker']!r}, not one of {sorted(cast)}")
         dialogue.append({"speaker": l["speaker"], "clip": l["clip"], "at": l["start"], "end": l["end"],
-                         "gain_db": mix["dialogue_gain_db"][l["speaker"]], "pan": mix["speaker_pan"][l["speaker"]]})
+                         "pan": mix["speaker_pan"][l["speaker"]]})
     pad = mix["duck"]["pad_frames"]
-    duck = [(l["start"] - pad, l["end"] + pad) for l in lines]
+    duck = [(l["start"] - pad, l["end"] + pad) for l in lines if l["voiced"]]
     duck_scale = 10 ** (mix["duck"]["music_db"] / 20)
 
     # Quiet windows
@@ -223,7 +259,7 @@ def build(out, story_path, voices_path=None, perf_path=None):
             rows = phrase_rows(score["phrases"][part["phrase"]], cue["bpm"], part.get("at_beat", 0), part.get("transpose", 0), part.get("velocity", 1.0))
             rep = {"phrase": part["phrase"], "instrument": part["instrument"]}
             s = tune_sound(f"{cue['id']}_{i}_{part['instrument']}", at, rows, frames, part["gain_db"], part.get("pan"),
-                           duck=duck, duck_scale=duck_scale, quiet=quiet, report=rep)
+                           duck=duck, duck_scale=duck_scale, quiet=quiet, report=rep, instrument=part["instrument"])
             if s:
                 s["args"]["instrument"] = part["instrument"]
                 sounds.append(s)
@@ -243,7 +279,8 @@ def build(out, story_path, voices_path=None, perf_path=None):
                 loop = bed["loop_s"]
                 rows = [[k * loop + s, *r] for k in range(math.ceil((b - a) / FPS / loop))
                         for s, *r in phrase_rows(score["phrases"][bed["phrase"]], 60)]
-                s = tune_sound(sid, a, [r for r in rows if r[0] < (b - a) / FPS], b, bed["gain_db"], stem="ambience")
+                s = tune_sound(sid, a, [r for r in rows if r[0] < (b - a) / FPS], b, bed["gain_db"], stem="ambience",
+                               instrument=bed["args"]["instrument"])
                 s["frames"] = b - a
                 s["args"].update(seconds=(b - a) / FPS, instrument=bed["args"]["instrument"])
             else:
@@ -259,7 +296,7 @@ def build(out, story_path, voices_path=None, perf_path=None):
     for fx in plan["foley"]:
         rep = fx.get("repeat", {"count": 1, "every_s": 0})
         for k in range(rep["count"]):
-            at = clock(fx["anchor"], fx.get("offset_s", 0) + k * rep["every_s"])
+            at = clock(fx["anchor"], fx.get("offset_s", 0) + k * rep["every_s"], fx.get("offset_frames", 0))
             if at is None:
                 break
             n = IMPACT_FRAMES if fx["generator"] == "impact" else math.ceil(fx["args"]["seconds"] * FPS) + 1
@@ -276,7 +313,8 @@ def build(out, story_path, voices_path=None, perf_path=None):
     for s in sounds:
         assert 0 <= s["at"] and s["frames"] > 0 and s["at"] + s["frames"] <= frames, s["id"]
 
-    # Edit: story shots onto E's projects
+    # Edit: story shots onto E's projects. Keys are exactly director.sequence's: id, project, first, end, then
+    # transition and continuity after the first clip.
     mapped = {s["id"]: s for s in (perf or {}).get("shots", [])}
     unknown = set(mapped) - {s["id"] for s in clock.shots}
     if unknown:
@@ -285,43 +323,36 @@ def build(out, story_path, voices_path=None, perf_path=None):
     for i, s in enumerate(clock.shots):
         e = mapped.get(s["id"])
         first = e["first"] if e else s["start"]
-        c = {"id": s["id"], "project": e["project"] if e else f"{s.get('set')}.json", "first": first,
-             "end": first + s["end"] - s["start"], "film_start": s["start"], "mapped": bool(e)}
+        c = {"id": s["id"], "project": e["project"] if e else f"{s['id']}.json", "first": first, "end": first + s["end"] - s["start"]}
+        if e and "end" in e and e["end"] != c["end"]:
+            raise ValueError(f"performance shot {s['id']} ends at {e['end']}, the story span gives {c['end']}")
         if i:
             c.update(transition={"kind": "cut", "frames": 0, "audio": "incoming"}, continuity={"camera": "reset", "subjects": {}})
         clips.append(c)
 
-    # Titles and credits
-    t, c = titles["title"], titles["credits"]
-    ta, tb = clock(t["from"], t.get("from_offset_s", 0)), clock(t["to"], t.get("to_offset_s", 0))
-    ca, cb = clock(c["from"], c.get("from_offset_s", 0)), clock(c["to"], c.get("to_offset_s", 0))
-    if None in (ta, tb, ca, cb):
-        raise ValueError(f"story.json has no cue for {sorted(clock.missing)}")
-    per = (cb - ca) // len(c["cards"])
-    if per < 72:
-        raise ValueError(f"credits span [{ca}, {cb}) gives {per} frames a card, under 72")
-    cards = [{"start": ca + i * per, "end": cb if i == len(c["cards"]) - 1 else ca + (i + 1) * per, "rows": rows}
-             for i, rows in enumerate(c["cards"])]
-    resolved_titles = {"status": titles["status"], "style": titles["style"],
-                       "title": {"start": ta, "end": tb, "lines": t["lines"]}, "credits": cards}
+    # Titles and credits: A's text and ranges, drawn by assemble.py. Nothing here adds names.
+    cards = [dict(t, kind=kind) for kind in ("titles", "credits") for t in story.get(kind, [])]
+    for t in cards:
+        if not 0 <= t["start"] < t["end"] <= frames:
+            raise ValueError(f"{t['id']} is [{t['start']}, {t['end']})")
+    resolved_titles = {"status": titles["status"], "style": titles["style"], "cards": cards,
+                       "black": clock(titles["black_from"])}
 
     # Captions
     rows, srt, vtt = captions(lines, tags, titles["captions"], frames)
+    if clock.missing:
+        raise ValueError(f"story.json has no cue for {sorted(clock.missing)}")
 
-    out = Path(out)
-    out.mkdir(parents=True, exist_ok=True)  # delivery reads OUT = SCRATCH/delivery
-    dump = lambda name, obj: (out / name).write_text(json.dumps(obj, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    dump("sound.json", {"dialogue": dialogue, "sounds": sorted(sounds, key=lambda s: (s["at"], s["id"]))})
-    dump("film.json", {"sequence": 1, "fps": FPS, "frames": frames, "clips": clips})
-    dump("titles.json", resolved_titles)
-    dump("cue_sheet.json", {
-        "film_id": "paper_boat", "status": "provisional", "fps": FPS, "frames": frames, "sample_rate": RATE, "samples_per_frame": STEP,
-        "line_timing": {l["id"]: l["timing"] for l in lines},
-        "music": sheet, "quiet": quiet_rows, "beds": beds, "mix": mix,
-        "unmapped_shots": [c["id"] for c in clips if not c["mapped"]], "captions": len(rows)})
-    (out / "paper_boat.srt").write_text(srt, encoding="utf-8")
-    (out / "paper_boat.vtt").write_text(vtt, encoding="utf-8")
-    print(f"{len(sounds)} sounds, {len(dialogue)} lines, {len(clips)} clips, {len(rows)} captions in {out}")
+    return dict(
+        dialogue=dialogue, sounds=sorted(sounds, key=lambda s: (s["at"], s["id"])),
+        film={"sequence": 1, "clips": clips}, titles=resolved_titles, captions=rows, srt=srt, vtt=vtt,
+        cue_sheet={
+            "film_id": "paper_boat", "status": "provisional", "fps": FPS, "frames": frames, "sample_rate": RATE, "samples_per_frame": STEP,
+            "line_timing": {l["id"]: l["timing"] for l in lines},
+            "ducking_lines": [l["id"] for l in lines if l["voiced"]],
+            "silent_placeholder_lines": [l["id"] for l in lines if not l["voiced"]],
+            "music": sheet, "quiet": quiet_rows, "beds": beds, "mix": mix,
+            "unmapped_shots": [c["id"] for c in clips if c["id"] not in mapped], "captions": len(rows)})
 
 
 def main():
