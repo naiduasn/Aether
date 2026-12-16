@@ -82,7 +82,7 @@ With the [SVG kit helper](cartoon_kit.md#try-it) available, author this data-onl
 python3 -B -m examples.biscuit.kit_art --parallax build/park-parallax
 ```
 
-Use the [Farm cartoon path](../farm/README.md#cartoon-jobs-aether-13--f4) once `main` contains the change and an eligible worker advertises the backend you want. For raw frame and seek evidence, author `flat_sequence.json` and `spatial_sequence.json` in the fixture folder. Each is a one-clip edit of this form, with `park_parallax.json` as the spatial take's project.
+Use the [Farm cartoon path](../farm/README.md#cartoon-jobs-aether-13--f4) once `main` contains the change and an eligible worker advertises the backend you want. For raw frame and seek evidence, author `flat_sequence.json` and `spatial_sequence.json` in the fixture folder. Each is a one-clip edit of this form, with `park_parallax.json` as the spatial take's project. Also copy `park_parallax.json` to `park_seek.json` with a unique title. Its prepared picture hash includes the title, so the seek has a separate frame-cache key. Point `seek_sequence.json` at this copy using the same clip ID and span.
 
 ```json
 {"sequence": 1, "clips": [{"id": "park", "project": "park_flat.json", "first": 0, "end": 96}]}
@@ -90,12 +90,20 @@ Use the [Farm cartoon path](../farm/README.md#cartoon-jobs-aether-13--f4) once `
 
 ```sh
 farmctl workers --json
-farmctl submit sequence build/park-parallax/flat_sequence.json --library build/park-parallax/library --backend thorvg --width 960
-farmctl submit sequence build/park-parallax/spatial_sequence.json --library build/park-parallax/library --backend thorvg --width 960
-farmctl submit sequence build/park-parallax/spatial_sequence.json --library build/park-parallax/library --backend thorvg --width 960 --frames 48:49
+park_dir=build/park-parallax
+park_worker=WORKER_NAME
+park_backend_identity=THORVG_ID_FROM_WORKERS
+farmctl submit sequence "$park_dir/flat_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960
+farmctl submit sequence "$park_dir/spatial_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960
+farmctl submit sequence "$park_dir/seek_sequence.json" --library "$park_dir/library" \
+    --backend thorvg --worker "$park_worker" --backend-identity "$park_backend_identity" --width 960 --frames 48:49
 ```
 
-Pin the same eligible worker and backend identity for all three jobs. After fetching, record each job ID, engine SHA, worker, renderer identity, timing and decoded checks. Compare the Library pins, schedule, sound plan and the full takes' `range_pcm_sha256`. Verify the opening frame hashes match, the camera move changes the frame hashes and the seek matches the corresponding full-take raw frame in `frames.json`. Use the same procedure for synthetic and Godot with their own identities. Review pose contacts, edge coverage and relative movement on the worker. The unit coverage is in `tests.test_cartoon_parallax` and the park case in `tests.test_cartoon_kit`; Farm submission currently has no unit-test operation.
+After fetching, record each job ID, engine SHA, worker, renderer identity, timing and decoded checks. Compare the Library pins, schedule, sound plan and the full takes' `range_pcm_sha256`. Verify that the opening frame hashes match and the camera move changes the frame hashes. For the independent seek comparison, verify that `timing.json` reports `shots.park.reused_frames` as `0` in both the full spatial render and the seek. If either job reused frames, resubmit that take with a fresh title. Compare the seek hash with frame 48 of the full take in `frames.json`.
+
+Use the same procedure for synthetic and Godot with their own identities. Review pose contacts, edge coverage and relative movement on the worker. The unit coverage is in `tests.test_cartoon_parallax` and the park case in `tests.test_cartoon_kit`. Farm submission currently has no unit-test operation.
 
 ## Tea-cake: control, directed take and a revision
 
