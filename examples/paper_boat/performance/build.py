@@ -569,9 +569,9 @@ def source(story, perf, shot, ctx):
 
 
 def check_ownership(shot, story, keyed, iks, gazes, beats):
-    """One writer per channel at a time. IK owns the arm chain for the whole film; gaze owns head.angle and eyes over
-    [at, until); speech owns the speaker's mouth over its line; a beat owns its tracks over its span; two pose keys
-    may not land on one channel and frame; no key may spill past the shot."""
+    """One writer per channel at a time. IK owns the arm chain's angles for the whole film (depth stays the acts');
+    gaze owns head.angle and eyes over [at, until); speech owns the speaker's mouth over its line; a beat owns its
+    tracks over its span; two pose keys may not land on one channel and frame; no key may spill past the shot."""
     errors = []
     for actor in ACTORS:
         seen = {}
@@ -582,8 +582,8 @@ def check_ownership(shot, story, keyed, iks, gazes, beats):
             seen[(c, s)] = lab
             if e > shot["end"]:
                 errors.append(f"{lab}: {actor} {c} lands at {e}, past the shot end {shot['end']}")
-            if any(side == "arm_l" for _, _, side in iks[actor]) and part in IK_CHAIN or \
-                    any(side == "arm_r" for _, _, side in iks[actor]) and part in ("arm_r", "fore_r"):
+            if not c.endswith(".z") and (any(side == "arm_l" for _, _, side in iks[actor]) and part in IK_CHAIN or
+                                         any(side == "arm_r" for _, _, side in iks[actor]) and part in ("arm_r", "fore_r")):
                 errors.append(f"{lab}: {actor} {c} is owned by IK in this shot")
             if c in ("head.angle", "eyes.drawing") and any(a <= s < u for a, u in gazes[actor]):
                 errors.append(f"{lab}: {actor} {c} at {s} is owned by gaze; drop it from the act")

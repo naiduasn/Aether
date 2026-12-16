@@ -282,11 +282,11 @@ class StagedPerformanceTest(unittest.TestCase):
         self.assertNotIn("ik_r", milo)
         juniper = cp.request(self.library, p, "juniper", where=STILL)
         self.assertEqual(juniper["arm_r"]["upper"], "arm_r")
-        self.assertEqual([row["at"] for row in juniper["ik_r"]], [3110 - d, 3160 - d])
+        self.assertEqual([row["at"] for row in juniper["ik_r"]], [3102 - d, 3160 - d])
         # Milo stands his ground: the synthesized walk starts after the bake and goes nowhere. Juniper hurries in.
         self.assertGreater(milo["walk"]["start"], milo["frames"])
         self.assertEqual(milo["walk"]["to_x"], milo["walk"]["from_x"])
-        self.assertEqual((juniper["walk"]["from_x"], juniper["walk"]["to_x"]), (690, 460))
+        self.assertEqual((juniper["walk"]["from_x"], juniper["walk"]["to_x"]), (760, 482))
 
         rig = copy.deepcopy(items["juniper"])
         del rig["sockets"]["paw_r"]
@@ -299,6 +299,38 @@ class StagedPerformanceTest(unittest.TestCase):
         fallen = copy.deepcopy(p)
         fallen["actions"].append({"actor": "float", "at": 30, "fall": {"to": [0, 0]}})
         self.assertEqual(cp.keyed_carriers(fallen, items), set())  # a fall keeps the existing carrier rules
+
+    STEP = 6  # staging sample spacing, frames
+
+    def check_staging(self, sid, shot, picture, canvas):
+        """Geometry from keys, sampled every STEP frames: faces are seen, heads never pass through each other, the
+        sailing boat stays in frame, Juniper's silent choice is hers alone, and no face or prop hangs as a
+        fragment (under half in view) longer than an entrance or exit (24 frames)."""
+        from examples.paper_boat.performance.staging import ACTORS, FACE, Shot
+
+        s = Shot(picture, canvas)
+        runs = {}
+        for f in range(shot["start"], shot["end"], self.STEP):
+            ids = {l["id"].split("/")[0] for l in s.state(f)["layers"]} - {"room", "float", "stash", "rest"}
+            cast = [actor for actor in ACTORS if actor in ids]
+            if not cast:
+                continue  # title and credits cards
+            view = s.view(f)
+            for actor in cast:
+                hidden = s.face_hidden(f, actor) > 0.2
+                runs[actor] = runs.get(actor, 0) + self.STEP if hidden else 0
+                self.assertLessEqual(runs[actor], 24, f"{actor} face hidden at {f}")
+            if len(cast) == 2:
+                self.assertLessEqual(s.faces_meet(f, *ACTORS), 0.02, f"heads meet at {f}")
+            if sid in ("it_floats", "toward_reeds"):
+                self.assertEqual(s.in_view(f, "paper_boat", view=view), 1.0, f"boat cut at {f}")
+            if sid == "the_choice":
+                self.assertIn(s.in_view(f, "milo", view=view), (0.0, None), f"Milo in the close-up at {f}")
+            for iid in ids:
+                share = s.in_view(f, iid, FACE if iid in ACTORS else None, view)  # close-ups crop bodies
+                cut = share is not None and 0 < share < 0.5  # a stray fragment, not a cropped hold
+                runs[iid, "cut"] = runs.get((iid, "cut"), 0) + self.STEP if cut else 0
+                self.assertLessEqual(runs[iid, "cut"], 24, f"{iid} a fragment at the frame edge at {f}")
 
     def test_headless_bake_and_director_preflight_for_each_shot(self):
         from director import cartoon, cartoon_camera, cartoon_godot, preview, sequence
@@ -319,6 +351,7 @@ class StagedPerformanceTest(unittest.TestCase):
                     self.assertEqual(warnings, [])
                     self.assertEqual(result["schedule"]["frames"], 7200)
                     picture = result["picture"]
+                    self.check_staging(sid, shot, picture, final["canvas"])
                     for attachment in bundle["project"]["attachments"]:
                         at, prop = attachment["at"], attachment["prop"]
                         with self.subTest(contact=prop, frame=at):
@@ -339,6 +372,10 @@ class StagedPerformanceTest(unittest.TestCase):
                         paw = cartoon.socket_world(picture, "juniper.paw_r", at)[4:]
                         target = cartoon.socket_world(picture, "milo.paw_l", at)[4:]
                         self.assertLessEqual(math.dist(paw, target), 8.0)
+                        for f in range(at, at + 37, 4):  # the rescue holds before the haul
+                            paw = cartoon.socket_world(picture, "juniper.paw_r", f)[4:]
+                            target = cartoon.socket_world(picture, "milo.paw_l", f)[4:]
+                            self.assertLessEqual(math.dist(paw, target), 8.0, f)
                         self.assertEqual(cartoon.evaluate(picture, at)["owners"]["paper_boat"],
                                          "juniper.paw_l")
                     if sid == "sink_one":
