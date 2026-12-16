@@ -1,0 +1,132 @@
+{
+ "locks": {
+  "best_boat": {
+   "baked": "d7681f0d0af3a69ef4ed49fd05ccbc8b67b63c0446976f06b3f75285742f518a",
+   "source": "599d878b550d9a8f48459ee9a33d03f1a67b4b53f752fd7bb8537605d54821a1"
+  },
+  "boat_returns": {
+   "baked": "d49acdf1ec2387333b8d43fe27963e85843d285e41c507b0cae5d39b141e67c3",
+   "source": "b688a8f51800b123db0b8c330a133b39c94c8e51b6ff6dc5e2d5e576ef8f9a06"
+  },
+  "breeze_turns": {
+   "baked": "d8a10a1320c6035994b8fe10374cbeb4a0c6414926b320d0e825ed4525716b3f",
+   "source": "0b3a010b55da6644117b09a3045914d5690a55e358549040517d3b2a3f879310"
+  },
+  "careful_promise": {
+   "baked": "124b80bfac60d68d4af0b659db51619c96d2e50339ce342624a6a1914047c376",
+   "source": "f1c96a378706f38a10a865d698b7e18d32e0bec8f0d0e6291583a54063a3a032"
+  },
+  "credits": {
+   "baked": "f23d1f08d8dda2b08a553d7b0969e21a5b1bb5d8c416fe7f39e744ed3cd494e0",
+   "source": "d1eeea611272a8a3a42f84bdda5b322f821dee6f0c661c26782d0c961ccd4a70"
+  },
+  "for_sailing": {
+   "baked": "242640899a14c4017a511e773b57cbc9a00dccf9e1c21116a6ee1b1eaaca0965",
+   "source": "1d1aa69c087bec982d6dddb1e4d91ba9dac53d1e543bd9f835b435628441cb2c"
+  },
+  "galleon_reveal": {
+   "baked": "b4463e92a59a9970e46558114964b89d80aa00a4a1631817312b5a77b3653d89",
+   "source": "fd33318ecbf748f61a9431b902683bc8bfe9ca5f2e9028ff3acb7d37c31a3479"
+  },
+  "galleon_stuck": {
+   "baked": "20571fb87a45bda21a14007b6bf796ca7cb4254946be426269ec1029e9f05cac",
+   "source": "292057860f192dff87c3796d5a55168facdc87f8bba2c41d15af480e21094400"
+  },
+  "gentle_launch": {
+   "baked": "89b95c19c39758215eee32d5b7129c783fb04ed342249f98606574c82e0b0bf4",
+   "source": "3f86c162c02a94bb10d67dbc182653f3ccedd4a683e44d529f55ae9b0300f601"
+  },
+  "grandma_boat": {
+   "baked": "ab2f96d5bcabc3e03c51342324c1e51a54368f9ab7e800ae2e95cc83f990ae54",
+   "source": "af0bd9227b22bb17cf5d5f28e8414fad81e7c8a07020f0f76f8bcef0a35a2e29"
+  },
+  "grandmas_boat": {
+   "baked": "c2f1b43836e82c597650b52f2f813d3e251972880c2a3149d4e0c126244f8fc6",
+   "source": "9cece5e7234ba79462662d6c8ea9abd8cf7eed119cde673c30155b66d11098c8"
+  },
+  "heroic_pose": {
+   "baked": "df85f6e7eb09dcf51566275662e58332414cef5aa6c6dd7d201de052849729b8",
+   "source": "28b02c98d905bb162a5a525b608a9679ac7fdb06d69a50a62fe2951c34965459"
+  },
+  "it_floats": {
+   "baked": "8a18cde4aff14f283ff160266c13e92a5101e79351d0601574a26da190767f79",
+   "source": "12f72edbca9b945f806f16ee8d0ce907d4e325519e75b5d1b816c65f32d85a64"
+  },
+  "launch_one": {
+   "baked": "0b746ad5e4d0993aaec33c2d1bf70e8876200fadd2ca004305b2f3143eb5ba86",
+   "source": "09d08533b9950b1aab28e202f8cc08492de07e263ab08cbbc72ce779ffc4ffad"
+  },
+  "launch_two": {
+   "baked": "50514b967345d4f25de22b96d19e69ded05434af408e43db6467b683ad9c0dc4",
+   "source": "374da58060e6188c26cb3b9a034bb72c4d27fcc8c0a349a504003f34f08b5f54"
+  },
+  "milo_bursts_in": {
+   "baked": "efeaa7d663227eb3252a231689bc9bcfe20e5e5dc53fcefc99959aaf7f1cf62f",
+   "source": "70c3effe19bc22dae3bf50e81c171a9b6d8047a344b34681e4c45a765d0fb12d"
+  },
+  "offer": {
+   "baked": "32aed8e5e1313d41a2e8250ca9a865b4dbc3d82c164916035c4d529a45ca9a08",
+   "source": "b429fe05937d613870a5b13d87a3e557ca030aaf8639f0674638e2b64a39de94"
+  },
+  "pond_morning": {
+   "baked": "bf86601dad0ab60e6b3438424e58afc69bc9175302e5a5856c969421f50e2e62",
+   "source": "55053d0e3beed9673b25f9f6d2c31d0e78a89a18f8d8a7bca36280acc4d1cc2c"
+  },
+  "porch_evening": {
+   "baked": "5b318776202dad6d89b429a2bafc59a8685328865e166eb781d70bdf4b095e0e",
+   "source": "114b26e8bf862c95574fb0d9bf304d3d7e310ae83858774dcf67a35a0f8dd6d8"
+  },
+  "porch_morning": {
+   "baked": "73e8fed69fb58f238bee042cf1af6892435a66106501d12a06534480bb7e0589",
+   "source": "40e4d97c279fe1eb733a9e969e694be9e2e894425ec94951fccd035969515bd9"
+  },
+  "race_invite": {
+   "baked": "e58b37d6e70f80a305b76e63faff6d9083787451848aa66206959b6c0730dee0",
+   "source": "c63d48d46073facabcc027d821eb13c3982adc29f82144b1bbd423fc3eaf33e0"
+  },
+  "sailing_away": {
+   "baked": "2f54c8cfc6c7430170f3e3fb8b434ac32d38d8599f7cbac560529ba37c37a258",
+   "source": "4354be803eec76cfec235c9592156818dcc241ca23564df3cabeb506736f886b"
+  },
+  "sink_one": {
+   "baked": "0219cfde502648c07c9d8229b85f5b8ce46343d4cbbcca3a55d6b499633c4974",
+   "source": "2fbdb3a301eaa4b271be2fbb216a23193131a9e15941735cacfbadb9c0594e98"
+  },
+  "small_boat": {
+   "baked": "1cfef6a9341f045fbd5c7b4658a37739b1fd673a3396aff4aa0f6a7b2d85d3d4",
+   "source": "c80bf8f0e30222c2e23bc4abe51b5e0facbc38505bed1065651a2faca91b9cd8"
+  },
+  "soggy_lump": {
+   "baked": "0f063c28e4d882c3e58eb6937a37afd81d1287435bb02b37c2ffe35bfd1c59c7",
+   "source": "1e563e720d27c9682d9e02fe621be09711674fd07790d9f630213d3abfa032cf"
+  },
+  "the_choice": {
+   "baked": "a7b8c6518f15016eecf5b52999b86974bf2b3db7a45b4f9a98f460231848ea5a",
+   "source": "fb3c10db39bd814f6f73bcaa1e6b4a455b154778d1e00ebb16e2a06d7968704e"
+  },
+  "tip_over": {
+   "baked": "f04fda731a4de129d70ede75ca344a3ff6f9476be1c38bf7524d735b3518eb90",
+   "source": "c12f5c3e777a2431fb3f4f85a2910a6dd43c8c41ef00bc5468086b8d45e2a73e"
+  },
+  "title": {
+   "baked": "e9bcf9d94ca4202b1a1704fefdd46e878304a6bbe4a236a834ea7decf09f2f1c",
+   "source": "183bafcea4b2ed5036c74e1328f4b98ac3b5de2033a7d96916826ca1164aa5eb"
+  },
+  "toward_reeds": {
+   "baked": "65e64006b57170e783d9b71aa7be72c830ba549c0ef6339c73d74dcf78af7508",
+   "source": "04d091fed921340646944a00d9b64cfbcd53b86658c7a7946f1f51c6db398197"
+  },
+  "treasured_boat": {
+   "baked": "dc7220e93cf4cc650f25ccf9dfd7097addec6d6900555b00cc0146322e5e5233",
+   "source": "3541670ef0308462f82a0778251bc117b2abc2296c50fcb2a4fd2c7153a1619a"
+  },
+  "two_boats": {
+   "baked": "82d14288cd9a7dda0782138a2359f4a2e80bbcf55c6ae98efadbf03f87502c90",
+   "source": "bcadeef8466697ee3b2105a68c577b62d88857e49ea20a6505781203cdf5611f"
+  },
+  "wobble": {
+   "baked": "f50832c281e9ca5583cdbd8a3192660eab62d8add853dc1e1988e58eb72db2e8",
+   "source": "461df022fe76da8b2eafdafa6e792be8e98d35232e2a433e31aa683695a1ee25"
+  }
+ }
+}
