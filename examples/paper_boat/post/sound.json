@@ -38,7 +38,9 @@
   {"id": "sink_2_bubble", "anchor": "sink_2", "offset_s": 0.5, "generator": "impact", "args": {"surface": "water", "intensity": 0.15, "size": 0.4}, "gain_db": -19,
    "repeat": {"count": 2, "every_s": 0.6}, "sdh": "[One bubble]"},
   {"id": "sink_1_glug", "anchor": "glug", "generator": "impact", "args": {"surface": "water", "intensity": 0.45, "size": 1.4}, "gain_db": -12, "sdh": "[Glug]"},
-  {"id": "mast_snag", "anchor": "mast_snag", "generator": "rustle", "args": {"seconds": 0.8, "intensity": 0.5}, "gain_db": -13, "pan": -0.3, "sdh": "[Paper crumples]"},
+  {"id": "mast_snag", "anchor": "mast_snag", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.35, "size": 0.8}, "gain_db": -14, "pan": -0.3, "sdh": "[Snag]"},
+  {"id": "mast_crumple", "anchor": "mast_snag", "offset_frames": 56, "generator": "rustle", "args": {"seconds": 0.8, "intensity": 0.55}, "gain_db": -12, "pan": -0.3, "sdh": "[Paper crumples]",
+   "note": "On E's bend at 1756, where galleon_stuck swaps galleon for galleon_bent. Snag at 1700, bend 56 frames later."},
   {"id": "slip_scuff", "anchor": "slip", "generator": "rustle", "args": {"seconds": 0.5, "intensity": 0.6}, "gain_db": -12, "pan": -0.2, "sdh": "[Scrabbling]"},
   {"id": "catch_grab", "anchor": "catch", "generator": "impact", "args": {"surface": "leaf", "intensity": 0.4, "size": 1.2}, "gain_db": -12},
   {"id": "galleon_fish_out", "anchor": "fish_out", "generator": "impact", "args": {"surface": "water", "intensity": 0.4, "size": 1.3}, "gain_db": -13, "sdh": "[Dripping]"},
@@ -54,7 +56,6 @@
  "mix": {
   "format": {"channels": 2, "sample_rate": 48000, "fps": 24, "samples_per_frame": 2000},
   "speaker_pan": {"milo": -0.15, "juniper": 0.15},
-  "dialogue_gain_db": {"milo": 0, "juniper": 4},
   "stem_trims_db": {"dialogue": 0, "music": 0, "effects": 0, "ambience": 0},
   "stem_trims_note": "Levels live in each sound's gain_db. Delivery applies these trims to whole stems after the score and they stay at 0 until a listening pass on the mix.",
   "duck": {"music_db": -9, "pad_frames": 6,
