@@ -13,10 +13,13 @@ from examples.paper_boat.delivery import delivery as d  # noqa: E402
 def story(**kw):
     s = dict(film_id="paper_boat", fps=24, frames=7200, sample_rate=48000,
              shots=[dict(id="titles", start=0, end=240, set="porch", action="title card"),
-                    dict(id="porch_wide", start=240, end=6960, set="porch", action="film"),
-                    dict(id="credits", start=6960, end=7200, set="pond", action="credits")],
+                    dict(id="porch_wide", start=240, end=6720, set="porch", action="film"),
+                    dict(id="credits", start=6720, end=7200, set="card", action="credits")],
              lines=[dict(id="milo_hello", speaker="milo", start=300, end=360, text="Look at my boat!")],
-             cues=dict(credits=6960))
+             cues=dict(credits_in=6720),
+             titles=[dict(id="title_main", start=24, end=216, text="The Paper Boat")],
+             credits=[dict(id="credits_cast", start=6744, end=6960, text="Milo · Juniper"),
+                      dict(id="credits_made", start=6960, end=7152, text="An original Aether short")])
     s.update(kw)
     return s
 
@@ -27,10 +30,11 @@ class Delivery(unittest.TestCase):
         gap = story(shots=[dict(id="a", start=0, end=100), dict(id="b", start=120, end=7200)])
         self.assertTrue(any("gap or overlap" in p for p in d.story_problems(gap)))
         self.assertTrue(d.story_problems(story(frames=720)))
+        self.assertTrue(any("credits_in" in p for p in d.story_problems(story(cues={}))))
 
     def test_film_and_plan(self):
         f = d.film(story())
-        self.assertEqual([(c["first"], c["end"]) for c in f["clips"]], [(0, 240), (240, 6960), (6960, 7200)])
+        self.assertEqual([(c["first"], c["end"]) for c in f["clips"]], [(0, 240), (240, 6720), (6720, 7200)])
         p = d.plan(story(), "/nowhere")
         self.assertEqual([j["key"] for j in p["jobs"]][-2:], ["master", "seek"])
         self.assertTrue(all("worker-03" in j["command"] for j in p["jobs"]))

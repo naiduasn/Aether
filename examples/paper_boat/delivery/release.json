@@ -19,23 +19,82 @@
   "renderer_identity": "TBD: ThorVG identity advertised by the worker"
  },
  "approvals": [
-  {"id": "story", "what": "Story and timed screenplay (1.5A)", "state": "open", "by": null},
-  {"id": "art", "what": "Character and set art (1.5B)", "state": "open", "by": null},
-  {"id": "picture_lock", "what": "Every shot locked after preview review", "state": "open", "by": null},
-  {"id": "sound_mix", "what": "Final mix and dialogue balance (1.5F)", "state": "open", "by": null},
-  {"id": "final_master", "what": "Viewing of the fetched master", "state": "open", "by": null}
+  {
+   "id": "story",
+   "what": "Story and timed screenplay (1.5A)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "art",
+   "what": "Character and set art (1.5B)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "picture_lock",
+   "what": "Every shot locked after preview review",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "sound_mix",
+   "what": "Final mix and dialogue balance (1.5F)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "final_master",
+   "what": "Viewing of the fetched master",
+   "state": "open",
+   "by": null
+  }
  ],
  "cast_rights": [
-  {"role": "milo", "state": "open", "evidence": null, "note": "Voice performer release; synthetic stand-ins cannot be released as performances"},
-  {"role": "juniper", "state": "open", "evidence": null, "note": "Voice performer release"}
+  {
+   "role": "milo",
+   "state": "open",
+   "evidence": null,
+   "note": "Voice performer release; synthetic stand-ins cannot be released as performances"
+  },
+  {
+   "role": "juniper",
+   "state": "open",
+   "evidence": null,
+   "note": "Voice performer release"
+  }
  ],
  "rights": [
-  {"asset": "cast rigs (milo, juniper)", "state": "open", "evidence": null},
-  {"asset": "sets (porch, pond)", "state": "open", "evidence": null},
-  {"asset": "props (paper boat and others)", "state": "open", "evidence": null},
-  {"asset": "music", "state": "open", "evidence": null},
-  {"asset": "sound effects", "state": "open", "evidence": null},
-  {"asset": "fonts in titles and credits", "state": "open", "evidence": null}
+  {
+   "asset": "cast rigs (milo, juniper)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "sets (porch, pond)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "props (paper boat and others)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "music",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "sound effects",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "fonts in titles and credits",
+   "state": "open",
+   "evidence": null
+  }
  ],
  "privacy": {
   "no_personal_data_in_frames_or_captions": false,
@@ -44,28 +103,114 @@
   "evidence_paths_kept_private": false
  },
  "credits": {
-  "cue": "credits",
+  "cue": "credits_in",
   "min_frames": 240,
+  "note": "On-screen cards come from story.json credits (1.5A). They carry no personal names until performers and crew confirm and consent.",
+  "story_ids": [
+   "credits_cast",
+   "credits_made"
+  ],
   "entries": [
-   {"role": "Milo", "name": "TBD"},
-   {"role": "Juniper", "name": "TBD"},
-   {"role": "Written by", "name": "TBD"},
-   {"role": "Music", "name": "TBD"}
+   {
+    "role": "Voice of Milo",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Voice of Juniper",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Story",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Music",
+    "name": "TBD",
+    "consent": false
+   }
   ]
  },
  "checklist": [
-  {"id": "story_contract", "what": "story.json passes delivery.py contract checks", "state": "open", "evidence": null},
-  {"id": "shots_locked", "what": "locks.json pins every shot on its story range", "state": "open", "evidence": null},
-  {"id": "master_rendered", "what": "Master rendered on worker-03 and fetched; receipt hashes verify", "state": "open", "evidence": null},
-  {"id": "format", "what": "7200 frames, 1920x1080, 14400000 samples per channel", "state": "open", "evidence": null},
-  {"id": "coverage", "what": "Master shots equal story shots, in order, covering [0, 7200)", "state": "open", "evidence": null},
-  {"id": "av_timing", "what": "Every line onset on its scheduled sample", "state": "open", "evidence": null},
-  {"id": "seek", "what": "Seek range across a cut equals the master slice", "state": "open", "evidence": null},
-  {"id": "captions", "what": "SRT and VTT agree and time every line", "state": "open", "evidence": null},
-  {"id": "credits", "what": "Credits on screen from the credits cue with confirmed names", "state": "open", "evidence": null},
-  {"id": "rights", "what": "Every rights and cast-rights row cleared", "state": "open", "evidence": null},
-  {"id": "privacy", "what": "Every privacy item confirmed", "state": "open", "evidence": null},
-  {"id": "restore", "what": "Library restored from the lock into a fresh folder reproduces the prepared picture", "state": "open", "evidence": null},
-  {"id": "release_decision", "what": "Owner decides on any release; this tool never uploads or publishes", "state": "open", "evidence": null}
+  {
+   "id": "story_contract",
+   "what": "story.json passes delivery.py contract checks",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "shots_locked",
+   "what": "locks.json pins every shot on its story range",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "master_rendered",
+   "what": "Master rendered on worker-03 and fetched; receipt hashes verify",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "format",
+   "what": "7200 frames at 1920x1080; 14400000 samples per channel; decoded stereo 48 kHz AAC",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "coverage",
+   "what": "Master plan.edit.clips equal the 32 story shots, in order, covering [0, 7200)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "av_timing",
+   "what": "Every line onset on its scheduled sample",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "seek",
+   "what": "Seek range across a cut equals the master slice",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "captions",
+   "what": "SRT and VTT agree and time every line",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "credits",
+   "what": "Credit cards credits_cast and credits_made on screen inside [credits_in, 7200); names confirmed with consent",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "rights",
+   "what": "Every rights and cast-rights row cleared",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "privacy",
+   "what": "Every privacy item confirmed",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "restore",
+   "what": "Library restored from the lock into a fresh folder reproduces the prepared picture",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "release_decision",
+   "what": "Owner decides on any release; this tool never uploads or publishes",
+   "state": "open",
+   "evidence": null
+  }
  ]
 }

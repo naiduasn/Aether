@@ -7,8 +7,8 @@
     python -B examples/paper_boat/delivery/delivery.py check STORY SCRATCH [--release release.json]
     python -B examples/paper_boat/delivery/delivery.py status STORY [--release release.json] [--report SCRATCH/report.json]
 
-STORY is examples/paper_boat/story/story.json (owned by 1.5A): film_id, fps, frames, sample_rate,
-shots [{id, start, end, set, action}], lines [{id, speaker, start, end, text}], cues {name: frame}. One absolute
+STORY is examples/paper_boat/story/story.json (owned by 1.5A, story/README.md): film_id, fps, frames, sample_rate,
+shots [{id, start, end, set, action}], lines [{id, speaker, start, end, text}], cues {name: frame}, plus titles and credits [{id, start, end, text}] and the credits_in cue. One absolute
 zero-based frame clock; every range is half-open [start, end).
 
 PROJECTS is a folder of baked, locked F0 projects, PROJECTS/SHOT.json (or one PROJECTS/film.json for every shot).
@@ -41,6 +41,8 @@ PREVIEW_WIDTH = 960
 WORKER, PRIORITY, BACKEND = "worker-03", -10, "thorvg"
 ID = re.compile(r"^[a-z][a-z0-9_]*$")
 CAST = {"milo", "juniper"}
+CREDITS_CUE = "credits_in"  # 1.5A: the credits shot runs [credits_in, frames)
+AAC_PAD = 2048  # the AAC decode may run past the PCM by up to one or two priming frames (1.4E: +768)
 
 
 def read(path):
@@ -80,14 +82,30 @@ def story_problems(story):
         p.append(f"shots end at {at}, not {FRAMES}")
     if len({s.get("id") for s in shots}) != len(shots):
         p.append("shot ids repeat")
+    spans = [(x.get("start"), x.get("end")) for x in shots]
     for ln in story.get("lines") or []:
+        if not any(isinstance(a, int) and a <= ln.get("start", -1) and ln.get("end", FRAMES + 1) <= b for a, b in spans):
+            p.append(f"line {ln.get('id')} does not fall inside one shot")
         if ln.get("speaker") not in CAST:
             p.append(f"line {ln.get('id')} has speaker {ln.get('speaker')!r}")
         if not (0 <= ln.get("start", -1) < ln.get("end", -1) <= FRAMES):
             p.append(f"line {ln.get('id')} range is outside [0, {FRAMES})")
     for name, f in (story.get("cues") or {}).items():
-        if not isinstance(f, int) or not 0 <= f <= FRAMES:
+        if not isinstance(f, int) or not 0 <= f < FRAMES:
             p.append(f"cue {name} at {f!r} is off the clock")
+    cin = (story.get("cues") or {}).get(CREDITS_CUE)
+    if cin is None:
+        p.append(f"story has no {CREDITS_CUE} cue")
+    elif not any(x.get("id") == "credits" and x.get("start") == cin and x.get("end") == FRAMES for x in shots):
+        p.append(f"no credits shot runs [{CREDITS_CUE}={cin}, {FRAMES})")
+    edge = cin if isinstance(cin, int) else FRAMES
+    for kind, lo, hi in (("titles", 0, edge), ("credits", edge, FRAMES)):
+        rows = story.get(kind) or []
+        if not rows:
+            p.append(f"story has no {kind}")
+        for i, r in enumerate(rows):
+            if not (lo <= r.get("start", -1) < r.get("end", -1) <= hi) or (i and r["start"] < rows[i - 1]["end"]):
+                p.append(f"{kind} {r.get('id')} is outside [{lo}, {hi}) or overlaps the previous one")
     return p
 
 
@@ -274,16 +292,20 @@ def release_problems(release, story):
         if v is not True:
             p.append(f"privacy {k}: not confirmed")
     credits = release.get("credits", {})
-    start = (story.get("cues") or {}).get(credits.get("cue", "credits"))
+    start = (story.get("cues") or {}).get(credits.get("cue", CREDITS_CUE))
     if start is None:
-        p.append(f"story has no '{credits.get('cue', 'credits')}' cue for the credits")
+        p.append(f"story has no '{credits.get('cue', CREDITS_CUE)}' cue for the credits")
     elif not 0 < start < FRAMES or FRAMES - start < credits.get("min_frames", 0):
         p.append(f"credits start at {start}, leaving under {credits.get('min_frames')} frames")
+    on_screen = {c.get("id") for c in story.get("credits") or []}
+    for cid in credits.get("story_ids", []):
+        if cid not in on_screen:
+            p.append(f"credit card {cid} is not in story credits")
     if not credits.get("entries"):
         p.append("credits list is empty")
     for e in credits.get("entries", []):
-        if not e.get("name") or e["name"].startswith("TBD"):
-            p.append(f"credit {e.get('role')} has no confirmed name")
+        if not e.get("name") or e["name"].startswith("TBD") or not e.get("consent"):
+            p.append(f"credit {e.get('role')} has no confirmed, consented name")
     meta = release.get("package", {})
     for k, v in meta.items():
         if v in (None, "", "TBD") or (isinstance(v, str) and v.startswith("TBD")):
@@ -310,32 +332,47 @@ def check(story, scratch, release):
     ok("evidence present: fetched master receipt, frames and attempt", not missing, missing)
     if not missing:
         rec, frames, att = (read(n) for n in need)
-        video = rec.get("decoded", {}).get("video", [])
+        dec, plan_ = rec.get("decoded", {}), rec.get("plan", {})
+        video, audio = dec.get("video", []), dec.get("audio", [])
         ok(f"picture: {FRAMES} frames at {WIDTH}x{HEIGHT}, decoded without failures",
-           len(frames) == FRAMES and video[1:4] == [WIDTH, HEIGHT, FRAMES] and not rec.get("decoded", {}).get("failures"),
-           dict(frames=len(frames), video=video))
-        ok(f"sound: {SAMPLES} samples per channel ({STEP} per frame)", rec.get("samples") == SAMPLES, rec.get("samples"))
+           len(frames) == FRAMES and video[1:4] == [WIDTH, HEIGHT, FRAMES] and not dec.get("failures")
+           and plan_.get("frames") == [0, FRAMES] and plan_.get("settings", {}).get("width") == WIDTH
+           and plan_.get("settings", {}).get("height") == HEIGHT, dict(frames=len(frames), video=video))
+        ok(f"sound: {SAMPLES} samples per channel ({STEP} per frame), stereo 48 kHz in the decoded movie",
+           rec.get("samples") == SAMPLES and plan_.get("samples_range") == [0, SAMPLES]
+           and plan_.get("edit", {}).get("samples") == SAMPLES and audio[1:3] == [2, RATE]
+           and 0 <= (audio[3] if len(audio) > 3 else -1) - SAMPLES < AAC_PAD, dict(samples=rec.get("samples"), audio=audio))
         ok("receipt hashes: frames.json and movie.mp4 match their receipt",
            sha(remote / "frames.json") == rec.get("frames_sha256")
            and (remote / "movie.mp4").exists() and sha(remote / "movie.mp4") == rec.get("mp4_sha256"))
-        ok(f"worker: rendered on {WORKER}, not locally", att.get("worker", WORKER) == WORKER and "cartoon" in att, att.get("cartoon"))
-        seq = rec.get("shots") or rec.get("plan", {}).get("shots")
+        ok(f"worker: rendered on {WORKER} with {BACKEND}; the attempt and receipt name the same identity",
+           att.get("worker") == WORKER and rec.get("cartoon_backend") == BACKEND
+           and att.get("cartoon") == dict(backend=BACKEND, identity=rec.get("cartoon")),
+           dict(worker=att.get("worker"), cartoon=att.get("cartoon"), engine=rec.get("engine", {}).get("head")))
+        clips = plan_.get("edit", {}).get("clips") or []
+        have = [[c.get("id"), c.get("start"), c.get("stop")] for c in clips]
         want = [[k, a, b] for k, a, b in shots_of(story)] if not sp else None
-        ok("shot coverage: the master's shots are the story's, in order, covering [0, 7200) exactly",
-           seq is not None and [[s[0], s[1], s[2]] if isinstance(s, list) else [s["id"], s["first"], s["end"]] for s in seq] == want,
-           dict(have=seq and len(seq), want=want and len(want)))
+        ok("shot coverage: the master's clips are the story's shots, in order, timeline [0, 7200) exactly, each from "
+           "its own absolute source frames",
+           have == want and all(c.get("first") == c.get("start") and c.get("end") == c.get("stop") for c in clips)
+           and all(rec.get("sources", {}).get(c["id"], {}).get("frames") == [c["start"], c["stop"]] for c in clips),
+           dict(have=len(have), want=want and len(want), first_mismatch=next((h for h, w in zip(have, want or []) if h != w), None)))
         onsets = {o["instance"]: o for s in rec.get("sources", {}).values() for o in s.get("onsets", [])}
         late = []
         for ln in story.get("lines") or []:
-            hit = [o for n, o in onsets.items() if ln["id"] in n]
+            # Director names each dialogue instance line_<n>_<clip>; E/F use the story line id as the clip name.
+            hit = [o for n, o in onsets.items() if n.endswith("_" + ln["id"])]
             if len(hit) != 1 or hit[0]["onset_sample"] != hit[0]["scheduled_sample"] \
                     or not ln["start"] * STEP <= hit[0]["onset_sample"] < ln["end"] * STEP:
                 late.append(ln["id"])
         ok("A/V timing: every line has one onset, on its scheduled sample, inside its story range", not late, late[:8])
         seek = scratch / "remote" / "seek"
         if (seek / "frames.json").exists():
-            a, b = map(int, read(seek / "receipt.json")["plan"]["frames"])
-            ok(f"seek [{a}, {b}) equals the master slice", read(seek / "frames.json") == frames[a:b])
+            sr = read(seek / "receipt.json")
+            a, b = map(int, sr["plan"]["frames"])
+            ok(f"seek [{a}, {b}) across a cut equals the master's frames, with its sample count",
+               a < b and any(a < c < b for c in cuts_of(story)) and read(seek / "frames.json") == frames[a:b]
+               and sr.get("samples") == (b - a) * STEP)
     caps = [mine / f"paper_boat.{x}" for x in ("srt", "vtt")]
     have = [c for c in caps if c.exists()]
     ok("captions present: SRT and WebVTT", len(have) == 2, [str(c) for c in caps if not c.exists()])
