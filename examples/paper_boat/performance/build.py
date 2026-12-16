@@ -1,4 +1,4 @@
-"""Performance authoring and shot assembly for "The Paper Boat" (1.5E). Draft, untested.
+"""Performance authoring and shot assembly for "The Paper Boat" (1.5E).
 
     python -B examples/paper_boat/performance/build.py source OUT [--story S] [--shot ID ...] [inputs]
     python -B examples/paper_boat/performance/build.py bake LIBRARY OUT [--story S] [--shot ID ...] [--unlock ID ...] [inputs]
@@ -15,10 +15,20 @@ writes one plain F0 project per story shot on the absolute film clock.
 `source` is pure data, no Library: OUT/source/ID.json holds {project, views, camera} for each shot. The project is
 blocking (stance, walks, breath, blinks), IK reaches, gaze, beats, poses with torso follow-through, the carriers
 that own floating and swapped props, attachments derived from the story's contacts, and the full dialogue plan.
+Juniper is cast as B's juniper_pb (performance.json "cast"), whose paw_r socket lets the rescue reach with her free
+right paw while the left holds the boat.
+
+Carriers are undrawn rigs keyed in F0 (the solver passes them through; build eases their moves): `float` owns every
+prop on the water, behind B's water lip, stepping in front of the cast for a shot's float_front window while a
+launched boat drops and drifts clear of Milo; `stash` sits behind the set's back drawing and swaps prop variants (on
+the swap frame it stands on the incoming variant's socket, so the attachment's keep-world grip is identity); `rest`
+holds a prop that rests off its set socket since an earlier shot (an attachment keeps the world pose it was put
+down at, while a new shot starts each owner at its socket).
 
 `bake` runs the 1.4 chain per shot, the same order as examples/biscuit/short_check.py: cartoon_acting.expand, the
 Godot contact bake (cartoon_perform.bake_scene), cartoon_face.expand with the views, cartoon_camera.direct with the
-plan. It writes OUT/ID.json, OUT/sequence.json (one clip per story shot, ids and order equal to story.json, first ==
+plan. Each shot is baked on a shot-local clock (LEAD frames before its start, a little past its cut) and shifted
+back to absolute frames, so a late shot bakes as fast as an early one. It writes OUT/ID.json, OUT/sequence.json (one clip per story shot, ids and order equal to story.json, first ==
 start, end == end, cuts with audio "incoming"), OUT/shots.json ({shots: [{id, project, first, end}]}, for post's
 --performance) and OUT/report.json. Card shots (title, credits) get an unbaked, actor-free project for post to dress.
 
@@ -97,9 +107,27 @@ def load_story(path):
     return s
 
 
+# B's *_pb@1 rigs are the listener rigs plus chest and paw_r sockets (1.5B), so they act and turn the same way.
+PB = {"cast/milo_pb@1": "cast/milo_listener@1", "cast/juniper_pb@1": "cast/juniper_listener@1"}
+
+
+def acting_cast():
+    from director import cartoon_acting
+    cast = cartoon_acting.load_cast()
+    cast["rigs"].update({pb: {"base": base} for pb, base in PB.items()})
+    return cast
+
+
+def acting_faces():
+    from director import cartoon_face
+    faces = cartoon_face.load_faces()
+    faces["rigs"].update({pb: faces["rigs"][base] for pb, base in PB.items()})
+    return faces
+
+
 def facings():
     """+1 for a right-facing rig, -1 for a left-facing one, from the acting cast map (with `base` inheritance)."""
-    rigs = read(CAST)["rigs"]
+    rigs = dict(read(CAST)["rigs"], **{pb: {"base": base} for pb, base in PB.items()})
 
     def side(ref):
         r = rigs[ref]
@@ -128,10 +156,10 @@ def film_frame(v, cues, label):
     return cues[m[1]] + int(m[2] or 0)
 
 
-def frame(v, shot, cues, label):
-    """Local integer or cue[+-N], to an absolute frame inside the shot."""
+def frame(v, shot, cues, label, end_ok=False):
+    """Local integer or cue[+-N], to an absolute frame inside the shot (or its end, for an `until`)."""
     f = shot["start"] + v if isinstance(v, int) else film_frame(v, cues, label)
-    if not shot["start"] <= f < shot["end"]:
+    if not shot["start"] <= f < shot["end"] + end_ok:
         raise ValueError(f"{label}: {v!r} is frame {f}, outside {shot['id']} [{shot['start']}, {shot['end']})")
     return f
 
@@ -188,11 +216,20 @@ def owner_at(rows, f):
 
 # ---------- one shot ----------
 
-def mark_actions(actor, block, shot, cues, ground, offstage, label):
+# The listener and pb rigs' `stand` pose without the head and eyes, for an actor whose gaze owns those from frame 0.
+# ponytail: copied from the rigs (all rest values); read the rig's own pose if a cast with a different stand arrives
+STAND_BODY = {"joints": {p: {"angle": 0} for p in ("body", "arm_l", "arm_r", "leg_f", "leg_b", "fore_l", "fore_r")},
+              "drawings": {"mouth": "mouth_rest"}}
+
+
+def mark_actions(actor, block, shot, cues, ground, offstage, label, gazed=False):
     """Stance from frame 0 (so the cut's first frame is already set), breath, and an optional walk with footfall cues."""
     x = block["x"] if block else offstage
-    out = [{"actor": actor, "at": 0, "pose": "stand", "joints": {"root": {"x": x, "y": ground}}},
-           {"actor": actor, "at": 0, "breath": dict(BREATH[actor])}]
+    stance = {"actor": actor, "at": 0, "pose": "stand", "joints": {"root": {"x": x, "y": ground}}}
+    if gazed:
+        stance = {"actor": actor, "at": 0, "joints": dict(copy.deepcopy(STAND_BODY["joints"]), root={"x": x, "y": ground}),
+                  "drawings": dict(STAND_BODY["drawings"])}
+    out = [stance, {"actor": actor, "at": 0, "breath": dict(BREATH[actor])}]
     extra = {}
     if block and "walk" in block:
         a, u, every = frame(block["at"], shot, cues, label), frame(block["until"], shot, cues, label), block["every"]
@@ -207,6 +244,23 @@ def mark_actions(actor, block, shot, cues, ground, offstage, label):
 def at_or_preroll(v, shot, cues, label):
     """Local 0 means 'already so when the shot opens': key it at film frame 0."""
     return 0 if v == 0 else frame(v, shot, cues, label)
+
+
+def eased_keys(actor, rows):
+    """(at, {channel: value}, frames) moves as one-frame F0 keys on a sine in-out curve, for rigs the solver passes
+    through (F0 itself blends linearly). Moves may not overlap."""
+    out, cur, busy = [], {}, -1
+    for at, target, n in rows:
+        if at <= busy:
+            raise ValueError(f"{actor}: a move at {at} starts before the previous one lands at {busy}")
+        start = {c: cur.get(c, v) for c, v in target.items()}
+        for i in range(1, n + 1):
+            e = 0.5 - 0.5 * math.cos(math.pi * i / n)
+            vals = {c: round(start[c] + (v - start[c]) * e, 3) for c, v in target.items()}
+            out.append({"actor": actor, "at": at + i - 1, "joints": {"root": vals}, "frames": 1})
+        cur.update(target)
+        busy = at + n - 1
+    return out
 
 
 def act_actions(a, poses, sign, state, f, label):
@@ -288,9 +342,11 @@ def camera_plan(keys, shot, cues, label, refs):
 def dialogue_plan(story, voices):
     """D's dialogue (F0 entries plus refs) when given; else one clip per story line, ref dialogue/LINE@1, refs key ==
     line id, so Director's instance is line_<n>_<line id> as delivery expects."""
+    mouth = {}
     if voices:
         v = read(voices)
         rows, refs = (v, {}) if isinstance(v, list) else (v["dialogue"], v.get("refs", {}))
+        mouth = {} if isinstance(v, list) else v.get("mouth_overrides", {})
     else:
         rows = [{"speaker": ln["speaker"], "clip": ln["id"], "at": ln["start"], "end": ln["end"], "pan": PAN[ln["speaker"]]}
                 for ln in story["lines"]]
@@ -301,20 +357,20 @@ def dialogue_plan(story, voices):
         ln = lines.get(r["clip"])
         if not ln or (r["at"], r["end"], r["speaker"]) != (ln["start"], ln["end"], ln["speaker"]):
             raise ValueError(f"dialogue {r['clip']}: does not match story line timing or speaker")
-    return rows, refs
+    return rows, refs, mouth
 
 
 def source(story, perf, shot, ctx):
     """One shot's {project, views, camera} and its ownership report. Pure data."""
     sid, label = shot["id"], f"shot {shot['id']}"
     cues, stage = ctx["cues"], perf["stage"]
-    rows, line_refs = ctx["dialogue"]
+    rows, line_refs, mouth = ctx["dialogue"]
     base = {"cartoon": 1, "title": f"The Paper Boat · {sid}", "description": shot["action"], "fps": FPS,
             "sample_rate": RATE, "duration_s": FRAMES // FPS, "time_unit": "source_frame",
             "canvas": {"width": STAGE[2], "height": STAGE[3], "background": "#cde8f2"},
             "refs": dict(line_refs), "props": {}, "cues": dict(story["cues"]),
             "camera": [{"at": 0, "center": [480, 270], "zoom": 1.0}], "attachments": [],
-            "dialogue": copy.deepcopy(rows), "mouth_overrides": {}, "sounds": [], "actions": []}
+            "dialogue": copy.deepcopy(rows), "mouth_overrides": copy.deepcopy(mouth), "sounds": [], "actions": []}
     if ctx["sound"]:
         base.update(copy.deepcopy({k: v for k, v in ctx["sound"].items() if k in ("sounds", "mouth_overrides")}))
     if shot["set"] == CARD:
@@ -327,7 +383,7 @@ def source(story, perf, shot, ctx):
     evening = "evening_ref" in sset and shot["start"] >= story["cues"]["evening_open"]
     room = sset["evening_ref"] if evening else sset["ref"]
     anchors = dict(stage["anchors"], **ctx["anchors"].get(room, {}).get("sockets", {}))
-    p["refs"].update({"room": room, **{a: story["cast"][a]["ref"] for a in ACTORS}})
+    p["refs"].update({"room": room, **{a: perf.get("cast", {}).get(a) or story["cast"][a]["ref"] for a in ACTORS}})
     for prop in sp.get("props", []):
         p["refs"][prop] = story["props"][prop]["ref"]
     timeline, s0, s1 = ctx["owners"], shot["start"], shot["end"]
@@ -340,8 +396,17 @@ def source(story, perf, shot, ctx):
         for r in timeline[prop][1:]:
             if s0 <= r[0] < s1:
                 p["attachments"].append({"prop": prop, "from": r[2], "to": r[1], "at": r[0]})
+    rest = sp.get("rest", {})  # a prop that rests off its set socket since an earlier shot: a static carrier holds it there
+    for prop, off in rest.items():
+        if not str(held.get(prop)).startswith("room.") or any(m["prop"] == prop for m in p["attachments"]):
+            raise ValueError(f"{label}: rest {prop} must start on a set socket and stay there for the shot")
+        rest_at = [a + d for a, d in zip(anchors[held[prop][5:]], off)]
+        p["props"][prop] = "rest.hold"
+        held[prop] = "rest.hold"
+    if len(rest) > 1:
+        raise ValueError(f"{label}: one rest carrier per shot")
     sockets = set(held.values()) | {m["to"] for m in p["attachments"]}
-    carriers = [c for c in ("float", "stash") if any(s.startswith(c + ".") for s in sockets) or (c == "float" and "float" in sp)]
+    carriers = [c for c in ("float", "stash", "rest") if any(s.startswith(c + ".") for s in sockets) or (c == "float" and "float" in sp)]
     for c in carriers:
         p["refs"][c] = perf["carriers"][c]["ref"]
     for m in p["attachments"]:  # ponytail: actor sockets on the rigs are checked by the bake, not here
@@ -350,26 +415,56 @@ def source(story, perf, shot, ctx):
 
     acts, keyed, blinks_block = [], {a: [] for a in ACTORS}, {a: [] for a in ACTORS}
     for actor in ACTORS:
+        gazed = any(g["actor"] == actor and g["at"] == 0 for g in sp.get("gaze", []))
         a_out, extra = mark_actions(actor, sp["blocking"].get(actor), shot, cues, stage["ground_y"], stage["offstage_x"],
-                                    f"{label} {actor} blocking")
+                                    f"{label} {actor} blocking", gazed)
         acts += a_out
         p["cues"].update(extra)
     if "float" in carriers:
         wx, wy = anchors["water"]
         keys = sp.get("float") or [[0, 0, 0, 0, 1]]
-        for i, (at, dx, dy, ang, n) in enumerate(keys):
-            f = at_or_preroll(at, shot, cues, f"{label} float[{i}]")
-            acts.append({"actor": "float", "at": f, "joints": {"root": {"x": wx + dx, "y": wy + dy, "angle": ang}},
-                         "frames": n, "ease": "sine_in_out"})
+        rows = [(at_or_preroll(at, shot, cues, f"{label} float[{i}]"), {"x": wx + dx, "y": wy + dy, "angle": ang}, n)
+                for i, (at, dx, dy, ang, n) in enumerate(keys)]
+        acts += eased_keys("float", rows)
+        if acts[-1]["at"] >= s1:
+            raise ValueError(f"{label}: the float's last move lands at {acts[-1]['at']}, past the shot end {s1}")
     for c in carriers:  # depth is stepped: the float sits behind B's water lip for the whole film
         acts.append({"actor": c, "at": 0, "joints": {"root": {"z": perf["carriers"][c]["z"]}}})
+    if "float_front" in sp:  # a launch: in front of the cast while the boat drops from the paw and drifts clear of it
+        lab = f"{label} float_front"
+        f0, f1 = (frame(v, shot, cues, lab) for v in sp["float_front"])
+        if "float" not in carriers or not f0 < f1:
+            raise ValueError(f"{lab}: needs the float and a start before its end")
+        acts += [{"actor": "float", "at": f0, "joints": {"root": {"z": perf["carriers"]["float"]["front_z"]}}},
+                 {"actor": "float", "at": f1, "joints": {"root": {"z": perf["carriers"]["float"]["z"]}}}]
+    if "rest" in carriers:
+        acts.append({"actor": "rest", "at": 0, "joints": {"root": {"x": rest_at[0], "y": rest_at[1]}}, "frames": 1})
     if "stash" in carriers:
-        acts.append({"actor": "stash", "at": 0, "joints": {"root": {"x": -600, "y": stage["ground_y"]}}, "frames": 1})
+        park = {"x": -600, "y": stage["ground_y"], "angle": 0}
+        acts.append({"actor": "stash", "at": 0, "joints": {"root": dict(park)}, "frames": 1})
+        # An attachment keeps the prop's world pose, so on the swap frame the stash sits exactly on the socket the
+        # incoming variant goes to (its grip is then identity) and leaves on the next frame with the outgoing one.
+        # The stash's depth is behind the set's backdrop, so whatever it holds is never seen.
+        for m in p["attachments"]:
+            if m["from"] != "stash.hold":
+                continue
+            to, at = m["to"], m["at"]
+            if to == "float.hold":
+                pose = {}
+                for a in sorted((a for a in acts if a["actor"] == "float" and a["at"] <= at and "x" in a["joints"]["root"]),
+                                key=lambda a: a["at"]):
+                    pose.update(a["joints"]["root"])
+            elif to.startswith("room.") and to[5:] in anchors:
+                pose = {"x": anchors[to[5:]][0], "y": anchors[to[5:]][1], "angle": 0}
+            else:
+                raise ValueError(f"{label}: {m['prop']} swaps onto {to}; only float.hold and set sockets are placed")
+            acts += [{"actor": "stash", "at": at, "joints": {"root": dict(pose)}, "frames": 1},
+                     {"actor": "stash", "at": at + 1, "joints": {"root": dict(park)}, "frames": 1}]
 
     gazes = {a: [] for a in ACTORS}
     for i, g in enumerate(sp.get("gaze", [])):
         lab = f"{label} gaze[{i}]"
-        f, u = at_or_preroll(g["at"], shot, cues, lab), frame(g["until"], shot, cues, lab)
+        f, u = at_or_preroll(g["at"], shot, cues, lab), frame(g["until"], shot, cues, lab, end_ok=True)
         if isinstance(g["look"], str) and g["look"] not in p["refs"]:
             raise ValueError(f"{lab}: looks at {g['look']!r}, which is not in this shot")
         acts.append({"actor": g["actor"], "at": f, "until": u,
@@ -391,10 +486,19 @@ def source(story, perf, shot, ctx):
         if drop - set(a.get("drop", [])):
             yields.append([lab, sorted(drop - set(a.get("drop", [])))])
         out, k = act_actions(dict(a, drop=sorted(drop)), perf["poses"], facing[p["refs"][a["actor"]]], state[a["actor"]], f, lab)
+        if f == 0:  # the opening pose joins the stance key at frame 0, which already keys these joints
+            stance = next(x for x in acts if x["actor"] == a["actor"] and "root" in x.get("joints", {}))
+            for x in out:
+                for part, chans in x.get("joints", {}).items():
+                    stance["joints"].setdefault(part, {}).update(chans)
+                if x.get("drawings"):
+                    stance.setdefault("drawings", {}).update(x["drawings"])
+            out = []
         acts += out
         keyed[a["actor"]] += [(c, s, e, lab) for c, s, e in k]
     iks = {a: [] for a in ACTORS}
-    for i, a in enumerate(sorted(sp.get("ik", []), key=lambda a: (a["actor"], at_or_preroll(a["at"], shot, cues, label)))):
+    for i, a in enumerate(sorted(sp.get("ik", []), key=lambda a: (a["actor"], a.get("arm", "arm_l"),
+                                                                   at_or_preroll(a["at"], shot, cues, label)))):
         lab = f"{label} ik[{a['actor']}]"
         f = at_or_preroll(a["at"], shot, cues, lab)
         path = []
@@ -404,11 +508,11 @@ def source(story, perf, shot, ctx):
             elif isinstance(pt, dict) and "at" in pt:
                 pt = dict(pt, at=frame(pt["at"], shot, cues, lab))
             path.append(pt)
-        row = {"actor": a["actor"], "at": f, "ik": "arm_l", "frames": a["frames"], "ease": a.get("ease", "sine_in_out"), "path": path}
+        row = {"actor": a["actor"], "at": f, "ik": a.get("arm", "arm_l"), "frames": a["frames"], "ease": a.get("ease", "sine_in_out"), "path": path}
         if "behind" in a:
             row["behind"] = a["behind"]
         acts.append(row)
-        iks[a["actor"]].append((f, f + a["frames"]))
+        iks[a["actor"]].append((f, f + a["frames"], row["ik"]))
     beats = {a: [] for a in ACTORS}
     for i, b in enumerate(sp.get("beats", [])):
         lab = f"{label} beats[{i}]"
@@ -441,7 +545,9 @@ def source(story, perf, shot, ctx):
         if s0 <= c["frame"] < s1:
             for end in (c["from"], c["to"]):
                 who = end.split(".")[0]
-                if who in ACTORS and end.endswith("paw_l") and not any(c["frame"] - 40 <= e <= c["frame"] for _, e in iks[who]):
+                arm = "arm_r" if end.endswith("paw_r") else "arm_l"
+                if who in ACTORS and end.endswith(("paw_l", "paw_r")) and not any(
+                        c["frame"] - 40 <= e <= c["frame"] and side == arm for _, e, side in iks[who]):
                     warnings.append(f"{sid}: contact {c['id']} at {c['frame']} has no {who} reach landing in the 40 frames before it")
     for ln in story["lines"]:
         if s0 <= ln["start"] < s1 and ln["speaker"] not in sp["blocking"]:
@@ -473,7 +579,8 @@ def check_ownership(shot, story, keyed, iks, gazes, beats):
             seen[(c, s)] = lab
             if e > shot["end"]:
                 errors.append(f"{lab}: {actor} {c} lands at {e}, past the shot end {shot['end']}")
-            if iks[actor] and part in IK_CHAIN:
+            if any(side == "arm_l" for _, _, side in iks[actor]) and part in IK_CHAIN or \
+                    any(side == "arm_r" for _, _, side in iks[actor]) and part in ("arm_r", "fore_r"):
                 errors.append(f"{lab}: {actor} {c} is owned by IK in this shot")
             if c in ("head.angle", "eyes.drawing") and any(a <= s < u for a, u in gazes[actor]):
                 errors.append(f"{lab}: {actor} {c} at {s} is owned by gaze; drop it from the act")
@@ -489,7 +596,7 @@ def check_ownership(shot, story, keyed, iks, gazes, beats):
                     errors.append(f"{lab} overlaps {lab2} on {sorted(t & t2)}")
             if b > shot["end"]:
                 errors.append(f"{lab}: may run to {b}, past the shot end {shot['end']}")
-            if iks[actor] and any(x.split(".")[0] in IK_CHAIN for x in t):
+            if any(side == "arm_l" for _, _, side in iks[actor]) and any(x.split(".")[0] in IK_CHAIN for x in t):
                 errors.append(f"{lab}: keys the IK arm; add 'arm_l' to drop")
             if any(x in ("head.angle", "eyes.drawing") and any(ga < b and a < gu for ga, gu in gazes[actor]) for x in t):
                 errors.append(f"{lab}: overlaps a gaze; drop head and eyes")
@@ -535,24 +642,66 @@ def cmd_source(out, story_path, only=None, **inputs):
 
 # ---------- bake ----------
 
-def direct(library, bundle, shot):
-    """The 1.4 chain on one shot. Sound is left out of the bake and restored on the result."""
-    from director import cartoon_acting, cartoon_camera, cartoon_face
-    from examples.biscuit.film_check import bake, lock
-    p = copy.deepcopy(bundle["project"])
-    full = {k: p[k] for k in ("duration_s", "dialogue", "sounds", "mouth_overrides")}
-    # ponytail: bake only up to the shot's end (late shots still bake from 0); upgrade: a shot-local clock shifted back
-    secs = -(-shot["end"] // FPS)
+LEAD = 24  # frames of the shot-local bake clock before the shot starts: settled set-up poses and ease-ins
+
+
+def shifted(action, d):
+    """An action moved d frames earlier on the clock. Frame 0 (the set-up keys) stays at 0."""
+    a = copy.deepcopy(action)
+    if a.get("at"):
+        a["at"] -= d
+    if "until" in a:
+        a["until"] -= d
+    for pt in a.get("path", []):
+        if isinstance(pt, dict) and "at" in pt:
+            pt["at"] -= d
+    return a
+
+
+def acted(library, bundle, shot):
+    """The shot's acted project on its local bake clock, before the solve: (project, beats, views, camera plan, shift)."""
+    from director import cartoon_acting
+    from examples.biscuit.film_check import lock
+    src = bundle["project"]
+    d = shot["start"] - LEAD
+    p = copy.deepcopy(src)
+    secs = (shot["end"] - d) // FPS + 1
+    frames = secs * FPS
     p["duration_s"], p["sounds"] = secs, []
-    p["dialogue"] = [dict(d, end=min(d["end"], secs * FPS)) for d in p["dialogue"] if d["at"] < secs * FPS]
+    p["actions"] = [shifted(a, d) for a in src["actions"]]
+    p["attachments"] = [dict(m, at=m["at"] - d) for m in src["attachments"]]
+    p["cues"] = {k: v - d for k, v in src["cues"].items() if 0 <= v - d < frames}
+    p["dialogue"] = [dict(x, at=x["at"] - d, end=min(x["end"] - d, frames)) for x in src["dialogue"] if d <= x["at"] < d + frames]
+    views = {actor: [dict(k, at=k["at"] - d) for k in keys] for actor, keys in bundle["views"].items()}
+    keys = [dict(k, at=k["at"] - d) if "at" in k else k for k in bundle["camera"]["shots"][-1]["keys"]]
+    plan = dict(bundle["camera"], shots=[{"name": "lead", "at": 0, "keep": True},
+                                         {"name": shot["id"], "at": LEAD, "keys": copy.deepcopy(keys)},
+                                         {"name": f"after_{shot['id']}", "at": shot["end"] - d, "keep": True}])
     p = lock(library, p)
-    expanded, beats = cartoon_acting.expand(library, p)
+    expanded, beats = cartoon_acting.expand(library, p, cast=acting_cast())
+    return expanded, beats, views, plan, d
+
+
+def direct(library, bundle, shot):
+    """The 1.4 chain on one shot, baked on a shot-local clock and shifted back to the film's absolute frames.
+
+    The bake clock starts LEAD frames before the shot (the set-up keys stay at its frame 0) and runs a little past
+    the cut, which the camera plan holds, so no move spills over it. Dialogue that starts before the bake clock, and
+    all sound, are left out of the bake; the result carries the film's full sound plan and cues again."""
+    from director import cartoon_camera, cartoon_face
+    from examples.biscuit.film_check import bake
+    src = bundle["project"]
+    expanded, beats, views, plan, d = acted(library, bundle, shot)
     baked, _ = bake(library, expanded)
-    faced, faces = cartoon_face.expand(library, baked, bundle["views"])
-    final, cam = cartoon_camera.direct(library, faced, bundle["camera"])
-    final.update(full)
-    return final, dict(beats=beats, faces=digest(faces), camera=dict(cuts=cam.get("cuts"), keys=cam.get("camera_keys"),
-                                                                       moving=cam.get("moving_frames")))
+    faced, faces = cartoon_face.expand(library, baked, views, faces=acting_faces())
+    local, cam = cartoon_camera.direct(library, faced, plan)
+    final = copy.deepcopy(local)
+    final["actions"] = [dict(a, at=a["at"] + d) for a in local["actions"]]
+    final["camera"] = src["camera"][:1] + [dict(c, at=c["at"] + d) for c in local["camera"]]
+    final.update({k: copy.deepcopy(src[k]) for k in ("duration_s", "dialogue", "sounds", "mouth_overrides", "cues",
+                                                     "attachments")})
+    return final, dict(beats=beats, faces=digest(faces), clock_shift=d,
+                       camera=dict(cuts=cam.get("cuts"), keys=cam.get("camera_keys"), moving=cam.get("moving_frames")))
 
 
 def sequence(story):
