@@ -30,7 +30,13 @@ def dumps(item):
     return (json.dumps(item, indent=1, allow_nan=False, ensure_ascii=True) + "\n").encode()
 
 
-def piece(data, ref, rights, z=None):
+def _apply_depth(item, depth, label):
+    # Local names before layout renaming. figure() validates values on the resulting parts.
+    for layer, value in cartoon.keys(depth, (), item["parts"], label=f"{label} depth").items():
+        item["parts"][layer]["depth"] = value
+
+
+def piece(data, ref, rights, z=None, *, depth=None):
     """Import one layered SVG as a set piece or a single-layer prop, with optional per-layer depth."""
     kind, _ = cartoon.item_path(ref)
     if kind not in ("sets", "props"):
@@ -39,6 +45,8 @@ def piece(data, ref, rights, z=None):
     z = cartoon.keys(z or {}, (), set(item["parts"]), label=f"{ref} z")
     for layer, value in z.items():
         item["parts"][layer]["z"] = cartoon.finite(value, f"{ref} z {layer}")
+    if depth is not None:
+        _apply_depth(item, depth, ref)
     item["rights"]["note"] += f" | aether-svg-art {helper_digest()[:16]} | {ref}"
     return cartoon.figure(item, ref)
 
@@ -72,7 +80,7 @@ def layout(root, spec):
 
     spec: {"ref": "sets/NAME@V", "pieces": [{"id", "ref", "at": [x, y], "z": dz}, ...]}
     Each piece keeps its drawings, pivots, sockets and paint order. Its root moves to `at` on the stage
-    and every layer's depth shifts by `z`. Parts become ID (piece root) or ID_LAYER, sockets ID_SOCKET.
+    and every layer's paint order shifts by `z`. Parts become ID (piece root) or ID_LAYER, sockets ID_SOCKET.
     """
     cartoon.keys(spec, {"ref", "pieces"}, label="layout")
     ref = spec["ref"]
@@ -93,7 +101,7 @@ def layout(root, spec):
 
     for i, p in enumerate(pieces):
         label = f"layout piece {i}"
-        cartoon.keys(p, {"id", "ref", "at"}, {"z"}, label=label)
+        cartoon.keys(p, {"id", "ref", "at"}, {"z", "depth"}, label=label)
         pid, (x, y), dz = cartoon.name(p["id"]), cartoon.point(p["at"], label), cartoon.finite(p.get("z", 0), label)
         kind, rel = cartoon.item_path(p["ref"])
         if kind != "sets":
@@ -104,6 +112,8 @@ def layout(root, spec):
             raise ValueError(f"{rel}: expected a set piece")
         sources.append(f"{p['ref']} sha256 {sha256(data).hexdigest()} ({item['rights']['note']})")
         rights.append(item["rights"])
+        if "depth" in p:
+            _apply_depth(item, p["depth"], label)
         rename = {}
         for layer, part in item["parts"].items():
             rename[layer] = pid if part["parent"] is None else f"{pid}_{layer}"
@@ -111,7 +121,10 @@ def layout(root, spec):
             at = [x + part["at"][0], y + part["at"][1]] if part["parent"] is None else part["at"]
             parent = "stage" if part["parent"] is None else rename[part["parent"]]
             drawing = part["drawing"] and rename[layer]
-            claim(parts, rename[layer], dict(parent=parent, at=at, z=part["z"] + dz, drawing=drawing), "part")
+            placed = dict(parent=parent, at=at, z=part["z"] + dz, drawing=drawing)
+            if "depth" in part:
+                placed["depth"] = part["depth"]
+            claim(parts, rename[layer], placed, "part")
             if drawing:
                 shapes = item["drawings"][part["drawing"]]
                 vertices += sum(len(s.get("poly", ())) or 1 for s in shapes)
@@ -159,7 +172,11 @@ def anchors(item):
                 ys += [q[1] for q in s["poly"]]
         bounds[k] = [round(ox + min(xs), 3), round(oy + min(ys), 3), round(ox + max(xs), 3), round(oy + max(ys), 3)]
     sock = {k: [round(c + a, 3) for c, a in zip(origin(s["part"]), s["at"])] for k, s in item["sockets"].items()}
-    return dict(bounds=bounds, sockets=sock, z={k: p["z"] for k, p in parts.items()})
+    report = dict(bounds=bounds, sockets=sock, z={k: p["z"] for k, p in parts.items()})
+    depth = {k: p["depth"] for k, p in parts.items() if "depth" in p}
+    if depth:
+        report["depth"] = depth
+    return report
 
 
 def max_zoom(output_width, canvas_width, max_error_px=0.5):
@@ -170,7 +187,7 @@ def max_zoom(output_width, canvas_width, max_error_px=0.5):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
-    a = sub.add_parser("import", help="SVG + manifest {ref, rights, z?} -> new Library version")
+    a = sub.add_parser("import", help="SVG + manifest {ref, rights, z?, depth?} -> new Library version")
     a.add_argument("svg", type=Path)
     a.add_argument("manifest", type=Path)
     a.add_argument("library", type=Path)
@@ -185,9 +202,11 @@ def main():
         if args.command == "import":
             with args.svg.open("rb") as f:
                 data = f.read((1 << 20) + 1)
-            m = cartoon.keys(cartoon.parse(args.manifest.read_bytes(), "manifest"), {"ref", "rights"}, {"z"},
+            m = cartoon.keys(cartoon.parse(args.manifest.read_bytes(), "manifest"), {"ref", "rights"}, {"z", "depth"},
                              label="manifest")
-            ref, item = m["ref"], piece(data, m["ref"], m["rights"], m.get("z"))
+            if "depth" in m and m["depth"] is None:
+                raise ValueError("manifest depth: expected an object")
+            ref, item = m["ref"], piece(data, **m)
             write(args.library, ref, item)
         elif args.command == "layout":
             ref, item = layout(args.library, cartoon.parse(args.layout.read_bytes(), "layout"))

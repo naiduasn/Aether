@@ -5,6 +5,7 @@ from math import cos, hypot, radians, sin
 from pathlib import Path
 from random import Random
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
@@ -137,6 +138,40 @@ class Geometry(unittest.TestCase):
         helper = sha256(b"".join(p.read_bytes() for p in kit.HELPER_SOURCES)).hexdigest()
         self.assertIn("aether-svg-art " + helper[:16], item["rights"]["note"])
 
+    def test_depth_manifest(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "library.json").write_bytes((kit_art.HERE / "library/library.json").read_bytes())
+            source, manifest = root / "art.svg", root / "manifest.json"
+            source.write_bytes(svg(BACK))
+            manifest.write_bytes(kit.dumps(dict(ref=REF, rights=RIGHTS, depth={"tray": 0})))
+            cli = [sys.executable, "-B", "-m", "director.cartoon_kit"]
+            imported = subprocess.check_output([*cli, "import", source, manifest, root])
+            self.assertEqual(json.loads(imported)["depth"], {"tray": 0})
+            self.assertEqual(imported, subprocess.check_output([*cli, "anchors", root, REF]))
+
+    def test_depth_roundtrip_and_override(self):
+        item = kit.piece(svg(BACK + FRONT), REF, RIGHTS, z={"cup": 0}, depth={"cup": 0.1, "tray": 1})
+        self.assertEqual(list(item["parts"]), ["tray", "cup"])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "library.json").write_bytes((kit_art.HERE / "library/library.json").read_bytes())
+            dest = kit.write(root, REF, item)
+            placement = dict(id="a", ref=REF, at=[0, 0], z=-3, depth={"cup": 0})
+            spec = dict(ref="sets/test_room@1", pieces=[placement, dict(id="b", ref=REF, at=[20, 0])])
+            _, room = kit.layout(root, spec)
+            self.assertEqual(read_json(dest), item)
+            self.assertEqual(kit.anchors(room)["depth"], {"a": 1, "a_cup": 0, "b": 1, "b_cup": 0.1})
+            self.assertEqual(list(room["parts"]), ["stage", "a", "a_cup", "b", "b_cup"])
+            self.assertEqual(room["parts"]["a_cup"]["z"], -3)
+            for bad in (None, [], {"missing": 1}, {"cup": True}, {"cup": "0.1"}, {"cup": None},
+                        {"cup": -0.1}, {"cup": 1.1}, {"cup": float("nan")}, {"cup": float("inf")}):
+                placement["depth"] = bad
+                with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "depth"):
+                    kit.layout(root, spec)
+        with self.assertRaisesRegex(ValueError, "depth"):
+            kit.piece(svg(BACK), REF, RIGHTS, depth={"missing": 1})
+
     def test_original_import_fixture(self):
         item = art.import_art(svg(BACK + FRONT), RIGHTS)
         data = json.dumps(item, separators=(",", ":"), ensure_ascii=True).encode()
@@ -163,6 +198,31 @@ class BiscuitKit(unittest.TestCase):
         prepared = cartoon.prepare(self.root, project, 1920, 1080)
         self.assertEqual(prepared["lock"], project["library"])
         return prepared
+
+    def test_spatial_park(self):
+        folder = self.folder.with_name("spatial")
+        kit_art.write(folder, spatial=True)
+        root = folder / "library"
+        project = read_json(folder / "park.json")
+        picture = cartoon.prepare(root, project, 1920, 1080)["picture"]
+        legacy = self.prepared("park")["picture"]
+        self.assertFalse(any("depth" in layer for layer in legacy["layers"]))
+        self.assertNotIn("depth", kit.anchors(self.item("sets/park_scene@1")))
+        depths = {layer["id"]: layer["depth"] for layer in picture["layers"] if "depth" in layer}
+        self.assertEqual(depths, {"room/park": 0, "room/tree": 0.2, "room/lamp": 0.3, "room/bench": 0.3,
+                                  "room/table": 0.5, "room/hedge": 0.9, "room/hedge_right": 1, "cup/mug": 0.5})
+        for frame in [95, 0, 48, 1, 95]:
+            self.assertEqual(cartoon.evaluate(picture, frame), cartoon.evaluate(legacy, frame))
+        dest = item_file(root, project["refs"]["room"])
+        room = read_json(dest)
+        room["parts"]["tree"]["depth"] = 0.4
+        dest.write_bytes(kit.dumps(room))
+        with self.assertRaisesRegex(ValueError, "stale lock"):
+            cartoon.resolve(root, project)
+        room["parts"]["tree"]["depth"] = 2
+        dest.write_bytes(kit.dumps(room))
+        with self.assertRaisesRegex(ValueError, "depth"):
+            cartoon.resolve(root, project, pinned=False)
 
     def test_demo_tree_determinism(self):
         another = self.folder.with_name("another")

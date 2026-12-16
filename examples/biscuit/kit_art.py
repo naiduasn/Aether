@@ -9,7 +9,7 @@ bounds and sockets a camera can frame against. Needs the helper built as in dire
 """
 import json
 from pathlib import Path
-import sys
+import argparse
 
 from director import cartoon, cartoon_kit
 
@@ -173,7 +173,12 @@ SHOTS = {
 }
 
 
-def build_library(root):
+# Per-placement overrides keyed by the original SVG layer ids.
+PARK_DEPTH = dict(park={"park": 0}, tree={"tree": 0.2}, lamp={"lamp": 0.3},
+                  bench={"bench": 0.3}, table={"table": 0.5}, hedge={"hedge": 0.9, "right": 1})
+
+
+def build_library(root, spatial=False):
     root.mkdir(parents=True, exist_ok=False)
     lib = HERE / "library"
     (root / "library.json").write_bytes((lib / "library.json").read_bytes())
@@ -182,11 +187,20 @@ def build_library(root):
         (root / rel).parent.mkdir(parents=True)
         (root / rel).write_bytes((lib / rel).read_bytes())
     for ref, (source, z, note) in PIECES.items():
-        item = cartoon_kit.piece(source.encode(), ref, dict(RIGHTS, note=note + ". Original art, examples/biscuit/kit_art.py"), z)
+        item_rights = dict(RIGHTS, note=note + ". Original art, examples/biscuit/kit_art.py")
+        item = cartoon_kit.piece(source.encode(), ref, item_rights, z)
         cartoon_kit.write(root, ref, item)
+        if spatial and ref == "props/mug@1":
+            mug = cartoon_kit.piece(source.encode(), "props/mug@2", item_rights, z, depth={"mug": 0.5})
+            cartoon_kit.write(root, "props/mug@2", mug)
     for ref, pieces in LAYOUTS.items():
         spec = dict(ref=ref, pieces=[dict(id=i, ref=r, at=at, z=z) for i, r, at, z in pieces])
         cartoon_kit.write(root, *cartoon_kit.layout(root, spec))
+        if spatial and ref == "sets/park_scene@1":
+            spec["ref"] = "sets/park_scene@2"
+            for placement in spec["pieces"]:
+                placement["depth"] = PARK_DEPTH[placement["id"]]
+            cartoon_kit.write(root, *cartoon_kit.layout(root, spec))
 
 
 def actions(xs):
@@ -202,8 +216,10 @@ def actions(xs):
     return out
 
 
-def project(root, name):
+def project(root, name, spatial=False):
     room, prop, xs, camera = SHOTS[name]
+    if spatial and name == "park":
+        room, prop = "sets/park_scene@2", "props/mug@2"
     p = dict(cartoon=1, title=f"Kit · {name}", description="Aether 1.4C reusable scenery and props",
              fps=24, sample_rate=48000, duration_s=4, time_unit="source_frame",
              canvas=dict(width=960, height=540, background="#cde8f2"),
@@ -218,13 +234,13 @@ def project(root, name):
     return p
 
 
-def write(folder):
+def write(folder, spatial=False):
     folder = Path(folder)
     root = folder / "library"
-    build_library(root)
+    build_library(root, spatial)
     clips = []
     for i, name in enumerate(SHOTS):
-        (folder / f"{name}.json").write_text(json.dumps(project(root, name), indent=1) + "\n")
+        (folder / f"{name}.json").write_text(json.dumps(project(root, name, spatial), indent=1) + "\n")
         clip = dict(id=name, project=f"{name}.json", first=0, end=96)
         if i:
             clip.update(transition=dict(kind="cut", frames=0, audio="incoming"),
@@ -232,13 +248,16 @@ def write(folder):
         clips.append(clip)
     (folder / "film.json").write_text(json.dumps(dict(sequence=1, clips=clips), indent=1) + "\n")
     report = {"kit_anchors": 1, "items": {}}
-    for ref in [*PIECES, *LAYOUTS]:
+    extra = ["sets/park_scene@2", "props/mug@2"] if spatial else []
+    for ref in [*PIECES, *LAYOUTS, *extra]:
         item = cartoon.parse((root / cartoon.item_path(ref)[1]).read_bytes(), ref)
         report["items"][ref] = cartoon_kit.anchors(item)
     (folder / "anchors.json").write_text(json.dumps(report, indent=1) + "\n")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2:
-        sys.exit("usage: python -m examples.biscuit.kit_art NEW_FOLDER")
-    write(sys.argv[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("--spatial", action="store_true", help="use depth-tagged scenery and mug in park.json")
+    args = parser.parse_args()
+    write(args.folder, args.spatial)
