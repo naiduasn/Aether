@@ -39,7 +39,8 @@ the fragment and lists them under stale_overrides for review instead of failing 
 Use merge(project, fragment) for a whole film. For each unlocked 1.5C stage, use
 merge_stage(project, fragment, shot_plan, stage) with shot_plan.json from the same board build.
 This replaces C's optional dialogue defaults with the selected takes or explicit silent placeholders.
-Lock the resulting project before export. Permission references must match the current casting record.
+Lock the resulting project before export. Imported items are immutable. After a casting state,
+scope or script change, stage a fresh Library and relock the affected projects. Permission references must match the current casting record.
 """
 
 import argparse
@@ -119,6 +120,8 @@ def roles():
             raise ValueError(f"roles.json {name}: unknown casting state {c['state']!r}")
         if c["state"] != "unassigned":
             text(c["performer"], f"roles.json {name} performer")
+            if not isinstance(c.get("permission"), dict):
+                raise ValueError(f"roles.json {name}: expected a permission record")
             for k in PERMISSION:
                 text((c["permission"] or {}).get(k), f"roles.json {name} permission.{k}")
     return r
@@ -173,6 +176,8 @@ def set_state(line, n, state, reason=None):
     if not hit:
         raise ValueError(f"no take {n} of {line}")
     if state == "selected":
+        if hit[0]["state"] == "rejected":
+            raise ValueError(f"cannot select rejected take {n} of {line}")
         for t in ledger["takes"]:
             if t["line"] == line and t["state"] == "selected":
                 t["state"] = "superseded"
@@ -328,6 +333,10 @@ def build(story_path, voices, library, out, silent=False, exe=None, recognizer="
                 item = imported(library, ref, take)
             if item is None or item["speaker"] != row["speaker"]:
                 raise ValueError(f"{ref}: missing item or wrong speaker")
+            if item.get("script") != take.get("script", line["text"]):
+                raise ValueError(f"{ref}: stale script, stage a fresh Library")
+            if item.get("rights") != rights(take, role):
+                raise ValueError(f"{ref}: stale rights, stage a fresh Library")
             row["ref"] = ref
             o = overrides.get(row["id"])
             if (o is not None and o["audio_sha256"] == item["audio_sha256"]

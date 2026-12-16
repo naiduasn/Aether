@@ -191,9 +191,12 @@ def test_temp_then_approved_and_missing_wav_gate(blank_takes):
     assert [r["status"] for r in build.read(env / "out/manifest.json")["lines"]] == ["temp", "temp"]
     for speaker in ("milo", "juniper"):
         cast(env, speaker, "approved")
+    with pytest.raises(ValueError, match="stale rights"):
+        build.build(*args, require="approved")
+    args[2] = env / "approved"
     assert build.build(*args, require="approved") == 0
     assert [r["status"] for r in build.read(env / "out/manifest.json")["lines"]] == ["approved", "approved"]
-    item = build.read(env / "lib/dialogue/milo_look_what/1.json")
+    item = build.read(args[2] / "dialogue/milo_look_what/1.json")
     assert item["audio_sha256"] == build.takes()[0]["sha256"]
     assert item["lipsync"] == dict(build.speech.RHUBARB, recognizer="pocketSphinx", cues=[[0, "X"], [4000, "A"]])
     assert item["rights"]["author"] == "Performer A" and "Permission TEST-ONLY, scope test" in item["rights"]["note"]
@@ -291,3 +294,39 @@ def test_stage_dialogue_matches_board(tmp_path):
         assert bare == scoped
         assert len(bare["dialogue"]) == count
         assert all("_silent@" in bare["refs"][r["clip"]] for r in bare["dialogue"])
+
+
+@pytest.mark.parametrize("change", ["scope", "demote", "script", "speaker"])
+def test_cached_metadata_must_match_selection(blank_takes, change):
+    env = blank_takes
+    cast(env, "milo", "approved")
+    args = [env / "story.json", env / "voices", env / "lib", env / "out"]
+    assert build.build(*args) == 0
+    path = args[2] / "dialogue/milo_look_what/1.json"
+    if change in {"scope", "demote"}:
+        roles = build.read(build.ROLES)
+        casting = roles["roles"]["milo"]["casting"]
+        if change == "scope":
+            casting["permission"]["scope"] = "internal only"
+        else:
+            casting["state"] = "temp"
+        build.write(build.ROLES, roles)
+    else:
+        item = build.read(path)
+        item[change] = "incorrect"
+        build.write(path, item)
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="stale rights|stale script|wrong speaker"):
+        build.build(*args)
+    assert path.read_bytes() == before
+
+
+def test_bad_permission_and_rejected_take(blank_takes):
+    roles = build.read(build.ROLES)
+    roles["roles"]["milo"]["casting"]["permission"] = "invalid"
+    build.write(build.ROLES, roles)
+    with pytest.raises(ValueError, match="permission record"):
+        build.roles()
+    build.set_state("milo_look_what", 1, "rejected", "test")
+    with pytest.raises(ValueError, match="rejected take"):
+        build.set_state("milo_look_what", 1, "selected")
