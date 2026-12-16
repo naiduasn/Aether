@@ -298,14 +298,14 @@ REEDS = svg(960, 160, f"""<g id="reeds">{pin("pivot_reeds", 0, 160)}
 </g>""")
 
 # ---------------------------------------------------------------- model sheet board
-SLOTS = [(130, 470), (360, 470), (590, 470), (700, 300), (790, 300), (880, 300), (760, 470), (880, 470)]
+SLOTS = [(130, 470), (360, 470), (590, 470), (700, 215), (790, 215), (880, 215), (760, 470), (880, 470)]
 BOARD = svg(960, 540, f"""<g id="board">{pin("pivot_board", 0, 0)}
  {sockets(**{f"slot_{i + 1}": xy for i, xy in enumerate(SLOTS)})}
  <rect id="paper_bg" x="0" y="0" width="960" height="470" fill="#f4f1ea"/>
  <rect id="floor" x="0" y="470" width="960" height="70" fill="#e8e2d4"/>
  <path id="ruler" d="M14 470 L14 220" fill="none" stroke="#9aa3a6" stroke-width="2"/>
  {lines("tick", range(470, 210, -50), 8, 20, "#9aa3a6")}
- <rect id="shelf" x="650" y="300" width="290" height="8" fill="#cfcac0"/>
+ <rect id="shelf" x="650" y="215" width="290" height="8" fill="#cfcac0"/>
 </g>""")
 
 KIT = "Original art, examples/biscuit/kit_art.py"  # reused 1.4C pieces keep their exact note, so identical bytes
@@ -407,11 +407,11 @@ def stand(actor, x, y):
 def sheet_cast(root):
     """Both actors in all three views on one floor line, for silhouette, height and turnaround review."""
     refs, actions = {"room": "sets/paper_board_scene@1"}, []
-    for actor, x0 in (("milo", 110), ("juniper", 470)):
+    for actor, x0, spacing in (("milo", 122, 151), ("juniper", 515, 159)):
         for i, view in enumerate(listener_art.VIEWS):
             inst = f"{actor}_{view}"
             refs[inst] = MANIFEST["cast"][actor]["ref"]
-            actions.append(stand(inst, x0 + 110 * i, 470))
+            actions.append(stand(inst, x0 + spacing * i, 470))
             actions.append(dict(actor=inst, at=1, drawings=listener_art.bundle(view)))  # after stand's drawing keys
     return project(root, "The Paper Boat · model sheet · cast", refs, {}, actions)
 
@@ -459,6 +459,7 @@ def check(report):
         (x0, y0, x1, y1), = item["bounds"].values()
         # Grip rule: the hull base sits on the grip. Stroke caps may poke out by their half width.
         assert abs(y1) <= 1 and x0 < 0 < x1, f"{key}: bounds {item['bounds']} do not rest on the grip"
+        assert abs(x1 - x0 - spec["width_units"]) <= 2, f"{key}: width {x1 - x0}, manifest {spec['width_units']}"
         assert abs(-y0 - spec["height_units"]) <= 2, f"{key}: height {-y0}, manifest {spec['height_units']}"
     assert cartoon_kit.max_zoom(MANIFEST["stage"]["output"][0], w) >= MANIFEST["stage"]["max_zoom"]
 
