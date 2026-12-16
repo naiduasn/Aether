@@ -18,7 +18,7 @@ are stage units on the 960x540 canvas (output at scale 2, 1920x1080).
                         shots are `keep: true`. `_drawn` variants need no framing, so they also work on the animatic.
   animatic_<stage>.json Cartoon projects on the full absolute clock: the room, both listener rigs, A's cues, a stepped
                         camera that cuts on every shot (the first drawn key) and root blocking that slides between marks.
-                        No props: B's sockets and E's water carrier are not settled. --dialogue adds A's lines as
+                        Prop marks stay in the shot plan until the performance bake. --dialogue adds A's lines as
                         `dialogue/<line_id>@1` clips for when D's voice Library exists.
   animatic_film.json    The sequence: one clip per story shot, from the right stage project, cut to cut.
   dialogue_temp.srt     A's lines as temporary captions. slugs.srt: shot id, size and action, for burn-in.
@@ -254,6 +254,8 @@ def animatic(b, stage, dialogue):
         or b.board.get("rooms", {}).get(stage)
     refs = {"room": room} if room else {}
     refs.update({c: st.get("cast", {}).get(c, {}).get("ref", f"cast/{c}_listener@1") for c in CAST})
+    if stage == "pond":
+        refs["juniper"] = "cast/juniper_pb@1"  # Free right paw for the rescue.
     own = [s for s in b.shots if s["stage"] == stage]
     camera, actions, lines = [], [], []
     for s in own:
@@ -285,7 +287,7 @@ def animatic(b, stage, dialogue):
                         "the sequence uses this project for: " + ", ".join(s["id"] for s in own),
          "canvas": {"width": b.canvas["width"], "height": b.canvas["height"], "background": sset["background"]},
          "refs": refs, "props": {}, "cues": dict(st.get("cues", {})), "camera": camera, "attachments": [],
-         "actions": actions}
+         "actions": actions, "sounds": [], "dialogue": []}
     if dialogue:
         for ln in lines:
             p["refs"][ln["id"]] = f"dialogue/{ln['id']}@1"

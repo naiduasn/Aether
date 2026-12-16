@@ -1257,7 +1257,7 @@
   "wobble": {
    "size": "MS",
    "angle": "eye",
-   "staging": "Two-shot across the water's edge. Milo leans out to blow the boat back up, tips on wobble, windmills; Juniper dashes along the bank and grabs his tail on tail_grab. Hold the frozen lean.",
+   "staging": "Two-shot across the water's edge. Milo leans out to blow the boat back up, tips on wobble, windmills; Juniper dashes along the bank and catches Milo’s left paw with her right on tail_grab, holding the boat in her left paw. Hold the frozen lean.",
    "silent_read": "She saves him. She is quick when it matters.",
    "cast": {
     "milo": [
@@ -1293,14 +1293,19 @@
      {
       "cue": "tail_grab",
       "offset": 0,
-      "x": 360,
+      "x": 525,
       "y": 470,
-      "face": "right",
-      "note": "grabs his tail"
+      "face": "left",
+      "note": "right paw catches Milo’s left paw"
      }
     ]
    },
    "props": {
+    "paper_boat": [
+     {"t": 0, "x": 536, "y": 380},
+     {"cue": "wobble", "offset": 10, "x": 536, "y": 380},
+     {"cue": "tail_grab", "offset": 0, "x": 505, "y": 380}
+    ],
     "galleon_soggy": [
      {
       "t": 0,
@@ -2043,7 +2048,7 @@
    "camera": [
     {
      "center": [
-      775.4,
+      775.38,
       420
      ],
      "zoom": 2.6,
