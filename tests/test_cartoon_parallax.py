@@ -138,3 +138,51 @@ class CartoonParallaxTests(unittest.TestCase):
             source["camera"][0]["parallax"] = dict(dict(OPEN, strength=1), **replacement)
             with self.subTest(replacement=replacement), self.assertRaisesRegex(ValueError, "parallax"):
                 self.prepare(source)
+
+    def test_staging_steps_paint_only_and_keeps_props_next_to_their_owner(self):
+        project = self.takes()[1]
+        control = self.prepare(project)
+        self.assertEqual(self.prepare(dict(project, staging=[])), control)
+        staged = self.prepare(dict(project, staging=[
+            {"set": "room", "at": 9, "z": {"near": 4, "table": -2, "shelf": -3}},
+            {"set": "room", "at": 5, "z": {"near": -11, "table": 3, "shelf": 2}},
+        ]))
+        for field in ("sound", "schedule", "lock"):
+            self.assertEqual(staged[field], control[field])
+        picture = json.loads(json.dumps(staged["picture"]))
+        godot = cartoon_godot.scene(picture, WIDTH, HEIGHT, 0, 24)["frames"]
+        for frame in (23, 6, 5, 4, 0, 9, 10, 7, 8, 5):
+            with self.subTest(frame=frame):
+                a = cartoon.evaluate(control["picture"], frame)
+                b = cartoon.evaluate(picture, frame)
+                before, after = a.pop("layers"), b.pop("layers")
+                self.assertEqual(a, b)
+                self.assertCountEqual(before, after)
+                ids = [layer["id"] for layer in after]
+                staged_front = 5 <= frame < 9
+                self.assertEqual(ids.index("room/near") < ids.index("actor/body"), staged_front)
+                self.assertEqual(ids.index("room/table") > ids.index("actor/body"), staged_front)
+                owner_part = picture["sockets"][b["owners"]["cup"]]["part"]
+                self.assertEqual(ids.index("cup/cup"), ids.index(owner_part) + 1)
+                self.assertEqual(ids, godot[frame]["order"])
+                self.assertEqual(godot[frame], cartoon_godot.scene(picture, WIDTH, HEIGHT, frame, frame + 1)["frames"][0])
+                baseline, altered = [list(cartoon_thorvg.scene(p, WIDTH, HEIGHT, [frame]))[1].splitlines()
+                                     for p in (control["picture"], picture)]
+                self.assertCountEqual(baseline, altered)  # same drawing matrices, different order
+                self.assertEqual(baseline != altered, staged_front)
+
+    def test_staging_rejects_ambiguous_or_invalid_keys(self):
+        row = {"set": "room", "at": 7, "z": {"near": 3}}
+        for staging, message in (
+            (None, "expected a list"),
+            ([dict(row, set="actor")], "unknown set"),
+            ([dict(row, set=[])], "unknown set"),
+            ([dict(row, at=24)], "outside"),
+            ([dict(row, z={})], "at least one set part"),
+            ([dict(row, z={"missing": 1})], "unexpected fields"),
+            ([dict(row, z={"near": True})], "finite number"),
+            ([dict(row, z={"near": float("inf")})], "finite number"),
+            ([row, dict(row, at="pickup")], "two keys for room/near.z at frame 7"),
+        ):
+            with self.subTest(staging=staging), self.assertRaisesRegex(ValueError, message):
+                self.prepare(dict(self.project, staging=staging))

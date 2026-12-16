@@ -234,10 +234,26 @@ def project(root, name, spatial=False):
     return p
 
 
-def write(folder, spatial=False, parallax=False):
+def write_staging(folder, directed):
+    """Matched park takes with Milo crossing the table and Juniper holding her flower."""
+    poses = actions((380, 675))
+    poses.append(dict(actor="milo", at=18, frames=61, joints={"root": {"x": 550}}))
+    control = dict(directed, title="Kit · Park crossing", actions=poses)
+    staged = dict(control, staging=[
+        {"at": 0, "set": "room", "z": {"hedge_right": 4.35}},
+        {"at": 18, "set": "room", "z": {"table": 4.35}},
+    ])
+    for name, take in (("control", control), ("staged", staged), ("seek", dict(staged, title="Kit · Park seek"))):
+        project_path = f"park_crossing_{name}.json"
+        (folder / project_path).write_text(json.dumps(take, indent=1) + "\n")
+        sequence = dict(sequence=1, clips=[dict(id="park", project=project_path, first=0, end=96)])
+        (folder / f"crossing_{name}_sequence.json").write_text(json.dumps(sequence, indent=1) + "\n")
+
+
+def write(folder, spatial=False, parallax=False, staging=False):
     folder = Path(folder)
     root = folder / "library"
-    spatial = spatial or parallax
+    spatial = spatial or parallax or staging
     build_library(root, spatial)
     clips = []
     for i, name in enumerate(SHOTS):
@@ -248,15 +264,19 @@ def write(folder, spatial=False, parallax=False):
                         continuity=dict(camera="reset", subjects={}))
         clips.append(clip)
     (folder / "film.json").write_text(json.dumps(dict(sequence=1, clips=clips), indent=1) + "\n")
-    if parallax:
+    if parallax or staging:
         park = project(root, "park", spatial=True)
         plan_path = HERE / "camera_park_parallax.json"
         plan = cartoon.parse(plan_path.read_bytes(), str(plan_path))
         directed, _ = cartoon_camera.direct(root, park, plan)
-        # The control uses the exact same rounded camera samples and locked assets.
-        flat = dict(directed, camera=[{k: v for k, v in key.items() if k != "parallax"} for key in directed["camera"]])
-        for name, take in (("park_parallax", directed), ("park_flat", flat)):
-            (folder / f"{name}.json").write_text(json.dumps(take, indent=1) + "\n")
+        if parallax:
+            # The control uses the exact same rounded camera samples and locked assets.
+            flat = dict(directed, camera=[{k: v for k, v in key.items() if k != "parallax"}
+                                          for key in directed["camera"]])
+            for name, take in (("park_parallax", directed), ("park_flat", flat)):
+                (folder / f"{name}.json").write_text(json.dumps(take, indent=1) + "\n")
+        if staging:
+            write_staging(folder, directed)
     report = {"kit_anchors": 1, "items": {}}
     extra = ["sets/park_scene@2", "props/mug@2"] if spatial else []
     for ref in [*PIECES, *LAYOUTS, *extra]:
@@ -270,5 +290,6 @@ if __name__ == "__main__":
     parser.add_argument("folder", type=Path)
     parser.add_argument("--spatial", action="store_true", help="use depth-tagged scenery and mug in park.json")
     parser.add_argument("--parallax", action="store_true", help="also write matched flat and multiplane park cameras")
+    parser.add_argument("--staging", action="store_true", help="also write matched park foreground crossing takes")
     args = parser.parse_args()
-    write(args.folder, args.spatial, args.parallax)
+    write(args.folder, args.spatial, args.parallax, args.staging)
