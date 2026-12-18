@@ -4,6 +4,10 @@
 
 One Mac runs the coordinator. Send a small, single-use ZIP to each other Mac on the same LAN. The worker connects back over HTTPS, checks Metal and reports its tools and resources. There is no SSH, VPN, shared drive or incoming worker port. Use the [render launcher](#render-on-another-mac) to accept scored previews, sequence edits and *The Last Drop* production ranges. The original discovery launcher only reports eligibility. Unchanged inputs and builds are reused, transfers resume and queued or interrupted work [recovers](#queue-retries-and-recovery).
 
+## Blender jobs
+
+`submit blender PROJECT_DIR [--cwd SUB] --arg=-P --arg=scene.py` runs Blender on a worker and returns new or changed files under `blender/`. **This is the one operation that executes editor-supplied scripts.** Anyone holding the editor credential can run code on a worker that opts in, so only workers started with `AETHER_ALLOW_BLENDER=1` (or `--allow-blender`) take these jobs. They need Blender in `/Applications`.
+
 ## On the coordinator Mac
 
 Use a trusted private network. From the Aether root with uv, OpenSSL, FFmpeg and FFprobe installed, initialize **once**. Skip initialization if this Mac already has coordinator state.

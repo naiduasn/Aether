@@ -538,7 +538,11 @@ def install(api, registry):
                 ):
                     continue
                 profile = (
-                    "production" if spec["operation"] in ("production", *GPU_DISK) else "preview"
+                    "production"
+                    if spec["operation"] in ("production", *GPU_DISK)
+                    else "blender"
+                    if spec["operation"] == "blender"
+                    else "preview"
                 )
                 cartoon = spec.get("cartoon")
                 if status["blocked"][profile] or (
@@ -693,7 +697,7 @@ def install(api, registry):
                     from .benchmark import verify_film
 
                     verify_film(folder, (blobs / ref).read_bytes(), spec.get("film_processes", 4))
-                if spec["operation"] not in BENCHMARKS:
+                if spec["operation"] not in (*BENCHMARKS, "blender"):
                     decode(folder, spec)
         except (
             ValueError,

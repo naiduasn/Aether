@@ -14,8 +14,9 @@ from functools import partial
 from pathlib import Path
 
 from . import upgrade
-from .probe import capabilities, report
+from .probe import capabilities, output, report
 from .render import (
+    BLENDER,
     CACHE_LIMIT,
     LogStream,
     backends,
@@ -64,6 +65,14 @@ def main():
     )
     parser.add_argument("--library", type=Path, help="installed trusted Aether Library")
     parser.add_argument("--once", action="store_true")
+    parser.add_argument(
+        "--allow-blender",
+        action="store_true",
+        # The environment also reaches a self-updated release through an older launcher,
+        # which would reject the unknown flag.
+        default=os.environ.get("AETHER_ALLOW_BLENDER") == "1",
+        help="run Blender jobs (or AETHER_ALLOW_BLENDER=1): editor scripts execute on this Mac",
+    )
     parser.add_argument("--allow-battery", action="store_true")
     parser.add_argument("--scratch", type=Path, default=Path.home())
     parser.add_argument(
@@ -123,6 +132,11 @@ def main():
         static["tools"].update(backends(args.preview_python, args.engine))
         if not args.once:
             static["tools"]["worker_revision"] = revision
+    if args.allow_blender:
+        version = output(BLENDER, "--version")
+        if not args.engine or not version:
+            raise SystemExit(f"--allow-blender needs a render worker and {BLENDER}")
+        static["tools"]["blender"] = version.splitlines()[0][:256]
     call = partial(request, config, context, key)
     with ThreadPoolExecutor(max_workers=1) as pool:
         stop = threading.Event()
