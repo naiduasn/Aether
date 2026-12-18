@@ -502,7 +502,51 @@ def stem_files(out):
     return files
 
 
+BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
+
+
+def stamps(folder):
+    found = {}
+    for path in folder.rglob("*"):
+        if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts:
+            info = path.stat()
+            found[path] = (info.st_ino, info.st_size, info.st_mtime_ns)
+    return found
+
+
+def blender_job(args, work, spec, stop, record):
+    """Run the editor's Blender arguments in a copy of its project. Returns new or changed files.
+
+    Unlike every other operation this executes editor-supplied scripts, so the worker opts in.
+    """
+    check(getattr(args, "allow_blender", False), "worker was not started with --allow-blender")
+    check(load(work / "inputs/job.json") == spec, "job manifest differs")
+    start = time.monotonic()
+    project = work / "project"
+    # A writable APFS clone: inputs are hard links into the blob cache and Blender saves in place.
+    subprocess.run(["cp", "-Rc", work / "inputs/blender", project], check=True)
+    cwd = project / spec["blender"]["cwd"]
+    cwd.mkdir(parents=True, exist_ok=True)
+    argv = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+    argv += spec["blender"]["args"]
+    if "--" not in argv:
+        argv += ["--", "--cycles-device", "METAL"]
+    before = stamps(project)
+    supervise(argv, cwd, dict(os.environ), work / "render.log", stop)
+    returned = {
+        "blender/" + path.relative_to(project).as_posix(): path
+        for path, stamp in stamps(project).items()
+        if before.get(path) != stamp
+    }
+    (work / "farm.json").write_text(json.dumps(spec))
+    returned["farm.json"] = work / "farm.json"
+    record["seconds"]["render"] = round(time.monotonic() - start, 3)
+    return returned
+
+
 def run_job(args, work, spec, cache, stop, record):
+    if spec["operation"] == "blender":
+        return blender_job(args, work, spec, stop, record)
     engine = args.engine
     inputs = work / "inputs"
     out = work / "output"

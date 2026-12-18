@@ -7,11 +7,13 @@ from pydantic import BaseModel, ConfigDict, Field
 GIB = 1024**3
 HEARTBEAT = 10
 STALE = 3 * HEARTBEAT
-Profile = Literal["preview", "production"]
+Profile = Literal["preview", "production", "blender"]
 Text = Annotated[str, Field(min_length=1, max_length=256, pattern=r"^[^\x00-\x1f\x7f]+$")]
 TOOLS = {
     "preview": ("clang++", "metal", "ffmpeg", "ffprobe", "libx264", "aac", "resonance"),
     "production": ("clang++", "make", "ffmpeg", "ffprobe", "libx264", "libx265", "alac", "linear"),
+    # Advertised only by a worker started with --allow-blender.
+    "blender": ("blender",),
 }
 
 
@@ -47,6 +49,7 @@ def blockers(report: Report, profile: Profile, disk_bytes: int, memory_bytes: in
         "resonance": "pass --preview-python with the Resonance environment",
         "linear": "pass --production-python with NumPy, OpenEXR and Pillow",
         "metal": "install the Xcode Metal toolchain",
+        "blender": "install Blender and start the worker with --allow-blender",
     }
     for tool in TOOLS[profile]:
         if tool not in report.tools:

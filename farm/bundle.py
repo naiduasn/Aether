@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import re
 import subprocess
 from fractions import Fraction
@@ -52,6 +53,31 @@ class Cartoon(BaseModel):
         return self
 
 
+class Blender(BaseModel):
+    """Blender arguments, run from cwd inside the shipped project folder ("" is its root)."""
+
+    model_config = ConfigDict(strict=True, extra="forbid")
+    cwd: str
+    args: list[str] = Field(min_length=1, max_length=256)
+
+
+SKIP = {".git", ".venv", "node_modules", "__pycache__", ".DS_Store"}
+
+
+def project_files(root):
+    """Every file of a Blender project as {blender/<path>: source}. Links are refused."""
+    files = {}
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP)
+        for name in (*dirs, *sorted(n for n in names if n not in SKIP)):
+            path = Path(folder) / name
+            check(not path.is_symlink(), f"refusing a link in the project: {path}")
+            if path.is_file():
+                files["blender/" + path.relative_to(root).as_posix()] = path
+    check(files, "empty project folder")
+    return files
+
+
 class Job(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     version: Literal[1, 2]
@@ -65,6 +91,7 @@ class Job(BaseModel):
         "benchmark-long",
         "benchmark-scale",
         "benchmark-film",
+        "blender",
     ]
     project: str | None
     frames: list[int]
@@ -77,8 +104,14 @@ class Job(BaseModel):
     # Absent on legacy specs, so stored jobs and older workers see no new key.
     cartoon: Cartoon | None = Field(default=None, exclude_if=lambda c: c is None)
 
+    blender: Blender | None = Field(default=None, exclude_if=lambda b: b is None)
+
     @model_validator(mode="after")
     def requested(self):
+        check(
+            (self.blender is not None) == (self.operation == "blender"),
+            "Blender arguments belong to blender jobs",
+        )
         check(
             self.cartoon is None or self.operation in ("preview", "sequence"),
             "cartoon jobs are previews or sequences",
@@ -98,7 +131,8 @@ class Job(BaseModel):
         return self
 
     def validate_inputs(self, folder):
-        for name in self.files:
+        blender = self.operation == "blender"
+        for name in [] if blender else self.files:
             path = relative(name)
             check(
                 (path.parts[0] == "project" and path.suffix == ".json")
@@ -117,6 +151,16 @@ class Job(BaseModel):
             if p.is_file() and p != folder / "job.json"
         }
         check(actual == self.files, "input hashes differ")
+        if blender:
+            check(
+                self.project is None
+                and self.frames == []
+                and self.files
+                and all(relative(n).parts[0] == "blender" for n in self.files)
+                and (self.blender.cwd == "" or relative(self.blender.cwd)),
+                "invalid blender job",
+            )
+            return
         if self.operation in BENCHMARKS:
             check(
                 self.frames == []
@@ -250,6 +294,11 @@ def snapshot(args):
             "benchmark takes only --worker",
         )
         frames = []
+    elif op == "blender":
+        check(args.project is not None and args.project.is_dir(), "provide a project folder")
+        check(args.arg, "provide Blender arguments with --arg")
+        files = project_files(args.project.resolve())
+        frames = []
     elif op != "production":
         check(args.project is not None, "provide a project JSON file")
         source = args.project.resolve(strict=True)
@@ -313,6 +362,7 @@ def snapshot(args):
         film_processes=(args.processes or 4) if op == "benchmark-film" else args.processes,
         outputs=args.outputs,
         cartoon=cartoon,
+        blender={"cwd": args.cwd, "args": args.arg} if op == "blender" else None,
     )
     return spec, files
 
@@ -359,6 +409,8 @@ def result_kind(name, spec):
     path = relative(name)
     if name in REVIEW:
         return "review"
+    if spec.get("operation") == "blender" and path.parts[0] == "blender" and len(path.parts) > 1:
+        return "review"
     outputs = spec.get("outputs", [])
     if "exr" in outputs and path.parts[0] == "exr" and len(path.parts) == 3:
         check(path.name == "linear.exr", "unexpected EXR")
@@ -387,6 +439,8 @@ def verify(folder, spec, files=None):
         verify_report(folder, operation=spec["operation"])
         return
     check(not (folder / "comparison.json").exists(), "unexpected benchmark report")
+    if spec["operation"] == "blender":
+        return  # Arbitrary outputs. Their hashes are already checked.
     receipt = load(folder / "receipt.json")
     check(load(folder / "timing.json")["total"] >= 0, "invalid timing")
     video = sha(folder / "movie.mp4")

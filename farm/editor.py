@@ -29,9 +29,14 @@ def commands(parser, group):
             "benchmark-long",
             "benchmark-scale",
             "benchmark-film",
+            "blender",
         ),
     )
     submit.add_argument("project", nargs="?", type=Path)
+    submit.add_argument("--cwd", default="", help="blender: folder inside the project to run in")
+    submit.add_argument(
+        "--arg", action="append", help="blender: one Blender argument, repeated (--arg=-P)"
+    )
     submit.add_argument("--worker", help="run only on this worker (default: any eligible worker)")
     submit.add_argument("--frames", help="absolute first:stop, exclusive stop")
     submit.add_argument("--samples", type=int, default=2)
@@ -186,4 +191,7 @@ def fetch(args, call):
         "seconds": round(time.monotonic() - start, 3),
     }
     print(json.dumps({"fetched": job, "transfer": stats}), file=sys.stderr)
-    print(args.output / ("comparison.json" if "comparison.json" in files else "movie.mp4"))
+    if spec["operation"] == "blender":
+        print(args.output / "blender")
+    else:
+        print(args.output / ("comparison.json" if "comparison.json" in files else "movie.mp4"))

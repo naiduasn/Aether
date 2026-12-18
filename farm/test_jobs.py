@@ -130,6 +130,23 @@ class Jobs(unittest.TestCase):
     def state(self, job=None):
         return self.api.get("/v1/jobs/" + (job or self.job), headers=self.editor).json()
 
+    def test_blender_jobs_need_an_opted_in_worker(self):
+        data = b"print()"
+        spec = self.make_spec(
+            operation="blender",
+            worker=None,
+            project=None,
+            frames=[],
+            files={"blender/a.py": sha(data)},
+            blender={"cwd": "", "args": ["-P", "a.py"]},
+        )
+        self.api.post(f"/v1/jobs/{self.job}/cancel", headers=self.editor)
+        job = self.submit(spec, blobs=[data])
+        self.assertIsNone(self.claim())
+        tools = dict(self.report["tools"], blender="Blender 5")
+        opted = self.enroll("gpu", tools=tools)
+        self.assertEqual(self.claim(opted)["job"], job)
+
     def result(self, attempt, failures=None, movie=b"fixture", project_hash=None, spec=None):
         receipt = {
             "project": {"sha256": project_hash or sha(self.project)},
