@@ -1,0 +1,221 @@
+{
+ "film_id": "paper_boat",
+ "status": "blocked",
+ "status_note": "Template only. Nothing here is approved, cleared, rendered or released. Every open item blocks delivery; `delivery.py status` lists non-voice and voice blockers separately.",
+ "package": {
+  "title": "The Paper Boat",
+  "runtime_frames": 7200,
+  "fps": 24,
+  "resolution": "1920x1080",
+  "video_codec": "H.264 BT.709 limited range 4:2:0 (Farm encoder)",
+  "audio": "stereo 48 kHz, 14400000 samples per channel",
+  "captions": "paper_boat.srt, paper_boat.vtt (English)",
+  "language": "en",
+  "audience": "children",
+  "synopsis": "TBD: from the approved story (examples/paper_boat/story)",
+  "copyright_line": "TBD: owner and year after rights review",
+  "master_sha256": "TBD: from the fetched master receipt",
+  "engine_head": "TBD: from the fetched master receipt",
+  "renderer_identity": "TBD: ThorVG identity advertised by the worker"
+ },
+ "approvals": [
+  {
+   "id": "story",
+   "what": "Story and timed screenplay (1.5A)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "art",
+   "what": "Character and set art (1.5B)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "picture_lock",
+   "what": "Every shot locked after preview review",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "sound_mix",
+   "what": "Final mix and dialogue balance (1.5F)",
+   "state": "open",
+   "by": null
+  },
+  {
+   "id": "final_master",
+   "what": "Viewing of the fetched 1920 master; names the exact movie SHA-256 it approves",
+   "state": "open",
+   "by": null,
+   "master_sha256": null
+  }
+ ],
+ "cast_rights": [
+  {
+   "role": "milo",
+   "state": "open",
+   "evidence": null,
+   "note": "Open. Internal review may use synthetic TTS (Gemini); that does not clear these rights for public release"
+  },
+  {
+   "role": "juniper",
+   "state": "open",
+   "evidence": null,
+   "note": "Open. Internal review may use synthetic TTS (Gemini); that does not clear these rights for public release"
+  }
+ ],
+ "rights": [
+  {
+   "asset": "cast rigs (milo, juniper)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "sets (porch, pond)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "props (paper boat and others)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "music",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "sound effects",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "asset": "fonts in titles and credits",
+   "state": "open",
+   "evidence": null
+  }
+ ],
+ "privacy": {
+  "no_personal_data_in_frames_or_captions": false,
+  "no_personal_data_in_package_metadata": false,
+  "performer_names_credited_only_with_consent": false,
+  "evidence_paths_kept_private": false
+ },
+ "credits": {
+  "cue": "credits_in",
+  "min_frames": 240,
+  "note": "On-screen cards come from story.json credits (1.5A). They carry no personal names until performers and crew confirm and consent.",
+  "story_ids": [
+   "credits_cast",
+   "credits_made"
+  ],
+  "entries": [
+   {
+    "role": "Voice of Milo",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Voice of Juniper",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Story",
+    "name": "TBD",
+    "consent": false
+   },
+   {
+    "role": "Music",
+    "name": "TBD",
+    "consent": false
+   }
+  ]
+ },
+ "checklist": [
+  {
+   "id": "story_contract",
+   "what": "story.json passes delivery.py contract checks",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "shots_locked",
+   "what": "locks.json pins every shot on its story range",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "master_rendered",
+   "what": "Master rendered on worker-03 and fetched; receipt hashes verify",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "format",
+   "what": "7200 frames at 1920x1080; 14400000 samples per channel; decoded stereo 48 kHz AAC",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "coverage",
+   "what": "Master plan.edit.clips equal the 32 story shots, in order, covering [0, 7200)",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "av_timing",
+   "what": "Every line onset on its scheduled sample",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "seek",
+   "what": "Seek range across a cut equals the master slice",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "captions",
+   "what": "SRT and VTT agree and time every line",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "credits",
+   "what": "Credit cards credits_cast and credits_made on screen inside [credits_in, 7200); names confirmed with consent",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "rights",
+   "what": "Every rights and cast-rights row cleared",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "privacy",
+   "what": "Every privacy item confirmed",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "restore",
+   "what": "Library restored from the lock into a fresh folder reproduces the prepared picture",
+   "state": "open",
+   "evidence": null
+  },
+  {
+   "id": "release_decision",
+   "what": "Owner decides on any release; this tool never uploads or publishes",
+   "state": "open",
+   "evidence": null
+  }
+ ],
+ "voice_plan": {
+  "state": "deferred",
+  "note": "Voice verification is deferred to an internal review. Synthetic TTS voices (Gemini) are planned. They are not cast performances: provider terms, disclosure and cast rights still need review before any public release. Nothing here is approved or cleared, and the voice gates stay open."
+ }
+}
