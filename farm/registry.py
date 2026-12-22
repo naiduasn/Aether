@@ -39,7 +39,9 @@ class Registry:
             )
 
     def connect(self):
-        db = sqlite3.connect(self.path, isolation_level=None)
+        # A slow disk can hold a write for seconds; wait instead of failing the request with a 500.
+        db = sqlite3.connect(self.path, isolation_level=None, timeout=30)
+        db.execute("PRAGMA journal_mode=WAL")  # readers no longer block the writer
         db.row_factory = sqlite3.Row
         return db
 

@@ -523,21 +523,34 @@ def blender_job(args, work, spec, stop, record):
     check(load(work / "inputs/job.json") == spec, "job manifest differs")
     start = time.monotonic()
     project = work / "project"
-    # A writable APFS clone: inputs are hard links into the blob cache and Blender saves in place.
-    subprocess.run(["cp", "-Rc", work / "inputs/blender", project], check=True)
-    cwd = project / spec["blender"]["cwd"]
-    cwd.mkdir(parents=True, exist_ok=True)
-    argv = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
-    argv += spec["blender"]["args"]
-    if "--" not in argv:
-        argv += ["--", "--cycles-device", "METAL"]
-    before = stamps(project)
-    supervise(argv, cwd, dict(os.environ), work / "render.log", stop)
-    returned = {
-        "blender/" + path.relative_to(project).as_posix(): path
-        for path, stamp in stamps(project).items()
-        if before.get(path) != stamp
-    }
+    previous = rendered_before(args.scratch, work, spec)
+    if previous:
+        # An earlier attempt of this job rendered here but never published (upload or lease failed).
+        # Reuse its output instead of rendering again.
+        names = load(previous / "rendered.json")
+        (previous / "project").rename(project)
+        discard(previous)
+        with (work / "render.log").open("a") as stream:
+            stream.write(f"Reused {len(names)} files rendered by {previous.name}\n")
+    else:
+        # A writable APFS clone: inputs are hard links into the blob cache and Blender saves in place.
+        subprocess.run(["cp", "-Rc", work / "inputs/blender", project], check=True)
+        cwd = project / spec["blender"]["cwd"]
+        cwd.mkdir(parents=True, exist_ok=True)
+        argv = [BLENDER, "-b", "--factory-startup", "--python-exit-code", "1"]
+        argv += spec["blender"]["args"]
+        if "--" not in argv:
+            argv += ["--", "--cycles-device", "METAL"]
+        before = stamps(project)
+        supervise(argv, cwd, dict(os.environ), work / "render.log", stop)
+        names = [
+            path.relative_to(project).as_posix()
+            for path, stamp in stamps(project).items()
+            if before.get(path) != stamp
+        ]
+    # Marks a finished render: a failed upload keeps this workspace for the next attempt.
+    (work / "rendered.json").write_text(json.dumps(names))
+    returned = {"blender/" + name: project / name for name in names}
     (work / "farm.json").write_text(json.dumps(spec))
     returned["farm.json"] = work / "farm.json"
     record["seconds"]["render"] = round(time.monotonic() - start, 3)
@@ -778,6 +791,29 @@ def workspace(args, claim):
     return args.scratch / ("aether-attempt-" + attempt)
 
 
+def rendered_before(scratch, work, spec):
+    """A kept workspace from an earlier attempt of the same Blender job whose render finished."""
+    for path in scratch.glob("aether-attempt-*"):
+        try:
+            if path != work and (path / "rendered.json").is_file():
+                if load(path / "inputs/job.json") == spec:
+                    return path
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def discard_unless_rendered(work):
+    """Discard a failed attempt, but keep a finished Blender render for the job's next attempt.
+
+    ponytail: only a retry on this same worker reuses it; housekeeping drops it after STALE_ATTEMPT.
+    """
+    if (work / "rendered.json").is_file():
+        print(f"Kept {work} so a retry can upload it without rendering again", flush=True)
+        return False
+    return discard(work)
+
+
 def discard(work):
     """Best-effort removal of a finished attempt workspace. Published outputs already left it."""
     try:
@@ -885,16 +921,16 @@ def execute(args, claim, call, stop, log):
         call("POST", base + "/result", data={"files": files})
     except Cancelled:
         print(f"Stopped attempt {attempt}. The coordinator withdrew it.", flush=True)
-        discard(work)
+        discard_unless_rendered(work)
         return False
     except Refused as exc:
         # A fenced attempt cannot report or publish. The coordinator already decided.
         print(exc, flush=True)
         if exc.status == 409:
-            discard(work)
+            discard_unless_rendered(work)
             return False
         report_failure(call, base, work, exc, False, log)
-        discard(work)
+        discard_unless_rendered(work)
         return False
     except (
         ValueError,
@@ -906,7 +942,7 @@ def execute(args, claim, call, stop, log):
         StopIteration,
     ) as exc:
         report_failure(call, base, work, exc, not isinstance(exc, ValueError), log)
-        discard(work)
+        discard_unless_rendered(work)
         return False
     # Benchmarks keep their workspace for the coordinator's verified EXR cleanup.
     if spec["operation"] not in BENCHMARKS:
